@@ -4,9 +4,14 @@ import { checklistOf, checklistsOf } from '../check/checklistRegistry';
 import { ENGLISH_SKILLS, type EnglishSkill } from '../model/englishChecklist';
 import { loadCustomPlanStates, saveCustomPlanStates } from '../check/customPlanStore';
 import { loadEnabledLists, saveEnabledLists, type EnabledLists } from '../check/checkSettingsStore';
+import {
+  loadEnabledCategories,
+  saveEnabledCategories,
+  type EnabledCategories
+} from '../check/categorySettingsStore';
 import { CheckSettingsPanel } from '../features/settings/CheckSettingsPanel';
 import type { CustomPlanMode, CustomPlanState } from '../model/customPlan';
-import { customSkillItems } from '../model/customPlan';
+import { customSkillItems, createCustomPlanState, type CustomSkill } from '../model/customPlan';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
 import type { Category, DataSubTab, ListKey, Tab } from '../navigation/shellState';
 import { panelsOf } from '../features/registry';
@@ -63,6 +68,7 @@ export function CheckShell({
   const [customSkill, setCustomSkill] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [enabledLists, setEnabledLists] = useState<EnabledLists>({});
+  const [enabledCategories, setEnabledCategories] = useState<EnabledCategories>({});
   const [subTabByList, setSubTabByList] = useState<Partial<Record<ListKey, DataSubTab>>>({});
   useEffect(() => {
     const unsubscribe = store.subscribe(setSnapshot);
@@ -79,9 +85,16 @@ export function CheckShell({
       }
     });
     void loadEnabledLists().then(setEnabledLists);
+    void loadEnabledCategories().then(setEnabledCategories);
   }, []);
 
   const isListEnabled = (key: ListKey): boolean => enabledLists[key] !== false;
+  const isCategoryEnabled = (key: string): boolean => enabledCategories[key] !== false;
+  const toggleCategory = (key: string, next: boolean): void => {
+    const merged = { ...enabledCategories, [key]: next };
+    setEnabledCategories(merged);
+    void saveEnabledCategories(merged);
+  };
   const enabledChecklists = (next: Category): ListKey[] =>
     checklistsOf(next)
       .filter((item) => isListEnabled(item.key))
@@ -182,6 +195,45 @@ export function CheckShell({
     setTab(target.plan.mode === 'deadline' ? 'deadline' : 'check');
   };
 
+  const addCustomSkill = (planId: string, rawName: string): void => {
+    const name = rawName.trim();
+    const target = customPlans.find((item) => item.plan.id === planId);
+    if (!name || !target || target.plan.skills.some((item) => item.name === name)) {
+      return;
+    }
+    const seriesId = `skill_${Date.now().toString(36)}`;
+    const skill: CustomSkill = {
+      name,
+      icon: '🎯',
+      unit: '次',
+      series: [
+        {
+          id: seriesId,
+          name: name,
+          desc: `完成「${name}」累计达到 {need} 次`,
+          icon: '🎯',
+          start: 1,
+          end: 5,
+          steps: 5,
+          pointsStart: 10,
+          pointsEnd: 50
+        }
+      ]
+    };
+    const rebuilt = createCustomPlanState({
+      ...target.plan,
+      skills: [...target.plan.skills, skill]
+    });
+    updateCustomPlanState({
+      ...rebuilt,
+      itemProgress: { ...rebuilt.itemProgress, ...target.itemProgress },
+      itemTargets: { ...rebuilt.itemTargets, ...target.itemTargets },
+      dailyBySkill: { ...rebuilt.dailyBySkill, ...target.dailyBySkill },
+      targetsBySkill: { ...rebuilt.targetsBySkill, ...target.targetsBySkill },
+      periodsBySkill: { ...rebuilt.periodsBySkill, ...target.periodsBySkill }
+    });
+  };
+
   // 切分类只回落清单，不劫持当前页签，也不丢二级记忆（NAV-03/07）。
   const switchCategory = (next: Category): void => {
     setCategory(next);
@@ -208,9 +260,24 @@ export function CheckShell({
     icon: customPlanState?.plan.icon ?? '✨'
   };
   const categoryOptions: { key: Category; label: string; icon: string }[] = [
-    ...CATEGORY_OPTIONS,
-    ...(isDeadlinePlan ? [] : [customCategoryOption])
+    ...CATEGORY_OPTIONS.filter((item) => isCategoryEnabled(item.key)),
+    ...(isDeadlinePlan || !isCategoryEnabled(customPlanState?.plan.id ?? 'custom') ? [] : [customCategoryOption])
   ];
+
+  useEffect(() => {
+    const categoryKey = category === 'custom' ? customPlanState?.plan.id ?? 'custom' : category;
+    if (isCategoryEnabled(categoryKey)) {
+      return;
+    }
+    const next: Category = isCategoryEnabled('health')
+      ? 'health'
+      : isCategoryEnabled('learning')
+        ? 'learning'
+        : 'custom';
+    setCategory(next);
+    setList(enabledChecklists(next)[0] ?? checklistsOf(next)[0]?.key ?? 'water');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabledCategories, category, customPlanState?.plan.id]);
   const activeChecklist = checklistOf(list);
   const activeSkill = ENGLISH_SKILLS.find((item) => item.key === englishSkill);
   const customSkillDef = customPlanState?.plan.skills.find((item) => item.name === customSkill);
@@ -522,12 +589,15 @@ export function CheckShell({
       {settingsOpen ? (
         <CheckSettingsPanel
           enabled={enabledLists}
+          enabledCategories={enabledCategories}
           customPlans={customPlans}
           mode={activeCustomMode}
           onToggle={toggleList}
+          onToggleCategory={toggleCategory}
           onOpenCustom={openCustomPlan}
           onDeleteCustom={deleteCustomPlan}
           onCreateCustom={startCreateCustom}
+          onAddCustomSkill={addCustomSkill}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}
