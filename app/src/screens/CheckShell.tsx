@@ -6,6 +6,7 @@ import { loadCustomPlanStates, saveCustomPlanStates } from '../check/customPlanS
 import { loadEnabledLists, saveEnabledLists, type EnabledLists } from '../check/checkSettingsStore';
 import { CheckSettingsPanel } from '../features/settings/CheckSettingsPanel';
 import type { CustomPlanMode, CustomPlanState } from '../model/customPlan';
+import { customSkillItems } from '../model/customPlan';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
 import type { Category, DataSubTab, ListKey, Tab } from '../navigation/shellState';
 import { panelsOf } from '../features/registry';
@@ -14,6 +15,7 @@ import { DataPage } from './DataPage';
 import type { SportStore } from '../sport/sportStore';
 import { formatMonthDay } from '../shared/format';
 import { businessToday } from '../model/waterGoal';
+import { awardChecklistPoints } from '../rewards/checklistPoints';
 import { AppAvatar, IconBadge, Pill, Segmented, Surface, UIText } from '../ui/primitives';
 import { palette, radius, shadow, space, useTheme } from '../ui/theme';
 
@@ -115,6 +117,26 @@ export function CheckShell({
   };
 
   const updateCustomPlanState = (next: CustomPlanState): void => {
+    const previous = customPlans.find((item) => item.plan.id === next.plan.id);
+    const planId = next.plan.id ?? next.plan.title;
+    if (next.plan.mode === 'deadline' && next.plan.archivedAt && !previous?.plan.archivedAt) {
+      void awardChecklistPoints(`deadline:${planId}`, 60, `完成截止清单「${next.plan.title}」`);
+    }
+    if ((next.plan.mode ?? 'recurring') === 'recurring' && previous) {
+      for (const skill of next.plan.skills) {
+        const before = new Map(customSkillItems(previous, skill.name).map((item) => [item.key, item.progress]));
+        for (const item of customSkillItems(next, skill.name)) {
+          const old = before.get(item.key) ?? 0;
+          if (item.progress >= item.need && old < item.need) {
+            void awardChecklistPoints(
+              `achievement:${planId}:${item.key}`,
+              Math.max(10, item.points),
+              `解锁成就「${item.name}」`
+            );
+          }
+        }
+      }
+    }
     setCreatingCustomMode(null);
     setCustomPlans((prev) => {
       const exists = prev.some((item) => item.plan.id === next.plan.id);
@@ -388,6 +410,47 @@ export function CheckShell({
       ) : null}
 
       <View style={styles.body}>
+        {tab === 'deadline' && customPlans.some((item) => item.plan.mode === 'deadline') ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.deadlinePlanRow}
+            style={styles.deadlinePlanScroll}
+          >
+            {customPlans
+              .filter((item) => item.plan.mode === 'deadline')
+              .map((item) => {
+                const active = item.plan.id === customPlanState?.plan.id;
+                const archived = Boolean(item.plan.archivedAt);
+                return (
+                  <Pressable
+                    key={item.plan.id ?? item.plan.title}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      setCreatingCustomMode(null);
+                      setActiveCustomId(item.plan.id ?? '');
+                      setCategory('custom');
+                      setList('custom');
+                    }}
+                    style={[
+                      styles.deadlinePlanChip,
+                      active && { borderColor: palette.brand, backgroundColor: palette.brandTint },
+                      archived && { opacity: 0.58 }
+                    ]}
+                  >
+                    <UIText variant="caption">{archived ? '◷' : '↻'}</UIText>
+                    <UIText variant="caption" numberOfLines={1} style={{ maxWidth: 130, fontWeight: active ? '700' : '500' }}>
+                      {item.plan.title}
+                    </UIText>
+                    {archived ? (
+                      <UIText variant="caption" tone="faint">已归档</UIText>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+          </ScrollView>
+        ) : null}
         {tab === 'check' ? panels.Today(context) : null}
         {tab === 'deadline' ? panels.Today(context) : null}
         {tab === 'data' ? (
@@ -530,6 +593,19 @@ const styles = StyleSheet.create({
   bannerWrap: { paddingHorizontal: space.xl, paddingTop: 10 },
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
   body: { flex: 1, minHeight: 0, marginTop: 6 },
+  deadlinePlanScroll: { flexGrow: 0, marginBottom: 6 },
+  deadlinePlanRow: { paddingHorizontal: space.xl, gap: 7, paddingVertical: 2 },
+  deadlinePlanChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 6
+  },
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',

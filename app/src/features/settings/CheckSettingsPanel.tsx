@@ -65,11 +65,20 @@ export function CheckSettingsPanel({
           </UIText>
         ) : (
           plans.map((plan) => (
-            <View key={plan.plan.id ?? plan.plan.title} style={styles.customPlanCard}>
+            <View
+              key={plan.plan.id ?? plan.plan.title}
+              style={[
+                styles.customPlanCard,
+                plan.plan.archivedAt && { opacity: 0.58, backgroundColor: palette.surfaceAlt }
+              ]}
+            >
               <View style={styles.customTitleRow}>
                 <IconBadge icon={plan.plan.icon} accent={feature.custom.main} size={30} />
                 <View style={{ flex: 1 }}>
-                  <UIText variant="bodyStrong">{plan.plan.title}</UIText>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <UIText variant="bodyStrong">{plan.plan.title}</UIText>
+                    {plan.plan.archivedAt ? <Pill label="已归档" accent={palette.muted} tone="outline" /> : null}
+                  </View>
                   <UIText variant="caption" tone="muted" numberOfLines={1}>
                     {plan.plan.skills.map((skill) => skill.name).join(' / ')}
                   </UIText>

@@ -3,6 +3,12 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { FrameItem } from '../api/rewardsApi';
 import { AvatarFrameView } from '../components/AvatarFrameView';
 import type { RewardsSnapshot, RewardsStore } from '../rewards/rewardsStore';
+import {
+  loadChecklistPoints,
+  spendChecklistPoints,
+  type ChecklistPointsState
+} from '../rewards/checklistPoints';
+import { CHECKLIST_SHOP_ITEMS } from '../rewards/checklistShop';
 import { businessToday } from '../model/waterGoal';
 import { AppButton, HeaderBar, PageScroll, Pill, SectionHeader, Surface, UIText } from '../ui/primitives';
 import { palette, radius } from '../ui/theme';
@@ -17,6 +23,15 @@ const WEEK_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 
 export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<RewardsSnapshot>(store.getSnapshot());
+  const [checklistPoints, setChecklistPoints] = useState<ChecklistPointsState>({
+    balance: 0,
+    owned: [],
+    entries: []
+  });
+
+  useEffect(() => {
+    void loadChecklistPoints().then(setChecklistPoints);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = store.subscribe(setSnapshot);
@@ -36,7 +51,7 @@ export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps):
 
   return (
     <View style={styles.root}>
-      <HeaderBar title="签到与奖励" subtitle="每日一点，积累成就感" onBack={onBack} />
+      <HeaderBar title="签到与积分商城" subtitle="签到、完成清单、解锁成就，都能积累积分" onBack={onBack} />
       <PageScroll contentStyle={{ paddingTop: 4 }}>
         <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden', backgroundColor: palette.brand }}>
           <View style={styles.heroDecorA} />
@@ -139,8 +154,53 @@ export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps):
         ) : null}
 
         <SectionHeader
+          title="清单积分"
+          caption="完成截止清单、解锁自定义重复性成就获得"
+          style={{ marginTop: 22 }}
+        />
+        <Surface tone="soft" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: palette.brandTint, alignItems: 'center', justifyContent: 'center' }}>
+            <UIText variant="bodyStrong" color={palette.brand}>✓</UIText>
+          </View>
+          <View style={{ flex: 1 }}>
+            <UIText variant="h2" color={palette.brand}>{checklistPoints.balance}</UIText>
+            <UIText variant="caption" tone="muted">清单积分 · 本地记录</UIText>
+          </View>
+          <UIText variant="caption" tone="faint">{checklistPoints.entries.length} 条记录</UIText>
+        </Surface>
+        <View style={styles.checklistShopGrid}>
+          {CHECKLIST_SHOP_ITEMS.map((item) => {
+            const owned = checklistPoints.owned.includes(item.id);
+            const canBuy = checklistPoints.balance >= item.price;
+            return (
+              <Surface key={item.id} padding={11} style={styles.checklistShopCard}>
+                <UIText variant="bodyStrong" style={{ fontSize: 20 }}>{item.icon}</UIText>
+                <UIText variant="bodyStrong" style={{ fontSize: 13, marginTop: 4 }}>{item.name}</UIText>
+                <UIText variant="caption" tone="muted" numberOfLines={2} style={{ minHeight: 30 }}>
+                  {item.description}
+                </UIText>
+                <AppButton
+                  label={owned ? '已拥有' : `${item.price} 积分`}
+                  disabled={owned || !canBuy}
+                  variant={owned ? 'ghost' : 'secondary'}
+                  accent={palette.brand}
+                  size="sm"
+                  fullWidth
+                  onPress={() => {
+                    void spendChecklistPoints(item.id, item.price, `兑换「${item.name}」`).then((next) => {
+                      setChecklistPoints(next);
+                    });
+                  }}
+                  style={{ marginTop: 7 }}
+                />
+              </Surface>
+            );
+          })}
+        </View>
+
+        <SectionHeader
           title="像素头像框"
-          caption="用积分兑换，随时装备或卸下"
+          caption="用签到积分兑换，随时装备或卸下"
           actionLabel={equipped ? `已装备 ${equipped.name}` : undefined}
           style={{ marginTop: 22 }}
         />
@@ -274,6 +334,8 @@ const styles = StyleSheet.create({
   },
   checkInDisabled: { backgroundColor: 'rgba(255,255,255,0.45)' },
   frameGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  checklistShopGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: 10 },
+  checklistShopCard: { flexBasis: '47%', flexGrow: 1, minWidth: 148 },
   frameCard: { flexBasis: '47%', flexGrow: 1, minWidth: 148, alignItems: 'stretch' },
   framePreview: {
     height: 82,

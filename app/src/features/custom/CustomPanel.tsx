@@ -6,7 +6,8 @@ import {
   customSkillItems,
   type CustomAchievementItem,
   type CustomPlanMode,
-  type CustomPlanState
+  type CustomPlanState,
+  type CustomSeries
 } from '../../model/customPlan';
 import { businessToday } from '../../model/waterGoal';
 import { AchievementGrid, type AchievementItem } from '../../ui/AchievementGrid';
@@ -81,6 +82,10 @@ export function CustomPanel({
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [editingPlan, setEditingPlan] = useState(false);
+  const [editingDeadline, setEditingDeadline] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [deadlineDraft, setDeadlineDraft] = useState('');
+  const [newItemName, setNewItemName] = useState('');
   const [editingProgress, setEditingProgress] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [targetDraft, setTargetDraft] = useState<Record<string, string>>({});
@@ -103,6 +108,14 @@ export function CustomPanel({
     setDraft(nextDraft);
     setTargetDraft(nextTarget);
   }, [selectedSkill?.name, state?.itemProgress, state?.itemTargets]);
+
+  useEffect(() => {
+    if (!state) {
+      return;
+    }
+    setTitleDraft(state.plan.title);
+    setDeadlineDraft(state.plan.deadline ?? '');
+  }, [state?.plan.id, state?.plan.title, state?.plan.deadline]);
 
   const update = (next: CustomPlanState): void => {
     onChangeState(next);
@@ -288,6 +301,10 @@ export function CustomPanel({
   const unit = selectedSkill?.unit ?? '次';
   const isDeadline = plan.mode === 'deadline';
   const doneCount = items.filter((item) => item.progress >= item.need).length;
+  const planItems = state
+    ? state.plan.skills.flatMap((skillItem) => customSkillItems(state, skillItem.name))
+    : [];
+  const planDoneCount = planItems.filter((item) => item.progress >= item.need).length;
   const deadlineDays = plan.deadline ? daysUntil(plan.deadline) : null;
 
   const toggleItem = (item: CustomAchievementItem): void => {
@@ -303,17 +320,80 @@ export function CustomPanel({
     });
   };
 
+  const addDeadlineItem = (): void => {
+    if (!state || !selectedSkill || !newItemName.trim()) {
+      return;
+    }
+    const seriesId = `manual_${Date.now().toString(36)}`;
+    const series: CustomSeries = {
+      id: seriesId,
+      name: newItemName.trim(),
+      desc: '手动添加的截止事项',
+      icon: '📌',
+      start: 1,
+      end: 1,
+      steps: 1,
+      pointsStart: 10,
+      pointsEnd: 10
+    };
+    const skills = plan.skills.map((item) =>
+      item.name === selectedSkill.name ? { ...item, series: [...item.series, series] } : item
+    );
+    const key = `${seriesId}_1`;
+    update({
+      ...state,
+      plan: { ...plan, skills },
+      itemProgress: { ...state.itemProgress, [key]: 0 },
+      itemTargets: { ...state.itemTargets, [key]: 1 }
+    });
+    setNewItemName('');
+  };
+
   if (isDeadline) {
+    const archived = Boolean(plan.archivedAt);
+    const allDone = planItems.length > 0 && planDoneCount === planItems.length;
+    const toggleArchive = (): void => {
+      if (!state) {
+        return;
+      }
+      update({
+        ...state,
+        plan: archived
+          ? { ...plan, archivedAt: undefined, completedAt: undefined }
+          : { ...plan, archivedAt: new Date().toISOString(), completedAt: new Date().toISOString() }
+      });
+    };
+    const saveDeadlineEdit = (): void => {
+      if (!state) {
+        return;
+      }
+      update({
+        ...state,
+        plan: {
+          ...plan,
+          title: titleDraft.trim() || plan.title,
+          deadline: /^\d{4}-\d{2}-\d{2}$/.test(deadlineDraft.trim()) ? deadlineDraft.trim() : plan.deadline
+        }
+      });
+      setEditingDeadline(false);
+    };
     return (
       <PageScroll>
         {skillTabs}
-        <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden' }}>
-          <View style={{ backgroundColor: color.wash, padding: 18 }}>
+        <Surface
+          padding={0}
+          radiusValue={radius.xl}
+          style={{ overflow: 'hidden', opacity: archived ? 0.62 : 1 }}
+        >
+          <View style={{ backgroundColor: archived ? palette.surfaceAlt : color.wash, padding: 18 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Pill label="截止性" accent={color.main} dot />
-              <IconBadge icon={plan.icon} accent={color.main} size={38} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Pill label={archived ? '已归档' : '截止性'} accent={archived ? palette.muted : color.main} dot />
+                {archived ? <Pill label="仍可调整" accent={palette.muted} tone="outline" /> : null}
+              </View>
+              <IconBadge icon={plan.icon} accent={archived ? palette.muted : color.main} size={38} />
             </View>
-            <UIText variant="h2" color={color.deep} style={{ marginTop: 10 }}>
+            <UIText variant="h2" color={archived ? palette.muted : color.deep} style={{ marginTop: 10 }}>
               {plan.title}
             </UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
@@ -328,23 +408,27 @@ export function CustomPanel({
                       ? `剩余 ${deadlineDays} 天`
                       : `已截止 ${Math.abs(deadlineDays)} 天`
                 }
-                accent={color.main}
+                accent={archived ? palette.muted : color.main}
                 tone={deadlineDays !== null && deadlineDays < 0 ? 'solid' : 'tint'}
               />
-              <Pill label={`完成 ${doneCount}/${items.length}`} accent={color.main} tone="outline" />
+              <Pill
+                label={`完成 ${doneCount}/${items.length}`}
+                accent={archived ? palette.muted : color.main}
+                tone="outline"
+              />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 }}>
               <View style={{ flex: 1 }}>
-                <ProgressBar ratio={doneCount / Math.max(1, items.length)} color={color.main} height={8} />
+                <ProgressBar ratio={doneCount / Math.max(1, items.length)} color={archived ? palette.muted : color.main} height={8} />
                 <UIText variant="caption" tone="faint" style={{ marginTop: 8 }}>
-                  勾选完成的事项，不再按天重复。
+                  {archived ? '归档后仍可勾选事项、修改标题和日期。' : '勾选完成的事项，不再按天重复。'}
                 </UIText>
               </View>
               <ProgressRing
                 ratio={doneCount / Math.max(1, items.length)}
                 size={92}
-                color={color.main}
-                trackColor={`${color.main}16`}
+                color={archived ? palette.muted : color.main}
+                trackColor={`${archived ? palette.muted : color.main}16`}
                 value={`${doneCount}/${items.length}`}
                 unit=""
                 label="完成"
@@ -352,6 +436,50 @@ export function CustomPanel({
             </View>
           </View>
         </Surface>
+
+        {editingDeadline ? (
+          <Surface style={{ marginTop: 12 }}>
+            <UIText variant="caption" tone="muted" style={styles.label}>
+              一级标题
+            </UIText>
+            <TextInput
+              value={titleDraft}
+              onChangeText={setTitleDraft}
+              style={styles.dateInput}
+              placeholder="清单标题"
+              placeholderTextColor={palette.faint}
+            />
+            <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 10 }]}>
+              截止日期（YYYY-MM-DD）
+            </UIText>
+            <TextInput
+              value={deadlineDraft}
+              onChangeText={setDeadlineDraft}
+              style={styles.dateInput}
+              placeholder="2026-12-31"
+              placeholderTextColor={palette.faint}
+            />
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              <AppButton
+                label="保存修改"
+                accent={color.main}
+                onPress={saveDeadlineEdit}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label="取消"
+                variant="ghost"
+                accent={color.main}
+                onPress={() => {
+                  setEditingDeadline(false);
+                  setTitleDraft(plan.title);
+                  setDeadlineDraft(plan.deadline ?? '');
+                }}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </Surface>
+        ) : null}
 
         <SectionHeader title="截止事项" caption={`${selectedSkill?.name ?? ''} · ${unit}`} style={{ marginTop: 22 }} />
         <Surface>
@@ -380,6 +508,51 @@ export function CustomPanel({
             );
           })}
         </Surface>
+
+        <Surface style={{ marginTop: 12 }}>
+          <UIText variant="caption" tone="muted" style={styles.label}>
+            添加截止事项
+          </UIText>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput
+              value={newItemName}
+              onChangeText={setNewItemName}
+              placeholder="例如：提交开题报告"
+              placeholderTextColor={palette.faint}
+              style={[styles.dateInput, { flex: 1 }]}
+            />
+            <AppButton
+              label="添加"
+              variant="soft"
+              accent={color.main}
+              onPress={addDeadlineItem}
+              style={{ minWidth: 76 }}
+            />
+          </View>
+        </Surface>
+
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+          <AppButton
+            label={editingDeadline ? '收起编辑' : '编辑标题 / 日期'}
+            variant="soft"
+            accent={color.main}
+            onPress={() => setEditingDeadline((value) => !value)}
+            style={{ flex: 1 }}
+          />
+          <AppButton
+            label={archived ? '取消归档' : allDone ? '完成并归档' : '完成后归档'}
+            variant={archived ? 'ghost' : 'primary'}
+            accent={color.main}
+            disabled={!archived && !allDone}
+            onPress={toggleArchive}
+            style={{ flex: 1.2 }}
+          />
+        </View>
+        {!archived && !allDone ? (
+          <UIText variant="caption" tone="faint" style={{ marginTop: 7, textAlign: 'center' }}>
+            勾选全部事项后即可归档；归档后仍可调整。
+          </UIText>
+        ) : null}
 
         <AppButton
           label="重新生成清单"

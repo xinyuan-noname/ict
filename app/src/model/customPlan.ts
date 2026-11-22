@@ -45,6 +45,8 @@ export interface CustomPlan {
   skills: CustomSkill[];
   mode?: CustomPlanMode;
   deadline?: string;
+  archivedAt?: string;
+  completedAt?: string;
 }
 
 export interface CustomPlanState {
