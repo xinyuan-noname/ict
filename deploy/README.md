@@ -78,13 +78,13 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ## 4. ECS 部署
 
 ```bash
-# 1) 准备 ECS（安装 Docker / 放行 80/443）
-sudo bash deploy/ecs-bootstrap.sh
-
-# 2) 拉取代码
+# 1) 登录 ECS，先拉取代码
 sudo mkdir -p /opt/check && sudo chown "$USER" /opt/check
 git clone <your-repo-url> /opt/check
 cd /opt/check
+
+# 2) 安装 Docker / 放行端口
+sudo bash deploy/ecs-bootstrap.sh
 
 # 3) 配置环境变量（不要提交 .env）
 cp deploy/env.example deploy/.env
@@ -97,6 +97,8 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 curl -fsS http://127.0.0.1:8088/v1/health | jq
 curl -fsS http://127.0.0.1:8088/readyz
 ```
+
+如果使用 Ubuntu，`ecs-bootstrap.sh` 会走 `apt-get` 安装 `docker.io` 与 `docker-compose`，`auto-deploy.sh` 会自动回退到 `docker-compose` 命令。
 
 公网访问：
 

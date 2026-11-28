@@ -23,8 +23,18 @@ if command -v dnf >/dev/null 2>&1; then
 elif command -v yum >/dev/null 2>&1; then
   yum install -y docker git curl tar
   yum install -y docker-compose-plugin || true
+elif command -v apt-get >/dev/null 2>&1; then
+  # Ubuntu 22.04 / Debian：默认仓库提供 docker.io 与 docker-compose(v1)，
+  # auto-deploy.sh 会自动回退到 docker-compose 命令。
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose git curl tar
 else
   echo "未识别包管理器，请手动安装 Docker 24+ 与 Compose v2" >&2
+  exit 1
+fi
+
+if ! docker compose version >/dev/null 2>&1 && ! command -v docker-compose >/dev/null 2>&1; then
+  echo "未安装 Docker Compose。请按 https://docs.docker.com/compose/install/ 安装 compose 插件后重试。" >&2
   exit 1
 fi
 
@@ -42,6 +52,10 @@ if command -v firewall-cmd >/dev/null 2>&1; then
   firewall-cmd --permanent --add-service=http || true
   firewall-cmd --permanent --add-service=https || true
   firewall-cmd --reload || true
+fi
+if command -v ufw >/dev/null 2>&1; then
+  ufw allow 80/tcp || true
+  ufw allow 443/tcp || true
 fi
 
 echo "[5/5] 完成。下一步："
