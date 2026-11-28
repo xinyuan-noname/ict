@@ -4,6 +4,28 @@
 
 > 目标：评委拿到仓库后，可以在 10 分钟内完成「本地可跑」；在有华为云资源时，按本手册完成「云上可演示」。
 
+## 0. 当前实际部署（2026-11-28）
+
+华为云 ECS 已使用**原生 systemd + Nginx** 部署，避免 Docker Hub 拉取超时：
+
+```text
+http://119.3.209.2/
+/opt/check/authd
+/opt/check/web
+/etc/systemd/system/authd.service
+/etc/check/authd.env
+/etc/nginx/conf.d/check.conf
+```
+
+验证：
+
+```bash
+curl -fsS http://119.3.209.2/v1/health
+curl -fsS http://119.3.209.2/readyz
+```
+
+Docker Compose 仍是后续自动同步和完整依赖部署的目标方式。
+
 ---
 
 ## 1. 资源清单

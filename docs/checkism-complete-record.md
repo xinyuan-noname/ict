@@ -50,11 +50,11 @@
 | 截止性清单 | 已完成 | 自定义清单可切换重复性 / 截止性；截止清单按事项勾选，不按天重复 |
 | 清单管理 | 已完成 | 顶部齿轮管理自定义清单，开关内置清单并本地持久化 |
 | AI 自定义清单 | 本地验证完成 | Ollama `qwen2.5:0.5b` 已跑通 |
-| 华为云 ECS 部署 | 待执行 | 需 ECS、SSH、域名和 AGC 生产配置 |
-| 自动同步 | 已准备 | GitHub Actions + `deploy/auto-deploy.sh` |
+| 华为云 ECS 部署 | Web Demo 已上线 | 2026-11-28 部署到 ECS `119.3.209.2`，Nginx + authd 原生运行 |
+| 自动同步 | 待启用 | 当前为手工部署；GitHub Actions 脚本已准备 |
 | RDS / DCS 实际接入 | 待执行 | 方案、schema、探活已准备 |
 
-> 结论：应用主体、AI 生成和部署脚本已完成；华为云真实资源上的首次部署尚未执行，不能标记为“已上线”。
+> 结论：Web Demo 与生产模式 authd 已部署在华为云 ECS；Android 端仍使用本地联调地址，切换云上 HTTPS 域名后需要重新打包。
 
 ---
 
@@ -355,6 +355,50 @@ OLLAMA_FALLBACK=1
 | ELB / WAF | HTTPS、域名 |
 | AGC | 华为账号 Client ID / 回调 |
 | SWR（可选） | 镜像仓库 |
+
+### 当前实际部署（2026-11-28）
+
+ECS：
+
+```text
+公网 IP：119.3.209.2
+规格：2 vCPU / 4 GiB
+系统：Huawei Cloud EulerOS 3.0
+访问：http://119.3.209.2/
+```
+
+采用原生方式部署，避免 Docker Hub 拉取超时：
+
+```text
+/opt/check/authd                 Linux amd64 authd 二进制
+/opt/check/web/                  webpack 生产产物
+/etc/systemd/system/authd.service
+/etc/check/authd.env             生产环境变量（600，不提交）
+/etc/nginx/conf.d/check.conf     Nginx 80 + /v1 反代到 127.0.0.1:8443
+```
+
+运行状态：
+
+```text
+authd   active / enabled
+nginx   active / enabled
+/v1/health  200
+/readyz     ready
+```
+
+已验证：
+
+- `/v1/health` 返回 `env=production`、`checks.huawei=ok`
+- Nginx 同源反代 `/v1/`
+- Web 首页标题 `check · 每日健康清单`
+- AGC 使用 Android package、App ID、release SHA-256 指纹校验
+
+尚未完成：
+
+- 域名 / HTTPS
+- Android Release 指向云端（当前仍为本地 `192.168.137.1:8443`）
+- RDS / DCS 真实数据面
+- GitHub Actions 自动同步（ECS 仓库当前不是 git clone 形式）
 
 ### 部署文件
 
