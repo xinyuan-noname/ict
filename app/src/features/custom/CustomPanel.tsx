@@ -89,6 +89,7 @@ export function CustomPanel({
   const [deadlineDraft, setDeadlineDraft] = useState('');
   const [newItemName, setNewItemName] = useState('');
   const [previewPlan, setPreviewPlan] = useState<CustomPlan | null>(null);
+  const [previewNeed, setPreviewNeed] = useState('');
   const [editingProgress, setEditingProgress] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [targetDraft, setTargetDraft] = useState<Record<string, string>>({});
@@ -148,6 +149,7 @@ export function CustomPanel({
       };
       // 先进入可编辑预览，确认后才写入本地；避免 AI 泛化条目直接落库。
       setPreviewPlan(plan);
+      setPreviewNeed(need.trim());
       setNeed('');
       setEditingPlan(false);
     } catch (err) {
@@ -168,6 +170,7 @@ export function CustomPanel({
       onChangeSkill(first);
     }
     setPreviewPlan(null);
+    setPreviewNeed('');
     setEditingPlan(false);
   };
 
@@ -272,6 +275,28 @@ export function CustomPanel({
               </UIText>
             </View>
           </View>
+        </Surface>
+
+        <Surface tone="soft" style={{ marginBottom: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 6 }}>
+            <IconBadge icon="💡" accent={color.main} size={28} />
+            <UIText variant="bodyStrong">生成思路（摘要）</UIText>
+          </View>
+          <UIText variant="caption" tone="muted" numberOfLines={2}>
+            目标：{previewNeed || previewPlan.title}
+          </UIText>
+          <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+            拆分：{previewPlan.skills.map((item) => item.name).join(' / ')}
+          </UIText>
+          <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+            阶段：
+            {previewPlan.skills
+              .map((item) => `${item.name} ${item.series[0]?.start ?? 0}→${item.series[0]?.end ?? 0}${item.unit}`)
+              .join('；')}
+          </UIText>
+          <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+            类型：{mode === 'deadline' ? `截止性 · ${previewPlan.deadline ?? '未设置截止日期'}` : '重复性 · 按天/周/月记录'}
+          </UIText>
         </Surface>
 
         <Surface>
@@ -395,6 +420,11 @@ export function CustomPanel({
           {error ? (
             <UIText variant="caption" color={palette.danger} style={{ marginTop: 8 }}>
               {error}
+            </UIText>
+          ) : null}
+          {generating ? (
+            <UIText variant="caption" tone="muted" style={{ marginTop: 8 }}>
+              正在分析需求 → 拆分二级清单 → 设置阶段与成就…
             </UIText>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
