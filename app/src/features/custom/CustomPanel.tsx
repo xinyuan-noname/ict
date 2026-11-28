@@ -25,6 +25,7 @@ import {
   UIText
 } from '../../ui/primitives';
 import { palette, radius, useTheme } from '../../ui/theme';
+import { DateField } from '../../ui/DateField';
 
 export interface CustomPanelProps {
   tab: 'today' | 'stats' | 'achievements';
@@ -235,14 +236,7 @@ export function CustomPanel({
               <UIText variant="caption" tone="muted" style={styles.label}>
                 截止日期
               </UIText>
-              <TextInput
-                value={deadlineInput}
-                onChangeText={setDeadlineInput}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={palette.faint}
-                style={styles.dateInput}
-                editable={!generating}
-              />
+              <DateField value={deadlineInput} onChange={setDeadlineInput} accent={color.main} />
             </View>
           ) : null}
           <UIText variant="caption" tone="muted" style={styles.label}>
@@ -450,15 +444,9 @@ export function CustomPanel({
               placeholderTextColor={palette.faint}
             />
             <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 10 }]}>
-              截止日期（YYYY-MM-DD）
+              截止日期
             </UIText>
-            <TextInput
-              value={deadlineDraft}
-              onChangeText={setDeadlineDraft}
-              style={styles.dateInput}
-              placeholder="2026-12-31"
-              placeholderTextColor={palette.faint}
-            />
+            <DateField value={deadlineDraft} onChange={setDeadlineDraft} accent={color.main} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
               <AppButton
                 label="保存修改"
