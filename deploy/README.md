@@ -48,6 +48,7 @@ lite 版只启动 `authd + web`：
 - 数据面使用 `server/data/auth.json` 文件存储；
 - 自定义清单在未配置 Ollama 时使用模板回退；
 - 适合 2 vCPU / 2 GiB 的演示 ECS，内存占用远低于完整 compose；
+- `ecs-bootstrap.sh` 会创建 2 GiB swap，`Dockerfile.web` 会限制 Node 堆，降低 2 GiB 机器构建时 OOM 风险；
 - 需要真实 AI 生成时，再切换到完整 compose 或单独接 Ollama / MaaS。
 
 访问：

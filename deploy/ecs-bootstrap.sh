@@ -41,6 +41,19 @@ fi
 echo "[2/5] 启动 Docker"
 systemctl enable --now docker
 
+# 2 GiB ECS 在 Docker 构建前端时容易 OOM，创建 2 GiB swap 兜底。
+if ! swapon --show | grep -q '/swapfile'; then
+  if [[ ! -f /swapfile ]]; then
+    fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
+    chmod 600 /swapfile
+    mkswap /swapfile
+  fi
+  swapon /swapfile || true
+  if ! grep -q '^/swapfile ' /etc/fstab; then
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  fi
+fi
+
 echo "[3/5] 准备应用目录 ${APP_DIR}"
 mkdir -p "${APP_DIR}"
 if [[ -n "${REPO_URL}" && ! -d "${APP_DIR}/.git" ]]; then

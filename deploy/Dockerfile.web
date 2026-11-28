@@ -4,6 +4,9 @@ FROM node:20-alpine AS build
 
 WORKDIR /app
 
+# 2 GiB ECS 构建时限制 Node 堆，避免容器 OOM；配合 ECS swap 更稳。
+ENV NODE_OPTIONS=--max-old-space-size=1024
+
 # 依赖层缓存
 COPY app/package.json app/package-lock.json ./
 RUN npm ci --no-audit --no-fund
