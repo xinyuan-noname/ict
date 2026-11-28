@@ -79,3 +79,17 @@ func TestCustomPlanRejectsEmptyNeed(t *testing.T) {
 		t.Fatal("expected error for empty need")
 	}
 }
+
+func TestFallbackPlanUsesConcreteSkills(t *testing.T) {
+	plan := fallbackPlan("我想用三个月准备考研")
+	if plan.Title != "考研" {
+		t.Fatalf("title=%q, want 考研", plan.Title)
+	}
+	names := []string{}
+	for _, skill := range plan.Skills {
+		names = append(names, skill.Name)
+	}
+	if len(names) < 3 || names[0] == "学习" {
+		t.Fatalf("fallback should be concrete, got %v", names)
+	}
+}

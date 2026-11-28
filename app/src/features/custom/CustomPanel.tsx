@@ -5,6 +5,7 @@ import {
   createCustomPlanState,
   customSkillItems,
   type CustomAchievementItem,
+  type CustomPlan,
   type CustomPlanMode,
   type CustomPlanState,
   type CustomSeries
@@ -87,6 +88,7 @@ export function CustomPanel({
   const [titleDraft, setTitleDraft] = useState('');
   const [deadlineDraft, setDeadlineDraft] = useState('');
   const [newItemName, setNewItemName] = useState('');
+  const [previewPlan, setPreviewPlan] = useState<CustomPlan | null>(null);
   const [editingProgress, setEditingProgress] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [targetDraft, setTargetDraft] = useState<Record<string, string>>({});
@@ -144,12 +146,8 @@ export function CustomPanel({
         mode,
         deadline: mode === 'deadline' ? deadlineInput : undefined
       };
-      const next = createCustomPlanState(plan);
-      update(next);
-      const first = plan.skills[0]?.name;
-      if (first) {
-        onChangeSkill(first);
-      }
+      // 先进入可编辑预览，确认后才写入本地；避免 AI 泛化条目直接落库。
+      setPreviewPlan(plan);
       setNeed('');
       setEditingPlan(false);
     } catch (err) {
@@ -157,6 +155,55 @@ export function CustomPanel({
     } finally {
       setGenerating(false);
     }
+  };
+
+  const confirmPreview = (): void => {
+    if (!previewPlan) {
+      return;
+    }
+    const next = createCustomPlanState(previewPlan);
+    update(next);
+    const first = previewPlan.skills[0]?.name;
+    if (first) {
+      onChangeSkill(first);
+    }
+    setPreviewPlan(null);
+    setEditingPlan(false);
+  };
+
+  const editPreviewSkill = (index: number, name: string): void => {
+    setPreviewPlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            skills: prev.skills.map((skill, skillIndex) =>
+              skillIndex === index
+                ? { ...skill, name, series: skill.series.map((series) => ({ ...series, name })) }
+                : skill
+            )
+          }
+        : prev
+    );
+  };
+
+  const editPreviewSeries = (skillIndex: number, seriesIndex: number, name: string): void => {
+    setPreviewPlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            skills: prev.skills.map((skill, index) =>
+              index === skillIndex
+                ? {
+                    ...skill,
+                    series: skill.series.map((series, itemIndex) =>
+                      itemIndex === seriesIndex ? { ...series, name } : series
+                    )
+                  }
+                : skill
+            )
+          }
+        : prev
+    );
   };
 
   const addRecord = (count: number): void => {
@@ -211,6 +258,100 @@ export function CustomPanel({
       compact
     />
   ) : null;
+
+  if (previewPlan) {
+    return (
+      <PageScroll>
+        <Surface tone="soft" style={{ marginBottom: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <IconBadge icon="📝" accent={color.main} size={40} />
+            <View style={{ flex: 1 }}>
+              <UIText variant="bodyStrong">AI 草稿预览</UIText>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 2 }}>
+                先检查并修改泛化条目，确认后再保存。
+              </UIText>
+            </View>
+          </View>
+        </Surface>
+
+        <Surface>
+          <UIText variant="caption" tone="muted" style={styles.label}>
+            一级标题
+          </UIText>
+          <TextInput
+            value={previewPlan.title}
+            onChangeText={(title) => setPreviewPlan((prev) => (prev ? { ...prev, title } : prev))}
+            style={styles.dateInput}
+            placeholder="给这份清单起一个具体标题"
+            placeholderTextColor={palette.faint}
+          />
+          {mode === 'deadline' ? (
+            <>
+              <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 10 }]}>
+                截止日期
+              </UIText>
+              <DateField
+                value={previewPlan.deadline ?? ''}
+                onChange={(deadline) => setPreviewPlan((prev) => (prev ? { ...prev, deadline } : prev))}
+                accent={color.main}
+              />
+            </>
+          ) : null}
+        </Surface>
+
+        <SectionHeader
+          title="二级清单 / 条目"
+          caption="把「学习、练习、复盘」改成具体动作"
+          style={{ marginTop: 20 }}
+        />
+        {previewPlan.skills.map((previewSkill, skillIndex) => (
+          <Surface key={`${previewSkill.name}_${skillIndex}`} style={{ marginBottom: 9 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              <IconBadge icon={previewSkill.icon} accent={color.main} size={30} />
+              <TextInput
+                value={previewSkill.name}
+                onChangeText={(name) => editPreviewSkill(skillIndex, name)}
+                style={[styles.dateInput, { flex: 1 }]}
+                placeholder="二级清单名称"
+                placeholderTextColor={palette.faint}
+              />
+            </View>
+            {previewSkill.series.map((series, seriesIndex) => (
+              <View key={`${series.id}_${seriesIndex}`} style={styles.previewSeriesRow}>
+                <View style={{ flex: 1 }}>
+                  <TextInput
+                    value={series.name}
+                    onChangeText={(name) => editPreviewSeries(skillIndex, seriesIndex, name)}
+                    style={styles.previewSeriesInput}
+                    placeholder="条目名称"
+                    placeholderTextColor={palette.faint}
+                  />
+                  <UIText variant="caption" tone="faint" style={{ marginTop: 2 }}>
+                    {series.start} → {series.end} {previewSkill.unit} · {series.steps} 个阶段
+                  </UIText>
+                </View>
+              </View>
+            ))}
+          </Surface>
+        ))}
+
+        <AppButton
+          label="保存这份清单"
+          variant="primary"
+          accent={color.main}
+          onPress={confirmPreview}
+          style={{ marginTop: 8 }}
+        />
+        <AppButton
+          label="返回修改需求"
+          variant="ghost"
+          accent={color.main}
+          onPress={() => setPreviewPlan(null)}
+          style={{ marginTop: 8 }}
+        />
+      </PageScroll>
+    );
+  }
 
   if (!state || editingPlan) {
     return (
@@ -845,6 +986,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
+    color: palette.ink
+  },
+  previewSeriesRow: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: palette.line
+  },
+  previewSeriesInput: {
+    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
+    borderRadius: radius.sm,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    fontSize: 13,
     color: palette.ink
   },
   deadlineRow: {
