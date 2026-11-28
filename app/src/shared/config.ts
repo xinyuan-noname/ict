@@ -4,15 +4,16 @@ import type { Platform as AuthPlatform } from '../api/authApi';
 export const APP_VERSION = '1.0.0';
 export const APP_ENV = __DEV__ ? 'development' : 'production';
 
-// 本地真机联调：发布构建暂时直接指向电脑局域网地址。
-// 正式上云前把 LOCAL_TEST_API 改为 false，并替换成 HTTPS 域名。
-export const LOCAL_TEST_API = true;
+// 云端演示：当前 ECS 公网地址。正式生产请换成 HTTPS 域名。
+// 这是临时 HTTP 演示地址；拿到域名/证书后必须改回 HTTPS。
+export const LOCAL_TEST_API = false;
+export const ALLOW_INSECURE_CLOUD_API = true;
 export const LOCAL_API_BASE_URL = 'http://192.168.137.1:8443';
+export const CLOUD_API_BASE_URL = 'http://119.3.209.2';
 
-// 生产构建必须改成实际部署的 HTTPS 域名（华为云 ECS / 网关）。
 export const PRODUCTION_API_BASE_URL = LOCAL_TEST_API
   ? LOCAL_API_BASE_URL
-  : 'https://api.example.com';
+  : CLOUD_API_BASE_URL;
 
 // 本机联调：手机与电脑同一局域网时，填电脑的局域网 IPv4。
 // 真机调试要配合 authd 监听 :8443。
@@ -47,6 +48,10 @@ export function clientAllowInsecure(): boolean {
     return true;
   }
   if (LOCAL_TEST_API && Platform.OS === 'android') {
+    return true;
+  }
+  // 临时云上 HTTP 演示；换成 HTTPS 域名后应删除此开关。
+  if (ALLOW_INSECURE_CLOUD_API && Platform.OS === 'android') {
     return true;
   }
   if (Platform.OS === 'web') {

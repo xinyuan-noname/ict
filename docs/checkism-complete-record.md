@@ -51,10 +51,11 @@
 | 清单管理 | 已完成 | 顶部齿轮管理自定义清单，开关内置清单并本地持久化 |
 | AI 自定义清单 | 本地验证完成 | Ollama `qwen2.5:0.5b` 已跑通 |
 | 华为云 ECS 部署 | Web Demo 已上线 | 2026-11-28 部署到 ECS `119.3.209.2`，Nginx + authd 原生运行 |
+| Android 云端地址 | 已完成 | Release 指向 `http://119.3.209.2`，华为登录已验证 |
 | 自动同步 | 待启用 | 当前为手工部署；GitHub Actions 脚本已准备 |
 | RDS / DCS 实际接入 | 待执行 | 方案、schema、探活已准备 |
 
-> 结论：Web Demo 与生产模式 authd 已部署在华为云 ECS；Android 端仍使用本地联调地址，切换云上 HTTPS 域名后需要重新打包。
+> 结论：Web Demo、生产模式 authd 与 Android Release 都已指向华为云 ECS；当前为临时 HTTP 演示，拿到域名/证书后切换 HTTPS。
 
 ---
 
@@ -396,7 +397,7 @@ nginx   active / enabled
 尚未完成：
 
 - 域名 / HTTPS
-- Android Release 指向云端（当前仍为本地 `192.168.137.1:8443`）
+- Android Release 已指向云端 HTTP；HTTPS 域名待配置
 - RDS / DCS 真实数据面
 - GitHub Actions 自动同步（ECS 仓库当前不是 git clone 形式）
 

@@ -59,6 +59,8 @@ export interface RawResponse<T> {
 
 const INSECURE_ALLOWED = ['http://10.0.2.2', 'http://127.0.0.1', 'http://localhost'];
 const PRIVATE_HTTP = /^http:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[^/]+/;
+// 临时云上 HTTP 演示：仅允许 IP 字面量，域名仍必须 https。
+const PUBLIC_IP_HTTP = /^http:\/\/(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/;
 
 export function assertBaseUrl(baseUrl: string, allowInsecure = false): string {
   const trimmed = baseUrl.replace(/\/+$/, '');
@@ -68,7 +70,8 @@ export function assertBaseUrl(baseUrl: string, allowInsecure = false): string {
   if (
     allowInsecure &&
     (INSECURE_ALLOWED.some((p) => trimmed === p || trimmed.startsWith(`${p}:`)) ||
-      PRIVATE_HTTP.test(trimmed))
+      PRIVATE_HTTP.test(trimmed) ||
+      PUBLIC_IP_HTTP.test(trimmed))
   ) {
     return trimmed;
   }
