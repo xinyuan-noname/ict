@@ -33,6 +33,23 @@ cp deploy/env.example deploy/.env
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
+### 2.1 低成本云上版（2C2G / 2C4G）
+
+如果只是把 Web Demo 和登录服务放上云，不跑 Ollama / MySQL / Redis，使用 lite 编排：
+
+```bash
+cp deploy/env.example deploy/.env
+# 填写 ENV=production / AUTH_MODE=real / SESSION_PEPPER / AGC 凭据
+docker compose -f deploy/docker-compose.lite.yml --env-file deploy/.env up -d --build
+```
+
+lite 版只启动 `authd + web`：
+
+- 数据面使用 `server/data/auth.json` 文件存储；
+- 自定义清单在未配置 Ollama 时使用模板回退；
+- 适合 2 vCPU / 2 GiB 的演示 ECS，内存占用远低于完整 compose；
+- 需要真实 AI 生成时，再切换到完整 compose 或单独接 Ollama / MaaS。
+
 访问：
 
 - Web Demo：`http://127.0.0.1:8088/?demo=guest`
