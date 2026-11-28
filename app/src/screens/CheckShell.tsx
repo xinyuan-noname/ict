@@ -21,7 +21,7 @@ import type { SportStore } from '../sport/sportStore';
 import { formatMonthDay } from '../shared/format';
 import { businessToday } from '../model/waterGoal';
 import { awardChecklistPoints } from '../rewards/checklistPoints';
-import { AppAvatar, IconBadge, Pill, Segmented, Surface, UIText } from '../ui/primitives';
+import { AppAvatar, AppButton, IconBadge, Pill, Segmented, Surface, UIText } from '../ui/primitives';
 import { palette, radius, shadow, space, useTheme } from '../ui/theme';
 
 const CATEGORY_OPTIONS: { key: Category; label: string; icon: string }[] = [
@@ -245,13 +245,15 @@ export function CheckShell({
   };
   const today = businessToday();
   const activeCustomMode: CustomPlanMode = tab === 'deadline' ? 'deadline' : 'recurring';
+  const enabledCustomPlans = customPlans.filter((item) => isCategoryEnabled(item.plan.id ?? 'custom'));
+  const enabledDeadlinePlans = enabledCustomPlans.filter((item) => item.plan.mode === 'deadline');
   const customPlanState =
     creatingCustomMode === activeCustomMode
       ? null
-      : customPlans.find(
+      : enabledCustomPlans.find(
           (item) => item.plan.id === activeCustomId && (item.plan.mode ?? 'recurring') === activeCustomMode
         ) ??
-        customPlans.find((item) => (item.plan.mode ?? 'recurring') === activeCustomMode) ??
+        enabledCustomPlans.find((item) => (item.plan.mode ?? 'recurring') === activeCustomMode) ??
         null;
   const isDeadlinePlan = customPlanState?.plan.mode === 'deadline';
   const customCategoryOption = {
@@ -477,7 +479,7 @@ export function CheckShell({
       ) : null}
 
       <View style={styles.body}>
-        {tab === 'deadline' && customPlans.some((item) => item.plan.mode === 'deadline') ? (
+        {tab === 'deadline' && enabledDeadlinePlans.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -485,7 +487,7 @@ export function CheckShell({
             style={styles.deadlinePlanScroll}
           >
             {customPlans
-              .filter((item) => item.plan.mode === 'deadline')
+              .filter((item) => item.plan.mode === 'deadline' && isCategoryEnabled(item.plan.id ?? 'custom'))
               .map((item) => {
                 const active = item.plan.id === customPlanState?.plan.id;
                 const archived = Boolean(item.plan.archivedAt);
@@ -519,7 +521,27 @@ export function CheckShell({
           </ScrollView>
         ) : null}
         {tab === 'check' ? panels.Today(context) : null}
-        {tab === 'deadline' ? panels.Today(context) : null}
+        {tab === 'deadline' ? (
+          creatingCustomMode === 'deadline' || enabledDeadlinePlans.length > 0 ? (
+            panels.Today(context)
+          ) : (
+            <View style={styles.deadlineEmpty}>
+              <IconBadge icon="◷" accent={palette.brand} size={52} />
+              <UIText variant="h2" style={{ marginTop: 14 }}>
+                当前没有启用的截止清单
+              </UIText>
+              <UIText variant="body" tone="muted" style={{ marginTop: 6, textAlign: 'center' }}>
+                截止清单的开关、创建和删除都在「清单管理」中完成。
+              </UIText>
+              <AppButton
+                label="打开清单管理"
+                accent={palette.brand}
+                onPress={() => setSettingsOpen(true)}
+                style={{ marginTop: 18, alignSelf: 'stretch' }}
+              />
+            </View>
+          )
+        ) : null}
         {tab === 'data' ? (
           <DataPage
             checklist={list}
@@ -663,6 +685,13 @@ const styles = StyleSheet.create({
   bannerWrap: { paddingHorizontal: space.xl, paddingTop: 10 },
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
   body: { flex: 1, minHeight: 0, marginTop: 6 },
+  deadlineEmpty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.xl,
+    paddingVertical: 32
+  },
   deadlinePlanScroll: { flexGrow: 0, marginBottom: 6 },
   deadlinePlanRow: { paddingHorizontal: space.xl, gap: 7, paddingVertical: 2 },
   deadlinePlanChip: {
