@@ -65,16 +65,26 @@ export function CheckSettingsPanel({
 
   const renderEnglishSkills = (): React.JSX.Element => (
     <View>
-      {ENGLISH_SKILLS.map((skill) => (
-        <View key={skill.key} style={styles.row}>
-          <View style={styles.treeLine} />
-          <IconBadge icon={skill.icon} accent={feature.english.main} size={28} />
-          <View style={{ flex: 1 }}>
-            <UIText variant="bodyStrong">{skill.label}</UIText>
-            <UIText variant="caption" tone="muted">二级 · 英语{skill.label}清单</UIText>
+      {ENGLISH_SKILLS.map((skill) => {
+        const settingKey = `english:${skill.key}`;
+        const enabledSkill = categoryEnabled(settingKey);
+        return (
+          <View key={skill.key} style={styles.row}>
+            <View style={styles.treeLine} />
+            <IconBadge icon={skill.icon} accent={feature.english.main} size={28} />
+            <View style={{ flex: 1 }}>
+              <UIText variant="bodyStrong">{skill.label}</UIText>
+              <UIText variant="caption" tone="muted">二级 · 英语{skill.label}清单</UIText>
+            </View>
+            <Switch
+              value={enabledSkill}
+              onValueChange={(next) => onToggleCategory(settingKey, next)}
+              trackColor={{ false: palette.line, true: `${feature.english.main}66` }}
+              thumbColor={enabledSkill ? feature.english.main : palette.faint}
+            />
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 

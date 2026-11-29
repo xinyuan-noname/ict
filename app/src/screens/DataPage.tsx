@@ -12,6 +12,7 @@ export interface DataPageProps {
   checklist: ListKey;
   isGuest: boolean;
   englishSkill: EnglishSkill;
+  enabledEnglishSkills: EnglishSkill[];
   onChangeEnglishSkill: (skill: EnglishSkill) => void;
   customPlanState: CustomPlanState | null;
   onChangeCustomPlanState: (state: CustomPlanState) => void;
@@ -30,6 +31,7 @@ export function DataPage({
   checklist,
   isGuest,
   englishSkill,
+  enabledEnglishSkills,
   onChangeEnglishSkill,
   customPlanState,
   onChangeCustomPlanState,
@@ -48,6 +50,7 @@ export function DataPage({
     sportStore,
     isGuest,
     englishSkill,
+    enabledEnglishSkills,
     onChangeEnglishSkill,
     customPlanState,
     onChangeCustomPlanState,

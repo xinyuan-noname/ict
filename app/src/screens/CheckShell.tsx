@@ -111,6 +111,9 @@ export function CheckShell({
 
   const isListEnabled = (key: ListKey): boolean => enabledLists[key] === true;
   const isCategoryEnabled = (key: string): boolean => enabledCategories[key] === true;
+  const enabledEnglishSkills: EnglishSkill[] = ENGLISH_SKILLS.filter((item) =>
+    isCategoryEnabled(`english:${item.key}`)
+  ).map((item) => item.key);
   const toggleCategory = (key: string, next: boolean): void => {
     const merged = { ...enabledCategories, [key]: next };
     setEnabledCategories(merged);
@@ -118,8 +121,22 @@ export function CheckShell({
   };
   const enabledChecklists = (next: Category): ListKey[] =>
     checklistsOf(next)
-      .filter((item) => isListEnabled(item.key))
+      .filter((item) =>
+        item.key === 'english'
+          ? enabledEnglishSkills.length > 0
+          : isListEnabled(item.key)
+      )
       .map((item) => item.key);
+
+  useEffect(() => {
+    if (enabledEnglishSkills.length > 0 && !enabledEnglishSkills.some((item) => item === englishSkill)) {
+      const first = enabledEnglishSkills[0];
+      if (first) {
+        setEnglishSkill(first);
+      }
+    }
+    // enabledCategories 是二级开关的持久化来源。
+  }, [enabledCategories, englishSkill]);
 
   useEffect(() => {
     const available = enabledChecklists(category);
@@ -365,6 +382,7 @@ export function CheckShell({
     sportStore,
     isGuest,
     englishSkill,
+    enabledEnglishSkills,
     onChangeEnglishSkill: setEnglishSkill,
     customPlanState,
     onChangeCustomPlanState: updateCustomPlanState,
@@ -571,6 +589,7 @@ export function CheckShell({
               checklist={list}
               isGuest={isGuest}
               englishSkill={englishSkill}
+              enabledEnglishSkills={enabledEnglishSkills}
               onChangeEnglishSkill={setEnglishSkill}
               customPlanState={customPlanState}
               onChangeCustomPlanState={updateCustomPlanState}

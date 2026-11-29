@@ -27,6 +27,7 @@ export interface ChecklistPanelContext {
   sportStore?: SportStore;
   isGuest: boolean;
   englishSkill: EnglishSkill;
+  enabledEnglishSkills: EnglishSkill[];
   onChangeEnglishSkill: (skill: EnglishSkill) => void;
   customPlanState: CustomPlanState | null;
   onChangeCustomPlanState: (state: CustomPlanState) => void;
@@ -65,11 +66,20 @@ export const PANELS: Readonly<Record<ListKey, ChecklistPanels>> = Object.freeze(
     Achievements: ({ sportStore }) => <SportPanel tab="achievements" sportStore={sportStore} />
   },
   english: {
-    Today: ({ englishSkill, onChangeEnglishSkill }) => (
-      <EnglishPanel tab="today" skill={englishSkill} onChangeSkill={onChangeEnglishSkill} />
+    Today: ({ englishSkill, enabledEnglishSkills, onChangeEnglishSkill }) => (
+      <EnglishPanel
+        tab="today"
+        skill={englishSkill}
+        enabledSkills={enabledEnglishSkills}
+        onChangeSkill={onChangeEnglishSkill}
+      />
     ),
-    Stats: ({ englishSkill }) => <EnglishPanel tab="stats" skill={englishSkill} />,
-    Achievements: ({ englishSkill }) => <EnglishPanel tab="achievements" skill={englishSkill} />
+    Stats: ({ englishSkill, enabledEnglishSkills }) => (
+      <EnglishPanel tab="stats" skill={englishSkill} enabledSkills={enabledEnglishSkills} />
+    ),
+    Achievements: ({ englishSkill, enabledEnglishSkills }) => (
+      <EnglishPanel tab="achievements" skill={englishSkill} enabledSkills={enabledEnglishSkills} />
+    )
   },
   custom: {
     Today: ({ customPlanState, onChangeCustomPlanState, customMode, customSkill, onChangeCustomSkill, authToken, isGuest, onOpenProfile }) => (

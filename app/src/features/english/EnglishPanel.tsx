@@ -149,10 +149,12 @@ function periodCount(
 export function EnglishPanel({
   tab,
   skill,
+  enabledSkills,
   onChangeSkill
 }: {
   tab: 'today' | 'stats' | 'achievements' | 'profile';
   skill: EnglishSkill;
+  enabledSkills?: EnglishSkill[];
   onChangeSkill?: (skill: EnglishSkill) => void;
 }): React.JSX.Element {
   const { feature } = useTheme();
@@ -268,9 +270,16 @@ export function EnglishPanel({
     setActiveGroup(ENGLISH_CHECKLIST_GROUPS.find((group) => group.skill === next)?.name ?? '百词斩');
   };
 
+  const visibleSkills = enabledSkills?.length
+    ? ENGLISH_SKILLS.filter((item) => enabledSkills.includes(item.key))
+    : ENGLISH_SKILLS;
   const skillNav = (
     <Segmented
-      options={ENGLISH_SKILLS.map((item) => ({ key: item.key, label: item.label, icon: item.icon }))}
+      options={visibleSkills.map((item) => ({
+        key: item.key,
+        label: item.label,
+        icon: item.icon
+      }))}
       value={skill}
       onChange={(key) => changeSkill(key as EnglishSkill)}
       accent={english.main}
