@@ -143,6 +143,58 @@ const twoSkillJSON = `{
   ]
 }`
 
+const reviewPlanJSON = `{
+  "title": "复盘",
+  "icon": "📝",
+  "description": "每天复盘",
+  "skills": [
+    {
+      "name": "复盘",
+      "icon": "📝",
+      "unit": "次",
+      "series": [
+        {
+          "id": "review_main",
+          "name": "复盘",
+          "desc": "复盘累计达到 {need} 次",
+          "icon": "📝",
+          "start": 1,
+          "end": 10,
+          "steps": 5,
+          "pointsStart": 10,
+          "pointsEnd": 40
+        }
+      ]
+    }
+  ]
+}`
+
+const mathPlanJSON = `{
+  "title": "考研",
+  "icon": "📚",
+  "description": "备考",
+  "skills": [
+    {
+      "name": "数学",
+      "icon": "📐",
+      "unit": "题",
+      "series": [
+        {
+          "id": "math_main",
+          "name": "数学",
+          "desc": "完成 {need} 道题",
+          "icon": "📐",
+          "start": 1,
+          "end": 30,
+          "steps": 5,
+          "pointsStart": 10,
+          "pointsEnd": 40
+        }
+      ]
+    }
+  ]
+}`
+
 func mustTestPlan(t *testing.T, raw string) domain.GeneratedPlan {
 	t.Helper()
 	plan, err := parseGeneratedPlan(raw)
@@ -165,8 +217,8 @@ func TestPlanReturnsReasoningAndQuestions(t *testing.T) {
 	if len(result.Reasoning) < 4 {
 		t.Fatalf("reasoning steps = %d, want >= 4", len(result.Reasoning))
 	}
-	if len(result.Questions) != 3 {
-		t.Fatalf("questions = %d, want 3", len(result.Questions))
+	if len(result.Questions) != 4 {
+		t.Fatalf("questions = %d, want 4", len(result.Questions))
 	}
 	if result.Questions[0].ID != "time" || len(result.Questions[0].Options) < 3 {
 		t.Fatalf("unexpected questions: %+v", result.Questions)
@@ -210,10 +262,10 @@ func TestPlanPromptIncludesAnswersAndBasePlan(t *testing.T) {
 }
 
 func TestFallbackRefineAppliesAnswers(t *testing.T) {
-	base := mustTestPlan(t, validPlanJSON)
+	base := mustTestPlan(t, reviewPlanJSON)
 	svc := &CustomPlanService{Fallback: true}
 	result, err := svc.Plan(context.Background(), PlanRequest{
-		Need:     "每天读一点书",
+		Need:     "每天复盘一次",
 		BasePlan: &base,
 		Answers: []domain.PlanAnswer{
 			{ID: "time", Key: "30to60", Label: "30–60 分钟"},
@@ -231,7 +283,7 @@ func TestFallbackRefineAppliesAnswers(t *testing.T) {
 	if got.Steps != 4 {
 		t.Fatalf("refined steps = %d, want 4", got.Steps)
 	}
-	if base.Skills[0].Series[0].End != 300 || base.Skills[0].Series[0].Steps != 5 {
+	if base.Skills[0].Series[0].End != 10 || base.Skills[0].Series[0].Steps != 5 {
 		t.Fatalf("base plan was mutated: %+v", base.Skills[0].Series[0])
 	}
 	found := false
@@ -285,10 +337,126 @@ func TestFallbackSkillScopeUsesRequestedNameAndUnit(t *testing.T) {
 	if skill.Name != "数学真题" || skill.Unit != "题" {
 		t.Fatalf("unexpected skill: %+v", skill)
 	}
-	if skill.Series[0].End != 30 {
-		t.Fatalf("fallback end = %d, want 30", skill.Series[0].End)
+	if skill.Series[0].End != 540 {
+		t.Fatalf("fallback end = %d, want 540 (90 天 × 每天 6 题基准)", skill.Series[0].End)
 	}
 	if !strings.Contains(result.Questions[1].Prompt, "数学真题") {
 		t.Fatalf("level question should mention skill: %+v", result.Questions[1])
+	}
+}
+
+func TestPlanDaysParsesDuration(t *testing.T) {
+	cases := []struct {
+		need string
+		want int
+	}{
+		{"我想用 3 个月准备考研", 90},
+		{"6 周提升英语口语", 42},
+		{"90 天养成阅读习惯", 90},
+		{"没有写周期", 90},
+	}
+	for _, tc := range cases {
+		if got := planDays(PlanRequest{Need: tc.need}); got != tc.want {
+			t.Fatalf("planDays(%q) = %d, want %d", tc.need, got, tc.want)
+		}
+	}
+}
+
+func TestDailyAmountFromNeed(t *testing.T) {
+	if got := dailyAmountFromNeed("每天读 20 页并做笔记", "页"); got != 20 {
+		t.Fatalf("dailyAmountFromNeed = %v, want 20", got)
+	}
+	if got := dailyAmountFromNeed("每天做 10 道真题", "题"); got != 10 {
+		t.Fatalf("dailyAmountFromNeed(道->题) = %v, want 10", got)
+	}
+	if got := dailyAmountFromNeed("没有具体数量", "页"); got != 0 {
+		t.Fatalf("dailyAmountFromNeed = %v, want 0", got)
+	}
+}
+
+func TestDifficultyCalibrationRaisesLowTargets(t *testing.T) {
+	base := mustTestPlan(t, mathPlanJSON)
+	svc := &CustomPlanService{Fallback: true}
+	result, err := svc.Plan(context.Background(), PlanRequest{
+		Need:     "我想用 3 个月准备考研数学",
+		BasePlan: &base,
+		Answers: []domain.PlanAnswer{
+			{ID: "time", Key: "1to2h", Label: "1–2 小时"},
+			{ID: "level", Key: "some", Label: "有一些基础"},
+			{ID: "pace", Key: "steady", Label: "先易后难，稳步推进"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	got := result.Plan.Skills[0].Series[0]
+	if got.End != 648 {
+		t.Fatalf("calibrated end = %d, want 648 (90 天 × 每天 6 题 × 1.2)", got.End)
+	}
+	if base.Skills[0].Series[0].End != 30 {
+		t.Fatalf("base plan was mutated: %+v", base.Skills[0].Series[0])
+	}
+	found := false
+	for _, step := range result.Reasoning {
+		if step.Key == "difficulty" && strings.Contains(step.Detail, "648") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("reasoning missing difficulty calibration: %+v", result.Reasoning)
+	}
+}
+
+func TestIntensityAnswerAdjustsDifficulty(t *testing.T) {
+	base := mustTestPlan(t, mathPlanJSON)
+	svc := &CustomPlanService{Fallback: true}
+	baseAnswers := []domain.PlanAnswer{
+		{ID: "time", Key: "1to2h", Label: "1–2 小时"},
+		{ID: "level", Key: "some", Label: "有一些基础"},
+		{ID: "pace", Key: "steady", Label: "先易后难，稳步推进"},
+	}
+	low := append(append([]domain.PlanAnswer{}, baseAnswers...), domain.PlanAnswer{ID: "intensity", Key: "low", Label: "偏低，再提高一点"})
+	high := append(append([]domain.PlanAnswer{}, baseAnswers...), domain.PlanAnswer{ID: "intensity", Key: "high", Label: "偏高，先降一点"})
+	lowResult, err := svc.Plan(context.Background(), PlanRequest{Need: "我想用 3 个月准备考研数学", BasePlan: &base, Answers: low})
+	if err != nil {
+		t.Fatalf("low Plan: %v", err)
+	}
+	highResult, err := svc.Plan(context.Background(), PlanRequest{Need: "我想用 3 个月准备考研数学", BasePlan: &base, Answers: high})
+	if err != nil {
+		t.Fatalf("high Plan: %v", err)
+	}
+	lowEnd := lowResult.Plan.Skills[0].Series[0].End
+	highEnd := highResult.Plan.Skills[0].Series[0].End
+	if lowEnd <= highEnd {
+		t.Fatalf("low intensity end = %d, high = %d; want low > high", lowEnd, highEnd)
+	}
+}
+
+func TestFallbackKaoyanDifficultyCalibration(t *testing.T) {
+	svc := &CustomPlanService{Fallback: true}
+	result, err := svc.Plan(context.Background(), PlanRequest{Need: "我想用 3 个月准备考研，每天学数学、英语和政治。"})
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	if len(result.Plan.Skills) != 3 {
+		t.Fatalf("skills = %d, want 3", len(result.Plan.Skills))
+	}
+	want := map[string]int{"数学": 540, "英语": 180, "政治": 90}
+	for _, skill := range result.Plan.Skills {
+		if len(skill.Series) == 0 {
+			t.Fatalf("skill %s has no series", skill.Name)
+		}
+		if got := skill.Series[0].End; got != want[skill.Name] {
+			t.Fatalf("%s end = %d, want %d", skill.Name, got, want[skill.Name])
+		}
+	}
+	found := false
+	for _, step := range result.Reasoning {
+		if step.Key == "difficulty" && strings.Contains(step.Detail, "数学") && strings.Contains(step.Detail, "540") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("reasoning missing kaoyan difficulty calibration: %+v", result.Reasoning)
 	}
 }

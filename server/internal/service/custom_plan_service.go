@@ -165,7 +165,8 @@ func (s *CustomPlanService) Plan(ctx context.Context, req PlanRequest) (PlanResu
 		}
 		plan, parseErr := parseGeneratedPlan(content)
 		if parseErr == nil && preparePlanForScope(&plan, req) {
-			return buildPlanResult(req, plan), nil
+			difficulty := calibratePlanDifficulty(&plan, req)
+			return buildPlanResult(req, plan, difficulty), nil
 		}
 		if parseErr != nil {
 			lastErr = parseErr
@@ -180,10 +181,10 @@ func (s *CustomPlanService) Plan(ctx context.Context, req PlanRequest) (PlanResu
 	return PlanResult{}, fmt.Errorf("generate custom plan: %w", lastErr)
 }
 
-func buildPlanResult(req PlanRequest, plan domain.GeneratedPlan) PlanResult {
+func buildPlanResult(req PlanRequest, plan domain.GeneratedPlan, difficulty []string) PlanResult {
 	return PlanResult{
 		Plan:      plan,
-		Reasoning: buildPlanReasoning(req, plan),
+		Reasoning: buildPlanReasoning(req, plan, difficulty),
 		Questions: buildPlanQuestions(req, plan),
 	}
 }
@@ -205,7 +206,8 @@ func (s *CustomPlanService) fallbackResult(req PlanRequest) PlanResult {
 		plan.Skills = plan.Skills[:1]
 	}
 	_ = preparePlanForScope(&plan, req)
-	return buildPlanResult(req, plan)
+	difficulty := calibratePlanDifficulty(&plan, req)
+	return buildPlanResult(req, plan, difficulty)
 }
 
 func buildPlanUserPrompt(req PlanRequest) string {
@@ -387,6 +389,12 @@ func applyPlanAnswers(plan *domain.GeneratedPlan, answers []domain.PlanAnswer) {
 		endFactor *= 0.85
 		paceSteps = 3
 	}
+	switch answerKey(answers, "intensity") {
+	case "low":
+		endFactor *= 1.4
+	case "high":
+		endFactor *= 0.65
+	}
 
 	changed := false
 	for skillIndex := range plan.Skills {
@@ -442,7 +450,7 @@ func answerKey(answers []domain.PlanAnswer, id string) string {
 	return ""
 }
 
-func buildPlanReasoning(req PlanRequest, plan domain.GeneratedPlan) []domain.PlanReasoningStep {
+func buildPlanReasoning(req PlanRequest, plan domain.GeneratedPlan, difficulty []string) []domain.PlanReasoningStep {
 	need := strings.TrimSpace(req.Need)
 	if need == "" {
 		need = plan.Title
@@ -489,6 +497,14 @@ func buildPlanReasoning(req PlanRequest, plan domain.GeneratedPlan) []domain.Pla
 			Detail: strings.Join(stages, "；") + "。从低档起步，先易后难，避免第一天就设定过高目标。",
 		},
 	)
+
+	if len(difficulty) > 0 {
+		steps = append(steps, domain.PlanReasoningStep{
+			Key:    "difficulty",
+			Title:  "难度校准",
+			Detail: strings.Join(difficulty, "；"),
+		})
+	}
 
 	if len(req.Answers) > 0 {
 		steps = append(steps, domain.PlanReasoningStep{
@@ -572,6 +588,15 @@ func buildPlanQuestions(req PlanRequest, plan domain.GeneratedPlan) []domain.Pla
 				{Key: "flexible", Label: "灵活安排，不设固定节奏"},
 			},
 		},
+		{
+			ID:     "intensity",
+			Prompt: "看完草稿，你觉得这个强度如何？",
+			Options: []domain.PlanQuestionOption{
+				{Key: "low", Label: "偏低，再提高一点"},
+				{Key: "fit", Label: "合适，按这个来"},
+				{Key: "high", Label: "偏高，先降一点"},
+			},
+		},
 	}
 }
 
@@ -583,6 +608,8 @@ func planQuestionLabel(id string) string {
 		return "当前基础"
 	case "pace":
 		return "偏好节奏"
+	case "intensity":
+		return "目标强度"
 	default:
 		return id
 	}
