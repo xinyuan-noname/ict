@@ -460,14 +460,20 @@ export function CheckShell({
               color={tab === 'daily' ? feature.custom.main : activeMetric.color}
               style={{ marginTop: 3, fontWeight: '700' }}
             >
-              {tab === 'daily' ? '按二级清单汇总今日事项' : `${activeMetric.label} · ${activeMetric.hint}`}
+              {tab === 'daily'
+                ? '按二级清单汇总今日事项'
+                : creatingCustomMode
+                  ? creatingCustomMode === 'deadline'
+                    ? '新建截止性清单'
+                    : '新建重复性清单'
+                  : `${activeMetric.label} · ${activeMetric.hint}`}
             </UIText>
           </View>
           <Pill label={isGuest ? '游客' : '已登录'} accent={isGuest ? palette.muted : palette.success} dot />
         </View>
       ) : null}
 
-      {tab === 'check' ? (
+      {tab === 'check' && !creatingCustomMode ? (
         <>
           <Segmented
             options={categoryOptions}
