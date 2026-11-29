@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-69b40f0 style: 激活清单卡片跟随当前二级类型配色
+e9cea2b feat: 超过型周期份额、周月季洞察、清单表单重做与设置迭代
 ```
 
 ## 2. 首次使用
