@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { checklistsOf } from '../../check/checklistRegistry';
+import { CHECKLIST_METRICS, checklistsOf } from '../../check/checklistRegistry';
 import { BUILTIN_LIST_KEYS, type EnabledLists } from '../../check/checkSettingsStore';
 import type { EnabledCategories } from '../../check/categorySettingsStore';
 import { ENGLISH_SKILLS } from '../../model/englishChecklist';
@@ -74,7 +74,7 @@ export function CheckSettingsPanel({
             <IconBadge icon={skill.icon} accent={feature.english.main} size={28} />
             <View style={{ flex: 1 }}>
               <UIText variant="bodyStrong">{skill.label}</UIText>
-              <UIText variant="caption" tone="muted">二级 · 英语{skill.label}清单</UIText>
+              <UIText variant="caption" tone="muted">二级 · 超过型 · 英语{skill.label}清单</UIText>
             </View>
             <Switch
               value={enabledSkill}
@@ -125,7 +125,9 @@ export function CheckSettingsPanel({
                     <IconBadge icon={item.icon} accent={color.main} size={30} />
                     <View style={{ flex: 1 }}>
                       <UIText variant="bodyStrong">{item.name}</UIText>
-                      <UIText variant="caption" tone="muted">二级 · {item.tagline}</UIText>
+                      <UIText variant="caption" tone="muted">
+                        二级 · {CHECKLIST_METRICS[item.metric].label} · {item.tagline}
+                      </UIText>
                     </View>
                     <Switch
                       value={value}
@@ -181,7 +183,7 @@ export function CheckSettingsPanel({
             {plan.plan.skills.map((skill) => (
               <View key={skill.name} style={styles.skillTreeRow}>
                 <View style={styles.treeLine} />
-                <UIText variant="caption" tone="muted">二级 · {skill.name}</UIText>
+                <UIText variant="caption" tone="muted">二级 · 完成型 · {skill.name}</UIText>
               </View>
             ))}
             <View style={styles.addSkillRow}>

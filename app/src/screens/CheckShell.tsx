@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { checklistOf, checklistsOf } from '../check/checklistRegistry';
+import { checklistOf, checklistsOf, CHECKLIST_METRICS } from '../check/checklistRegistry';
 import { ENGLISH_SKILLS, type EnglishSkill } from '../model/englishChecklist';
 import { loadCustomPlanStates, saveCustomPlanStates } from '../check/customPlanStore';
 import { loadEnabledLists, saveEnabledLists, type EnabledLists } from '../check/checkSettingsStore';
@@ -317,6 +317,7 @@ export function CheckShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabledCategories, category, customPlanState?.plan.id]);
   const activeChecklist = checklistOf(list);
+  const activeMetric = CHECKLIST_METRICS[activeChecklist.metric];
   const activeSkill = ENGLISH_SKILLS.find((item) => item.key === englishSkill);
   const customSkillDef = customPlanState?.plan.skills.find((item) => item.name === customSkill);
   useEffect(() => {
@@ -439,6 +440,9 @@ export function CheckShell({
           <View style={{ flex: 1, minWidth: 0 }}>
             <UIText variant="h1" numberOfLines={1}>
               {formatMonthDay(today)}
+            </UIText>
+            <UIText variant="caption" color={activeMetric.color} style={{ marginTop: 3, fontWeight: '700' }}>
+              {activeMetric.label} · {activeMetric.hint}
             </UIText>
 
           </View>

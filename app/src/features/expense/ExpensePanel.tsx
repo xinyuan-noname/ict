@@ -43,11 +43,15 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
   const [amount, setAmount] = useState('28');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const [budgetEditing, setBudgetEditing] = useState(false);
+  const [budgetDraft, setBudgetDraft] = useState('28.00');
+  const [budgetError, setBudgetError] = useState('');
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     void loadExpenseData().then((next) => {
       setData(next);
+      setBudgetDraft(formatYuan(next.budgetCents));
       setLoaded(true);
     });
   }, []);
@@ -85,6 +89,17 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
     persist({ ...data, records: data.records.filter((record) => record.id !== id) });
   };
 
+  const saveBudget = (): void => {
+    const cents = amountFromInput(budgetDraft);
+    if (cents <= 0 || cents > 10000000) {
+      setBudgetError('请输入 0.01–100000 元之间的上限');
+      return;
+    }
+    setBudgetError('');
+    persist({ ...data, budgetCents: cents });
+    setBudgetEditing(false);
+  };
+
   if (!loaded) {
     return <PageScroll><View /></PageScroll>;
   }
@@ -100,7 +115,7 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
           <StatTile value={days} unit="天" label="记账天数" accent={expense.deep} icon="📅" />
         </View>
 
-        <SectionHeader title="每日预算" caption="默认预算 28 元" style={{ marginTop: 22 }} />
+        <SectionHeader title="每日预算" caption="花销上限可调整" style={{ marginTop: 22 }} />
         <Surface tone="soft">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <UIText variant="bodyStrong">今日剩余</UIText>
@@ -165,6 +180,45 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
             <StatTile value={`¥${formatYuan(data.budgetCents)}`} unit="" label="每日预算" accent={expense.deep} />
           </View>
         </View>
+      </Surface>
+
+      <Surface tone="soft" style={{ marginTop: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View>
+            <UIText variant="caption" tone="muted">花销上限</UIText>
+            <UIText variant="h2" color={expense.deep} style={{ marginTop: 2 }}>
+              ¥{formatYuan(data.budgetCents)}
+            </UIText>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setBudgetDraft(formatYuan(data.budgetCents));
+              setBudgetError('');
+              setBudgetEditing((value) => !value);
+            }}
+          >
+            <UIText variant="caption" color={expense.deep} style={{ fontWeight: '700' }}>
+              {budgetEditing ? '取消' : '调整上限'}
+            </UIText>
+          </Pressable>
+        </View>
+        {budgetEditing ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <TextInput
+              value={budgetDraft}
+              onChangeText={setBudgetDraft}
+              keyboardType="decimal-pad"
+              placeholder="28.00"
+              placeholderTextColor={palette.faint}
+              style={[styles.input, { flex: 1 }]}
+            />
+            <AppButton label="保存" size="sm" accent={expense.main} onPress={saveBudget} />
+          </View>
+        ) : null}
+        {budgetError ? (
+          <UIText variant="caption" color={palette.danger} style={{ marginTop: 6 }}>{budgetError}</UIText>
+        ) : null}
       </Surface>
 
       <SectionHeader title="记一笔" caption="默认金额 28 元，可按实际修改" style={{ marginTop: 22 }} />

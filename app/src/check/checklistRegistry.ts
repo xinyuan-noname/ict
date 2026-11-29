@@ -1,10 +1,33 @@
 import type { Category, ListKey } from '../navigation/shellState';
 
+export type ChecklistMetricType = 'exceed' | 'limit' | 'completion';
+
+export const CHECKLIST_METRICS: Readonly<
+  Record<ChecklistMetricType, { label: string; hint: string; color: string }>
+> = {
+  exceed: {
+    label: '超过型',
+    hint: '目标越高越好，进度按达成比例计算',
+    color: '#1F9D63'
+  },
+  limit: {
+    label: '限额型',
+    hint: '在额度内使用，超出会提示',
+    color: '#B7791F'
+  },
+  completion: {
+    label: '完成型',
+    hint: '逐项完成，全部打勾即完成',
+    color: '#3B6FD4'
+  }
+};
+
 export interface ChecklistDef {
   key: ListKey;
   category: Category;
   name: string;
   unit: string;
+  metric: ChecklistMetricType;
   supportsMetricSwitch: boolean;
   /** 清单图标（emoji，避免引入图标字体依赖） */
   icon: string;
@@ -22,6 +45,7 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     category: 'health',
     name: '喝水',
     unit: 'ml',
+    metric: 'exceed',
     supportsMetricSwitch: false,
     icon: '💧',
     tagline: '每一杯都算数',
@@ -32,6 +56,7 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     category: 'health',
     name: '服药',
     unit: '次',
+    metric: 'completion',
     supportsMetricSwitch: false,
     icon: '💊',
     tagline: '按时，不漏一次',
@@ -42,6 +67,7 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     category: 'health',
     name: '运动',
     unit: '步',
+    metric: 'exceed',
     supportsMetricSwitch: true,
     icon: '🏃',
     tagline: '今天也动起来',
@@ -52,6 +78,7 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     category: 'health',
     name: '花销',
     unit: '元',
+    metric: 'limit',
     supportsMetricSwitch: false,
     icon: '💰',
     tagline: '今天花了多少',
@@ -62,6 +89,7 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     category: 'learning',
     name: '英语',
     unit: '词',
+    metric: 'exceed',
     supportsMetricSwitch: false,
     icon: '📖',
     tagline: '每天二十个词',
@@ -72,6 +100,7 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     category: 'custom',
     name: '自定义',
     unit: '次',
+    metric: 'completion',
     supportsMetricSwitch: false,
     icon: '✨',
     tagline: '告诉 AI 你想坚持什么',
