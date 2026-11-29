@@ -24,7 +24,7 @@ export interface CheckSettingsPanelProps {
 }
 
 const CATEGORY_TITLES: { key: Category; label: string; icon: string }[] = [
-  { key: 'health', label: '健康', icon: '🌿' },
+  { key: 'health', label: '生活', icon: '🏡' },
   { key: 'learning', label: '英语', icon: '📖' }
 ];
 

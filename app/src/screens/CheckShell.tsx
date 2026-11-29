@@ -26,7 +26,7 @@ import { AppAvatar, AppButton, IconBadge, Pill, Segmented, Surface, UIText } fro
 import { palette, radius, shadow, space, useTheme } from '../ui/theme';
 
 const CATEGORY_OPTIONS: { key: Category; label: string; icon: string }[] = [
-  { key: 'health', label: '健康', icon: '🌿' },
+  { key: 'health', label: '生活', icon: '🏡' },
   { key: 'learning', label: '英语', icon: '📖' }
 ];
 
