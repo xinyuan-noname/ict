@@ -598,10 +598,25 @@ export function CheckShell({
         ) : null}
         {tab === 'daily' ? (
           <DailyPage
-            plans={enabledCustomPlans}
+            plans={customPlans}
+            water={snapshot}
+            enabledLists={[...enabledChecklists('health'), ...enabledChecklists('learning')]}
+            enabledEnglishSkills={enabledEnglishSkills}
             onChangePlan={updateCustomPlanState}
+            onOpenList={(key) => {
+              setCreatingCustomMode(null);
+              if (key === 'english') {
+                setCategory('learning');
+                setList('english');
+              } else {
+                setCategory('health');
+                setList(key);
+              }
+              setTab('check');
+            }}
             onOpenRepeat={() => switchTab('check')}
             onOpenDeadline={() => switchTab('deadline')}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         ) : null}
         {tab === 'data' ? (
