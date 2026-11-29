@@ -15,6 +15,7 @@ import {
 } from '../../model/customPlan';
 import { businessToday } from '../../model/waterGoal';
 import { AchievementGrid, type AchievementItem } from '../../ui/AchievementGrid';
+import { MetricHero } from '../../ui/MetricHero';
 import { ProgressRing } from '../../ui/ProgressRing';
 import {
   AppButton,
@@ -713,6 +714,12 @@ export function CustomPanel({
   const plan = state.plan;
   const gridItems = toGridItems(items);
   const unit = selectedSkill?.unit ?? '次';
+  const periodLabel =
+    state?.periodsBySkill?.[selectedSkill?.name ?? ''] === 'week'
+      ? '本周'
+      : state?.periodsBySkill?.[selectedSkill?.name ?? ''] === 'month'
+        ? '本月'
+        : '今日';
   const isDeadline = plan.mode === 'deadline';
   const doneCount = items.filter((item) => item.progress >= item.need).length;
   const planItems = state
@@ -1097,6 +1104,31 @@ export function CustomPanel({
   return (
     <PageScroll>
       {skillTabs}
+      {plan.metric === 'exceed' ? (
+        <MetricHero
+          accent={color.main}
+          deep={color.deep}
+          wash={color.wash}
+          icon={selectedSkill?.icon ?? plan.icon}
+          title={`${selectedSkill?.name ?? plan.title}清单`}
+          current={`${todayCount}`}
+          target={`${target}`}
+          unit={unit}
+          ratio={Math.min(1, todayCount / Math.max(1, target))}
+          period={periodLabel}
+          status={
+            todayCount >= target
+              ? `${periodLabel}目标已达成，保持节奏`
+              : `还差 ${target - todayCount} ${unit}`
+          }
+          extra={
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pill label={`${selectedSkill?.name ?? ''} · ${unlocked}/${items.length}`} accent={color.main} />
+              <Pill label={`最高 ${total} ${unit}`} accent={color.main} tone="outline" />
+            </View>
+          }
+        />
+      ) : (
       <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden' }}>
         <View style={{ backgroundColor: color.wash, padding: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1134,6 +1166,7 @@ export function CustomPanel({
           </View>
         </View>
       </Surface>
+      )}
 
       <SectionHeader title="快速记录" caption={`${selectedSkill?.name ?? ''} · 单位 ${unit}`} style={{ marginTop: 22 }} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
