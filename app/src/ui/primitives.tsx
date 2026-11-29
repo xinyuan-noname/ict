@@ -563,6 +563,8 @@ export function AppAvatar({
   accent?: string;
   ring?: boolean;
 }): React.JSX.Element {
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => setFailed(false), [uri]);
   const initial = (name ?? '').trim().slice(0, 1) || '华';
   const imageStyle: StyleProp<ImageStyle> = {
     width: size,
@@ -582,8 +584,8 @@ export function AppAvatar({
         justifyContent: 'center'
       }}
     >
-      {uri ? (
-        <Image source={{ uri }} style={imageStyle} />
+      {uri && !failed ? (
+        <Image source={{ uri }} style={imageStyle} onError={() => setFailed(true)} />
       ) : (
         <View style={[imageStyle, { alignItems: 'center', justifyContent: 'center', backgroundColor: accent }]}>
           <Text style={{ color: palette.white, fontSize: size * 0.38, fontWeight: '800' }}>{initial}</Text>

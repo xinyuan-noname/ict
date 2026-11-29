@@ -22,6 +22,7 @@ export function ProfilePanel({
   store,
   isGuest,
   displayName,
+  avatarUrl,
   onUpgrade,
   onExit,
   onOpenRewards
@@ -30,6 +31,7 @@ export function ProfilePanel({
   store: CheckStore;
   isGuest: boolean;
   displayName: string;
+  avatarUrl?: string;
   onUpgrade?: () => void;
   onExit: () => void;
   onOpenRewards?: () => void;
@@ -77,7 +79,7 @@ export function ProfilePanel({
             <View style={styles.heroOrbA} />
             <View style={styles.heroOrbB} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <AppAvatar name={displayName} size={64} accent={palette.brand} ring />
+              <AppAvatar uri={avatarUrl} name={displayName} size={64} accent={palette.brand} ring />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <UIText variant="h1" numberOfLines={1} style={{ fontSize: 22 }}>
                   {displayName}
@@ -243,7 +245,7 @@ export function ProfilePanel({
             />
           ) : null}
           <ListRow
-            icon={isGuest ? '👤' : '🪪'}
+            icon="👤"
             title={isGuest ? '游客身份' : '华为账号'}
             subtitle={isGuest ? '退出后本机游客数据仍会保留' : '会话失效后需要重新授权'}
             accent={isGuest ? palette.muted : palette.brand}

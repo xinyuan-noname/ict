@@ -33,6 +33,7 @@ export interface CheckShellProps {
   store: CheckStore;
   isGuest: boolean;
   displayName: string;
+  avatarUrl?: string;
   onUpgrade?: () => void;
   onExit: () => void;
   onOpenRewards?: () => void;
@@ -47,6 +48,7 @@ export function CheckShell({
   store,
   isGuest,
   displayName,
+  avatarUrl,
   onUpgrade,
   onExit,
   onOpenRewards,
@@ -369,7 +371,7 @@ export function CheckShell({
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" onPress={() => setTab('profile')} hitSlop={6}>
-            <AppAvatar name={displayName} size={36} accent={palette.brand} ring />
+            <AppAvatar uri={avatarUrl} name={displayName} size={36} accent={palette.brand} ring />
           </Pressable>
         </View>
       </View>
@@ -547,6 +549,7 @@ export function CheckShell({
             store={store}
             isGuest={isGuest}
             displayName={displayName}
+            avatarUrl={avatarUrl}
             onUpgrade={onUpgrade}
             onExit={onExit}
             onOpenRewards={onOpenRewards}

@@ -180,6 +180,7 @@ export function AppRoot({
         store={checkStore}
         isGuest={false}
         displayName={snapshot.user?.displayName ?? '华为用户'}
+        avatarUrl={snapshot.user?.avatarUrl}
         sportStore={sportStore}
         pointsBalance={pointsBalance}
         authToken={provider.currentToken() ?? undefined}
