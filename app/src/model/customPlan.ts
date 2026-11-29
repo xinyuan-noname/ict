@@ -4,6 +4,23 @@ export type CustomTargetPeriod = 'day' | 'week' | 'month';
 
 export type CustomPlanMode = 'recurring' | 'deadline';
 
+export type CustomPlanMetric = 'exceed' | 'limit' | 'completion' | 'multi';
+
+export const CUSTOM_PLAN_METRICS: readonly {
+  key: CustomPlanMetric;
+  label: string;
+  hint: string;
+}[] = [
+  { key: 'exceed', label: '超过型', hint: '目标越高越好' },
+  { key: 'limit', label: '限额型', hint: '在额度内使用' },
+  { key: 'completion', label: '单一完成型', hint: '逐项完成一次' },
+  { key: 'multi', label: '多形式完成型', hint: '多种形式分别完成' }
+];
+
+export function customPlanMetricLabel(metric?: CustomPlanMetric): string {
+  return CUSTOM_PLAN_METRICS.find((item) => item.key === metric)?.label ?? '单一完成型';
+}
+
 const GENERIC_TITLES = ['我的清单', '自定义', '自定义清单', '我的自定义清单'];
 
 export function customPlanTitle(plan: Pick<CustomPlan, 'title' | 'skills'>): string {
@@ -44,6 +61,7 @@ export interface CustomPlan {
   description: string;
   skills: CustomSkill[];
   mode?: CustomPlanMode;
+  metric?: CustomPlanMetric;
   deadline?: string;
   archivedAt?: string;
   completedAt?: string;

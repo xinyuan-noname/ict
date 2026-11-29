@@ -304,6 +304,9 @@ export function CheckShell({
   ];
 
   useEffect(() => {
+    if (creatingCustomMode) {
+      return;
+    }
     const categoryKey = category === 'custom' ? customPlanState?.plan.id ?? 'custom' : category;
     if (isCategoryEnabled(categoryKey)) {
       return;
@@ -316,7 +319,7 @@ export function CheckShell({
     setCategory(next);
     setList(enabledChecklists(next)[0] ?? checklistsOf(next)[0]?.key ?? 'water');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabledCategories, category, customPlanState?.plan.id]);
+  }, [enabledCategories, category, customPlanState?.plan.id, creatingCustomMode]);
   const activeChecklist = checklistOf(list);
   const activeMetric = CHECKLIST_METRICS[activeChecklist.metric];
   const activeSkill = ENGLISH_SKILLS.find((item) => item.key === englishSkill);

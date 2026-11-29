@@ -5,6 +5,7 @@ import { BUILTIN_LIST_KEYS, type EnabledLists } from '../../check/checkSettingsS
 import type { EnabledCategories } from '../../check/categorySettingsStore';
 import { ENGLISH_SKILLS } from '../../model/englishChecklist';
 import type { CustomPlanMode, CustomPlanState } from '../../model/customPlan';
+import { customPlanMetricLabel } from '../../model/customPlan';
 import type { Category, ListKey } from '../../navigation/shellState';
 import { IconBadge, Pill, Surface, UIText } from '../../ui/primitives';
 import { palette, radius, shadow, space, useTheme } from '../../ui/theme';
@@ -167,7 +168,9 @@ export function CheckSettingsPanel({
               <UIText variant="bodyStrong">{plan.plan.title}</UIText>
               {archived ? <Pill label="已归档" accent={palette.muted} tone="outline" /> : null}
             </View>
-            <UIText variant="caption" tone="muted">一级 · {plan.plan.skills.length} 个二级清单</UIText>
+            <UIText variant="caption" tone="muted">
+              一级 · {customPlanMetricLabel(plan.plan.metric)} · {plan.plan.skills.length} 个二级清单
+            </UIText>
           </View>
           <UIText variant="caption" tone="muted">{open ? '▾' : '▸'}</UIText>
           <Switch
@@ -183,7 +186,9 @@ export function CheckSettingsPanel({
             {plan.plan.skills.map((skill) => (
               <View key={skill.name} style={styles.skillTreeRow}>
                 <View style={styles.treeLine} />
-                <UIText variant="caption" tone="muted">二级 · 完成型 · {skill.name}</UIText>
+                <UIText variant="caption" tone="muted">
+                  二级 · {customPlanMetricLabel(plan.plan.metric)} · {skill.name}
+                </UIText>
               </View>
             ))}
             <View style={styles.addSkillRow}>
@@ -248,7 +253,11 @@ export function CheckSettingsPanel({
           </Pressable>
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.body}
+          style={{ flexShrink: 1 }}
+        >
           {!isDeadline ? (
             <>
               <UIText variant="caption" tone="muted" style={styles.sectionLabel}>内置清单</UIText>
@@ -270,6 +279,8 @@ export function CheckSettingsPanel({
           ) : (
             plans.map(renderCustomPlan)
           )}
+        </ScrollView>
+        <View style={styles.footer}>
           <Pressable
             accessibilityRole="button"
             onPress={() => onCreateCustom(mode)}
@@ -279,7 +290,7 @@ export function CheckSettingsPanel({
               ＋ 新建{modeLabel}清单
             </UIText>
           </Pressable>
-        </ScrollView>
+        </View>
       </Surface>
     </View>
   );
@@ -324,6 +335,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingTop: space.md,
     paddingBottom: space.xl
+  },
+  footer: {
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+    borderTopWidth: 1,
+    borderTopColor: palette.line,
+    backgroundColor: palette.surface
   },
   sectionLabel: {
     fontWeight: '800',

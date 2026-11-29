@@ -6,9 +6,12 @@ import {
   customSkillItems,
   type CustomAchievementItem,
   type CustomPlan,
+  type CustomPlanMetric,
   type CustomPlanMode,
   type CustomPlanState,
-  type CustomSeries
+  type CustomSeries,
+  CUSTOM_PLAN_METRICS,
+  customPlanMetricLabel
 } from '../../model/customPlan';
 import { businessToday } from '../../model/waterGoal';
 import { AchievementGrid, type AchievementItem } from '../../ui/AchievementGrid';
@@ -79,6 +82,47 @@ function titleFromNeed(need: string): string {
   return cleaned.slice(0, 14) || '行动计划';
 }
 
+function MetricPicker({
+  value,
+  accent,
+  onChange
+}: {
+  value: CustomPlanMetric;
+  accent: string;
+  onChange: (value: CustomPlanMetric) => void;
+}): React.JSX.Element {
+  return (
+    <View style={styles.metricGrid}>
+      {CUSTOM_PLAN_METRICS.map((item) => {
+        const active = value === item.key;
+        return (
+          <Pressable
+            key={item.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(item.key)}
+            style={[
+              styles.metricCard,
+              active && { borderColor: accent, backgroundColor: `${accent}12` }
+            ]}
+          >
+            <UIText
+              variant="small"
+              color={active ? accent : palette.ink}
+              style={{ fontWeight: '700' }}
+            >
+              {item.label}
+            </UIText>
+            <UIText variant="caption" tone="muted" style={{ marginTop: 2 }}>
+              {item.hint}
+            </UIText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function CustomPanel({
   tab,
   state,
@@ -94,6 +138,9 @@ export function CustomPanel({
   const color = feature.custom;
   const [need, setNeed] = useState('');
   const [deadlineInput, setDeadlineInput] = useState('');
+  const [metric, setMetric] = useState<CustomPlanMetric>(
+    state?.plan.metric ?? (mode === 'deadline' ? 'completion' : 'exceed')
+  );
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [editingPlan, setEditingPlan] = useState(false);
@@ -132,7 +179,14 @@ export function CustomPanel({
     }
     setTitleDraft(state.plan.title);
     setDeadlineDraft(state.plan.deadline ?? '');
-  }, [state?.plan.id, state?.plan.title, state?.plan.deadline]);
+    setMetric(state.plan.metric ?? (state.plan.mode === 'deadline' ? 'completion' : 'exceed'));
+  }, [state?.plan.id, state?.plan.title, state?.plan.deadline, state?.plan.metric, state?.plan.mode]);
+
+  useEffect(() => {
+    if (!state) {
+      setMetric(mode === 'deadline' ? 'completion' : 'exceed');
+    }
+  }, [mode, state?.plan.id]);
 
   const update = (next: CustomPlanState): void => {
     onChangeState(next);
@@ -163,6 +217,7 @@ export function CustomPanel({
             ? titleFromNeed(need)
             : result.plan.title,
         mode,
+        metric,
         deadline: mode === 'deadline' ? deadlineInput : undefined
       };
       // 先进入可编辑预览，确认后才写入本地；避免 AI 泛化条目直接落库。
@@ -395,7 +450,8 @@ export function CustomPanel({
               .join('；')}
           </UIText>
           <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
-            类型：{mode === 'deadline' ? `截止性 · ${previewPlan.deadline ?? '未设置截止日期'}` : '重复性 · 按天/周/月记录'}
+            类型：{customPlanMetricLabel(previewPlan.metric)} ·{' '}
+            {mode === 'deadline' ? `截止性 · ${previewPlan.deadline ?? '未设置截止日期'}` : '重复性'}
           </UIText>
         </Surface>
 
@@ -422,6 +478,19 @@ export function CustomPanel({
               />
             </>
           ) : null}
+        </Surface>
+
+        <Surface>
+          <UIText variant="caption" tone="muted" style={styles.label}>
+            清单类型
+          </UIText>
+          <MetricPicker
+            value={previewPlan.metric ?? metric}
+            accent={color.main}
+            onChange={(next) =>
+              setPreviewPlan((prev) => (prev ? { ...prev, metric: next } : prev))
+            }
+          />
         </Surface>
 
         <SectionHeader
@@ -554,7 +623,15 @@ export function CustomPanel({
               <DateField value={deadlineInput} onChange={setDeadlineInput} accent={color.main} />
             </View>
           ) : null}
-          <UIText variant="caption" tone="muted" style={styles.label}>
+          <UIText variant="caption" tone="muted" style={[styles.label, { marginBottom: 6 }]}>
+            清单类型
+          </UIText>
+          <MetricPicker
+            value={metric}
+            accent={color.main}
+            onChange={setMetric}
+          />
+          <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
             你想坚持什么？
           </UIText>
           <TextInput
@@ -703,6 +780,7 @@ export function CustomPanel({
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Pill label={archived ? '已归档' : '截止性'} accent={archived ? palette.muted : color.main} dot />
+                <Pill label={customPlanMetricLabel(plan.metric)} accent={archived ? palette.muted : color.main} tone="outline" />
                 {archived ? <Pill label="仍可调整" accent={palette.muted} tone="outline" /> : null}
               </View>
               <IconBadge icon={plan.icon} accent={archived ? palette.muted : color.main} size={38} />
@@ -1017,6 +1095,7 @@ export function CustomPanel({
               </View>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                 <Pill label={`${selectedSkill?.name ?? ''} · ${unlocked}/${items.length}`} accent={color.main} />
+              <Pill label={customPlanMetricLabel(plan.metric)} accent={color.main} tone="outline" />
                 <Pill label={`最高 ${total} ${unit}`} accent={color.main} tone="outline" />
               </View>
             </View>
@@ -1106,6 +1185,21 @@ export function CustomPanel({
 
 const styles = StyleSheet.create({
   label: { marginBottom: 6, fontWeight: '700' },
+  metricGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7
+  },
+  metricCard: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surfaceAlt,
+    paddingHorizontal: 9,
+    paddingVertical: 8
+  },
   textarea: {
     minHeight: 112,
     borderWidth: 1,

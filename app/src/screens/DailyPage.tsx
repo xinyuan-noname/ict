@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
   customSeriesNeeds,
+  customPlanMetricLabel,
   type CustomPlanState,
   type CustomSeries
 } from '../model/customPlan';
@@ -366,7 +367,7 @@ export function DailyPage({
                 accent={feature.custom.main}
                 title={row.series.name}
                 primary={`${row.state.plan.title} · ${row.skillName}`}
-                secondary={rowStageText(row)}
+                secondary={`${rowStageText(row)} · ${customPlanMetricLabel(row.state.plan.metric)}`}
                 done={row.done}
                 role="checkbox"
                 last={index === deadlineRows.length - 1}
@@ -392,7 +393,7 @@ export function DailyPage({
                 accent={feature.custom.main}
                 title={row.series.name}
                 primary={`${row.state.plan.title} · ${row.skillName}`}
-                secondary={rowStageText(row)}
+                secondary={`${rowStageText(row)} · ${customPlanMetricLabel(row.state.plan.metric)}`}
                 done={row.done}
                 role="checkbox"
                 last={index === recurringRows.length - 1}
