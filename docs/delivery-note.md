@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-e9cea2b feat: 超过型周期份额、周月季洞察、清单表单重做与设置迭代
+66a00b5 feat: 今日前置、二级删除、阶段性成就与设置编辑统一
 ```
 
 ## 2. 首次使用
