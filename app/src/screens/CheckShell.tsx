@@ -19,6 +19,7 @@ import { panelsOf } from '../features/registry';
 import { ProfilePanel } from '../features/profile/ProfilePanel';
 import { AvatarFrameView } from '../components/AvatarFrameView';
 import { DataPage } from './DataPage';
+import { DailyPage } from './DailyPage';
 import type { SportStore } from '../sport/sportStore';
 import { formatMonthDay } from '../shared/format';
 import { businessToday } from '../model/waterGoal';
@@ -328,22 +329,27 @@ export function CheckShell({
     setCustomSkill((prev) => (names.includes(prev) ? prev : names[0] ?? ''));
   }, [customPlanState?.plan.id]);
   const headerIcon =
-    tab === 'deadline' && !isDeadlinePlan
-      ? '⏳'
-      : list === 'english'
-        ? activeSkill?.icon ?? activeChecklist.icon
-        : list === 'custom'
-          ? customSkillDef?.icon ?? customPlanState?.plan.icon ?? activeChecklist.icon
-          : activeChecklist.icon;
+    tab === 'daily'
+      ? '☀'
+      : tab === 'deadline' && !isDeadlinePlan
+        ? '⏳'
+        : list === 'english'
+          ? activeSkill?.icon ?? activeChecklist.icon
+          : list === 'custom'
+            ? customSkillDef?.icon ?? customPlanState?.plan.icon ?? activeChecklist.icon
+            : activeChecklist.icon;
   const headerName =
-    tab === 'deadline' && !isDeadlinePlan
-      ? '截止清单'
-      : list === 'english'
-        ? activeSkill?.label ?? activeChecklist.name
-        : list === 'custom'
-          ? customSkillDef?.name ?? customPlanState?.plan.title ?? activeChecklist.name
-          : activeChecklist.name;
-  const activeColor = tab === 'deadline' && !isDeadlinePlan ? feature.custom : feature[list];
+    tab === 'daily'
+      ? '每日'
+      : tab === 'deadline' && !isDeadlinePlan
+        ? '截止清单'
+        : list === 'english'
+          ? activeSkill?.label ?? activeChecklist.name
+          : list === 'custom'
+            ? customSkillDef?.name ?? customPlanState?.plan.title ?? activeChecklist.name
+            : activeChecklist.name;
+  const activeColor =
+    tab === 'daily' ? feature.custom : tab === 'deadline' && !isDeadlinePlan ? feature.custom : feature[list];
   const isCheckTab = tab === 'check' || tab === 'deadline';
   const goRecord = (): void => {
     if (isDeadlinePlan) {
@@ -355,6 +361,11 @@ export function CheckShell({
     setTab('check');
   };
   const switchTab = (next: Tab): void => {
+    if (next === 'daily') {
+      setCreatingCustomMode(null);
+      setTab('daily');
+      return;
+    }
     if (next === 'deadline') {
       setCreatingCustomMode(null);
       setCategory('custom');
@@ -435,16 +446,19 @@ export function CheckShell({
         </View>
       </View>
 
-      {isCheckTab ? (
+      {isCheckTab || tab === 'daily' ? (
         <View style={styles.dateRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <UIText variant="h1" numberOfLines={1}>
               {formatMonthDay(today)}
             </UIText>
-            <UIText variant="caption" color={activeMetric.color} style={{ marginTop: 3, fontWeight: '700' }}>
-              {activeMetric.label} · {activeMetric.hint}
+            <UIText
+              variant="caption"
+              color={tab === 'daily' ? feature.custom.main : activeMetric.color}
+              style={{ marginTop: 3, fontWeight: '700' }}
+            >
+              {tab === 'daily' ? '汇总截止与生成清单' : `${activeMetric.label} · ${activeMetric.hint}`}
             </UIText>
-
           </View>
           <Pill label={isGuest ? '游客' : '已登录'} accent={isGuest ? palette.muted : palette.success} dot />
         </View>
@@ -582,6 +596,14 @@ export function CheckShell({
             </View>
           )
         ) : null}
+        {tab === 'daily' ? (
+          <DailyPage
+            plans={enabledCustomPlans}
+            onChangePlan={updateCustomPlanState}
+            onOpenRepeat={() => switchTab('check')}
+            onOpenDeadline={() => switchTab('deadline')}
+          />
+        ) : null}
         {tab === 'data' ? (
           checkPanelVisible ? (
             <DataPage
@@ -627,6 +649,7 @@ export function CheckShell({
           [
             ['check', '重复', '↻'],
             ['deadline', '截止', '◷'],
+            ['daily', '每日', '☀'],
             ['data', '洞察', '▤'],
             ['profile', '我的', '◉']
           ] as [Tab, string, string][]
