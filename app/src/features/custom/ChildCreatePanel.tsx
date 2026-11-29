@@ -4,6 +4,7 @@ import { CustomPlanApi } from '../../api/customPlanApi';
 import type { CustomPlanMetric, CustomPlanState, CustomSkill } from '../../model/customPlan';
 import { CUSTOM_PLAN_METRICS } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
+import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
 
 const API = new CustomPlanApi();
@@ -12,6 +13,8 @@ export interface ChildCreatePanelProps {
   plans: CustomPlanState[];
   parentId: string;
   mode: 'recurring' | 'deadline';
+  parentDeadline?: string;
+  onChangeParentDeadline?: (value: string) => void;
   authToken?: string;
   isGuest: boolean;
   onSelectParent: (id: string) => void;
@@ -59,6 +62,8 @@ export function ChildCreatePanel({
   plans,
   parentId,
   mode,
+  parentDeadline,
+  onChangeParentDeadline,
   authToken,
   isGuest,
   onSelectParent,
@@ -151,6 +156,20 @@ export function ChildCreatePanel({
           <UIText variant="caption" tone="faint" style={{ marginTop: 6 }}>
             还没有一级清单，请先创建一级清单。
           </UIText>
+        ) : null}
+
+        {mode === 'deadline' ? (
+          <>
+            <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
+              截止日期（与一级清单同步）
+            </UIText>
+            <DateField
+              value={parentDeadline ?? ''}
+              onChange={(value) => onChangeParentDeadline?.(value)}
+              accent={feature.custom.main}
+              placeholder="选择截止日期"
+            />
+          </>
         ) : null}
 
         <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>二级标题</UIText>

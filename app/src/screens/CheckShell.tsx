@@ -204,6 +204,14 @@ export function CheckShell({
     }
   };
 
+  const patchCustomPlanState = (next: CustomPlanState): void => {
+    setCustomPlans((prev) => {
+      const merged = prev.map((item) => (item.plan.id === next.plan.id ? next : item));
+      void saveCustomPlanStates(merged);
+      return merged;
+    });
+  };
+
   const startCreateCustom = (mode: CustomPlanMode, level: 'root' | 'child' = 'root'): void => {
     const candidates = customPlans.filter((item) => (item.plan.mode ?? 'recurring') === mode);
     setSettingsOpen(false);
@@ -631,9 +639,14 @@ export function CheckShell({
                     ]}
                   >
                     <UIText variant="caption">{archived ? '◷' : '↻'}</UIText>
-                    <UIText variant="caption" numberOfLines={1} style={{ maxWidth: 130, fontWeight: active ? '700' : '500' }}>
-                      {item.plan.title}
-                    </UIText>
+                    <View style={{ minWidth: 0 }}>
+                      <UIText variant="caption" numberOfLines={1} style={{ maxWidth: 130, fontWeight: active ? '700' : '500' }}>
+                        {item.plan.title}
+                      </UIText>
+                      <UIText variant="caption" tone="faint" style={{ fontSize: 10 }}>
+                        {item.plan.deadline ? `截止 ${item.plan.deadline}` : '未设截止日期'}
+                      </UIText>
+                    </View>
                     {archived ? (
                       <UIText variant="caption" tone="faint">已归档</UIText>
                     ) : null}
@@ -659,6 +672,13 @@ export function CheckShell({
               plans={customPlans.filter((item) => (item.plan.mode ?? 'recurring') === creatingCustomMode)}
               parentId={creatingChildParentId}
               mode={creatingCustomMode}
+              parentDeadline={customPlans.find((item) => item.plan.id === creatingChildParentId)?.plan.deadline}
+              onChangeParentDeadline={(value) => {
+                const parent = customPlans.find((item) => item.plan.id === creatingChildParentId);
+                if (parent) {
+                  patchCustomPlanState({ ...parent, plan: { ...parent.plan, deadline: value } });
+                }
+              }}
               authToken={authToken}
               isGuest={isGuest}
               onSelectParent={setCreatingChildParentId}
@@ -692,6 +712,13 @@ export function CheckShell({
               plans={customPlans.filter((item) => (item.plan.mode ?? 'recurring') === 'deadline')}
               parentId={creatingChildParentId}
               mode="deadline"
+              parentDeadline={customPlans.find((item) => item.plan.id === creatingChildParentId)?.plan.deadline}
+              onChangeParentDeadline={(value) => {
+                const parent = customPlans.find((item) => item.plan.id === creatingChildParentId);
+                if (parent) {
+                  patchCustomPlanState({ ...parent, plan: { ...parent.plan, deadline: value } });
+                }
+              }}
               authToken={authToken}
               isGuest={isGuest}
               onSelectParent={setCreatingChildParentId}
