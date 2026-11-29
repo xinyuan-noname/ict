@@ -7,6 +7,7 @@ import {
   type PlanReasoningStep
 } from '../../api/customPlanApi';
 import type { CustomPlan, CustomPlanMetric, CustomPlanMode } from '../../model/customPlan';
+import { CUSTOM_PLAN_METRICS } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
@@ -105,6 +106,7 @@ export function RootCreatePanel({
   const [preview, setPreview] = useState<CustomPlan | null>(null);
   const [reasoning, setReasoning] = useState<PlanReasoningStep[]>([]);
   const [questions, setQuestions] = useState<PlanQuestion[]>([]);
+  const [skillMetrics, setSkillMetrics] = useState<Record<string, CustomPlanMetric>>({});
   const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
   const [qaApplied, setQaApplied] = useState(false);
   const [qaBusy, setQaBusy] = useState(false);
@@ -161,19 +163,25 @@ export function RootCreatePanel({
         { scope: 'root' }
       );
       await waitForThinking(startedAt);
+      const fallbackMetric = defaultMetricForMode(mode);
+      const nextMetrics: Record<string, CustomPlanMetric> = {};
+      for (const skill of result.plan.skills) {
+        nextMetrics[skill.name] = skill.metric ?? fallbackMetric;
+      }
       const nextPlan: CustomPlan = {
         ...result.plan,
         title: name,
         icon: '📋',
         description: need.trim() || result.plan.description,
         mode,
-        metric: defaultMetricForMode(mode),
+        metric: nextMetrics[result.plan.skills[0]?.name ?? ''] ?? fallbackMetric,
         deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
         skills: result.plan.skills.map((skill) => ({
           ...skill,
-          metric: defaultMetricForMode(mode)
+          metric: nextMetrics[skill.name] ?? fallbackMetric
         }))
       };
+      setSkillMetrics(nextMetrics);
       setPreview(nextPlan);
       setReasoning(
         result.reasoning.length > 0
@@ -223,17 +231,26 @@ export function RootCreatePanel({
         { scope: 'root', answers, basePlan: preview }
       );
       await waitForThinking(startedAt);
-      const nextMetric = preview.metric ?? defaultMetricForMode(mode);
+      const fallbackMetric = defaultMetricForMode(mode);
+      const nextMetrics: Record<string, CustomPlanMetric> = {};
+      for (const skill of result.plan.skills) {
+        nextMetrics[skill.name] =
+          skillMetrics[skill.name] ?? skill.metric ?? preview.metric ?? fallbackMetric;
+      }
       const nextPlan: CustomPlan = {
         ...result.plan,
         title: preview.title,
         icon: preview.icon || '📋',
         description: result.plan.description || preview.description,
         mode,
-        metric: nextMetric,
+        metric: nextMetrics[result.plan.skills[0]?.name ?? ''] ?? fallbackMetric,
         deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
-        skills: result.plan.skills.map((skill) => ({ ...skill, metric: nextMetric }))
+        skills: result.plan.skills.map((skill) => ({
+          ...skill,
+          metric: nextMetrics[skill.name] ?? fallbackMetric
+        }))
       };
+      setSkillMetrics(nextMetrics);
       setPreview(nextPlan);
       setReasoning(
         result.reasoning.length > 0
@@ -255,6 +272,7 @@ export function RootCreatePanel({
     setPreview(null);
     setReasoning([]);
     setQuestions([]);
+    setSkillMetrics({});
     setQaAnswers({});
     setQaApplied(false);
     setQaError('');
@@ -329,6 +347,7 @@ export function RootCreatePanel({
           </UIText>
           {preview.skills.map((skill) => {
             const series = skill.series[0];
+            const metricKey = skillMetrics[skill.name] ?? skill.metric ?? defaultMetricForMode(mode);
             return (
               <View key={skill.name} style={styles.previewRow}>
                 <UIText variant="body" style={{ width: 24 }}>{skill.icon}</UIText>
@@ -338,6 +357,33 @@ export function RootCreatePanel({
                     {skill.series.length} 个条目 · 单位 {skill.unit}
                     {series ? ` · 阶段 ${series.start}→${series.end}` : ''}
                   </UIText>
+                  <View style={styles.metricChips}>
+                    {CUSTOM_PLAN_METRICS.map((item) => {
+                      const active = metricKey === item.key;
+                      return (
+                        <Pressable
+                          key={item.key}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          onPress={() =>
+                            setSkillMetrics((prev) => ({ ...prev, [skill.name]: item.key }))
+                          }
+                          style={[
+                            styles.metricChip,
+                            active && { borderColor: accent, backgroundColor: `${accent}14` }
+                          ]}
+                        >
+                          <UIText
+                            variant="caption"
+                            color={active ? accent : palette.muted}
+                            style={{ fontWeight: active ? '700' : '500' }}
+                          >
+                            {item.label}
+                          </UIText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
               </View>
             );
@@ -346,7 +392,20 @@ export function RootCreatePanel({
             label="确认创建"
             fullWidth
             accent={accent}
-            onPress={() => onCreate(preview)}
+            onPress={() => {
+              const fallbackMetric = defaultMetricForMode(mode);
+              const metrics = preview.skills.map(
+                (skill) => skillMetrics[skill.name] ?? skill.metric ?? fallbackMetric
+              );
+              onCreate({
+                ...preview,
+                metric: metrics[0] ?? preview.metric ?? fallbackMetric,
+                skills: preview.skills.map((skill, index) => ({
+                  ...skill,
+                  metric: metrics[index] ?? fallbackMetric
+                }))
+              });
+            }}
             style={{ marginTop: 16 }}
           />
           <AppButton
@@ -493,5 +552,14 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderBottomWidth: 1,
     borderBottomColor: palette.line
+  },
+  metricChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7 },
+  metricChip: {
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    backgroundColor: palette.surfaceAlt
   }
 });

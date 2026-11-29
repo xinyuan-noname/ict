@@ -196,6 +196,7 @@ export function CustomPanel({
   const [newItemName, setNewItemName] = useState('');
   const [previewPlan, setPreviewPlan] = useState<CustomPlan | null>(null);
   const [previewNeed, setPreviewNeed] = useState('');
+  const [editingMetric, setEditingMetric] = useState(false);
   const [reasoning, setReasoning] = useState<PlanReasoningStep[]>([]);
   const [questions, setQuestions] = useState<PlanQuestion[]>([]);
   const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
@@ -243,6 +244,10 @@ export function CustomPanel({
       setMetric(mode === 'deadline' ? 'completion' : 'exceed');
     }
   }, [mode, state?.plan.id]);
+
+  useEffect(() => {
+    setEditingMetric(false);
+  }, [selectedSkill?.name]);
 
   useEffect(() => {
     if (!generating && !qaBusy) {
@@ -572,7 +577,7 @@ export function CustomPanel({
   };
 
   const changeSelectedSkillMetric = (nextMetric: CustomPlanMetric): void => {
-    if (!state || !selectedSkill) {
+    if (!editingMetric || !state || !selectedSkill) {
       return;
     }
     update({
@@ -1426,26 +1431,60 @@ export function CustomPanel({
       {skillTabs}
       <View style={styles.skillMetricRow}>
         <UIText variant="caption" tone="muted" style={{ fontWeight: '700' }}>二级类型</UIText>
-        {CUSTOM_PLAN_METRICS.map((item) => {
-          const active = selectedMetric === item.key;
-          return (
+        {!editingMetric ? (
+          <>
+            <Pill label={customPlanMetricLabel(selectedMetric)} accent={color.main} />
+            <View style={{ flex: 1 }} />
             <Pressable
-              key={item.key}
               accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              onPress={() => changeSelectedSkillMetric(item.key)}
-              style={[
-                styles.skillMetricChip,
-                active && { borderColor: color.main, backgroundColor: color.tint }
-              ]}
+              onPress={() => setEditingMetric(true)}
+              hitSlop={8}
+              style={styles.metricEditButton}
             >
-              <UIText variant="caption" color={active ? color.deep : palette.muted}>
-                {item.label}
+              <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
+                编辑
               </UIText>
             </Pressable>
-          );
-        })}
+          </>
+        ) : (
+          <>
+            {CUSTOM_PLAN_METRICS.map((item) => {
+              const active = selectedMetric === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => changeSelectedSkillMetric(item.key)}
+                  style={[
+                    styles.skillMetricChip,
+                    active && { borderColor: color.main, backgroundColor: color.tint }
+                  ]}
+                >
+                  <UIText variant="caption" color={active ? color.deep : palette.muted}>
+                    {item.label}
+                  </UIText>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setEditingMetric(false)}
+              hitSlop={8}
+              style={styles.metricEditButton}
+            >
+              <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
+                完成
+              </UIText>
+            </Pressable>
+          </>
+        )}
       </View>
+      {editingMetric ? (
+        <UIText variant="caption" tone="faint" style={{ marginTop: -6, marginBottom: 10 }}>
+          类型只决定目标语义，已记录的进度会保留。
+        </UIText>
+      ) : null}
       {selectedMetric === 'exceed' ? (
         <MetricHero
           accent={color.main}
@@ -1604,6 +1643,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     backgroundColor: palette.surfaceAlt
   },
+  metricEditButton: { paddingHorizontal: 6, paddingVertical: 5 },
   metricCard: {
     flexBasis: '48%',
     flexGrow: 1,

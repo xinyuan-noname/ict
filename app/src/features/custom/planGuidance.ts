@@ -36,6 +36,15 @@ export function buildFallbackQuestions(skillName?: string): PlanQuestion[] {
         { key: 'sprint', label: '集中突破，强度高一点' },
         { key: 'flexible', label: '灵活安排，不设固定节奏' }
       ]
+    },
+    {
+      id: 'intensity',
+      prompt: '看完草稿，你觉得这个强度如何？',
+      options: [
+        { key: 'low', label: '偏低，再提高一点' },
+        { key: 'fit', label: '合适，按这个来' },
+        { key: 'high', label: '偏高，先降一点' }
+      ]
     }
   ];
 }

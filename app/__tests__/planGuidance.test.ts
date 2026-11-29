@@ -28,9 +28,9 @@ const plan: CustomPlan = {
 };
 
 describe('AI 规划回退展示', () => {
-  test('默认给出 3 个问答问题，并带上二级清单名称', () => {
+  test('默认给出 4 个问答问题，并带上二级清单名称', () => {
     const questions = buildFallbackQuestions('数学真题');
-    expect(questions.map((item) => item.id)).toEqual(['time', 'level', 'pace']);
+    expect(questions.map((item) => item.id)).toEqual(['time', 'level', 'pace', 'intensity']);
     expect(questions[1]?.prompt).toContain('数学真题');
     expect(questions[0]?.options.length).toBeGreaterThanOrEqual(3);
   });
