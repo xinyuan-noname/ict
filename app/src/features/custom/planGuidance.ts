@@ -1,5 +1,5 @@
 import type { PlanAnswer, PlanQuestion, PlanReasoningStep } from '../../api/customPlanApi';
-import type { CustomPlan } from '../../model/customPlan';
+import type { CustomPlan, CustomPlanMetric, CustomSkill } from '../../model/customPlan';
 
 function truncate(value: string, max: number): string {
   const text = value.trim();
@@ -108,4 +108,116 @@ export function buildFallbackReasoning(
     detail: '每个阶段都能在当天完成一次记录；没有把“学习”“努力”这类无法量化的词直接当成条目。'
   });
   return steps;
+}
+
+function withNeed(desc: string, unit: string): string {
+  if (desc.includes('{need}')) {
+    return desc;
+  }
+  return desc ? `${desc} 达到 {need} ${unit}` : `完成 {need} ${unit}`;
+}
+
+// 用户在预览里改类型时，把 series 结构一起改成对应语义，避免只改标签。
+export function reshapeSkillForMetric(skill: CustomSkill, metric: CustomPlanMetric): CustomSkill {
+  const baseSeries = skill.series;
+  if (baseSeries.length === 0) {
+    return { ...skill, metric };
+  }
+  if (metric === 'completion') {
+    if (baseSeries.length > 1) {
+      return {
+        ...skill,
+        metric,
+        series: baseSeries.map((series) => ({
+          ...series,
+          start: 1,
+          end: 1,
+          steps: 1,
+          desc: withNeed(`完成 {need} 次：${series.name}`, skill.unit)
+        }))
+      };
+    }
+    const base = baseSeries[0];
+    if (!base) {
+      return { ...skill, metric };
+    }
+    const actions = base.actions?.length ? base.actions : [base.name, `复盘${base.name}`];
+    return {
+      ...skill,
+      metric,
+      series: actions.slice(0, 3).map((action, index) => ({
+        ...base,
+        id: `${base.id}_item${index + 1}`,
+        name: action,
+        desc: withNeed(`完成 {need} 次：${action}`, skill.unit),
+        start: 1,
+        end: 1,
+        steps: 1,
+        object: action,
+        method: base.method ?? '按步骤完成一次并记录',
+        actions: [action, '记录完成情况'],
+        verify: base.verify ?? '完成后勾选'
+      }))
+    };
+  }
+  if (metric === 'limit') {
+    const base = baseSeries[0];
+    if (!base) {
+      return { ...skill, metric };
+    }
+    return {
+      ...skill,
+      metric,
+      series: [
+        {
+          ...base,
+          start: 1,
+          end: 28,
+          steps: 1,
+          desc: withNeed(`控制在 {need} ${skill.unit}以内`, skill.unit),
+          object: `今天的${skill.name}额度`,
+          method: '每次使用后记录，累计接近上限就停止',
+          actions: ['记录本次使用', '累计对比上限', '接近上限时停止'],
+          verify: `当天累计不超过 28 ${skill.unit}`
+        }
+      ]
+    };
+  }
+  if (metric === 'multi') {
+    const normalized = baseSeries.map((series) => ({
+      ...series,
+      start: Math.max(1, series.start),
+      end: series.end > Math.max(1, series.start) ? series.end : Math.max(10, series.start * 2),
+      steps: series.steps >= 3 ? series.steps : 5,
+      desc: withNeed(series.desc, skill.unit)
+    }));
+    if (normalized.length === 1) {
+      const base = normalized[0];
+      if (!base) {
+        return { ...skill, metric, series: normalized };
+      }
+      normalized.push({
+        ...base,
+        id: `${base.id}_form2`,
+        name: '形式 B',
+        desc: withNeed(`完成 {need} ${skill.unit}（形式 B）`, skill.unit),
+        object: `${skill.name}的另一种完成形式`,
+        method: '换一种形式完成同样的目标',
+        actions: ['完成形式 A', '完成形式 B', '记录两种形式'],
+        verify: '两种形式各完成 1 次并记录'
+      });
+    }
+    return { ...skill, metric, series: normalized };
+  }
+  return {
+    ...skill,
+    metric,
+    series: baseSeries.map((series) => ({
+      ...series,
+      start: Math.max(1, series.start),
+      end: series.end > Math.max(1, series.start) ? series.end : Math.max(10, series.start * 2),
+      steps: series.steps >= 3 ? series.steps : 5,
+      desc: withNeed(series.desc, skill.unit)
+    }))
+  };
 }

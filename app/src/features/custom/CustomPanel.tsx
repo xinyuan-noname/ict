@@ -40,7 +40,8 @@ import { palette, radius, useTheme } from '../../ui/theme';
 import { DateField } from '../../ui/DateField';
 import { PlanThinking } from './PlanThinking';
 import { PlanQa } from './PlanQa';
-import { buildFallbackQuestions, buildFallbackReasoning } from './planGuidance';
+import { SeriesGuide } from './SeriesGuide';
+import { buildFallbackQuestions, buildFallbackReasoning, reshapeSkillForMetric } from './planGuidance';
 
 const API = new CustomPlanApi();
 const MIN_THINKING_MS = 1500;
@@ -289,7 +290,7 @@ export function CustomPanel({
         description,
         mode,
         mode === 'deadline' ? deadlineInput : undefined,
-        { scope: 'root' }
+        { scope: 'root', metric }
       );
       await waitForThinking(startedAt);
       const plan: CustomPlan = {
@@ -679,7 +680,9 @@ export function CustomPanel({
                   ? {
                       ...prev,
                       metric: next,
-                      skills: prev.skills.map((skill) => ({ ...skill, metric: next }))
+                      skills: prev.skills.map((skill) =>
+                        reshapeSkillForMetric({ ...skill, metric: next }, next)
+                      )
                     }
                   : prev
               )
@@ -756,6 +759,7 @@ export function CustomPanel({
                   <UIText variant="caption" tone="faint" style={{ marginTop: 3 }}>
                     阶段 {seriesIndex + 1} · {series.start} → {series.end} {previewSkill.unit}
                   </UIText>
+                  <SeriesGuide series={series} accent={color.main} compact />
                 </View>
               </View>
             ))}
@@ -1549,6 +1553,21 @@ export function CustomPanel({
         </View>
       </Surface>
       )}
+
+      {selectedSkill?.series[0] ? (
+        <Surface tone="soft" style={{ marginTop: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+            <IconBadge icon="🧭" accent={color.main} size={32} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <UIText variant="bodyStrong">这次怎么做</UIText>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 2 }}>
+                {selectedSkill.name} · 先看对象和方法，再按步骤完成
+              </UIText>
+            </View>
+          </View>
+          <SeriesGuide series={selectedSkill.series[0]} accent={color.main} />
+        </Surface>
+      ) : null}
 
       <SectionHeader title="快速记录" caption={`${selectedSkill?.name ?? ''} · 单位 ${unit}`} style={{ marginTop: 22 }} />
       <View style={{ flexDirection: 'row', gap: 8 }}>

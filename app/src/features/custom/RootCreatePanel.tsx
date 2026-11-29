@@ -13,7 +13,8 @@ import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
 import { PlanQa } from './PlanQa';
 import { PlanThinking } from './PlanThinking';
-import { buildFallbackQuestions, buildFallbackReasoning } from './planGuidance';
+import { SeriesGuide } from './SeriesGuide';
+import { buildFallbackQuestions, buildFallbackReasoning, reshapeSkillForMetric } from './planGuidance';
 
 const API = new CustomPlanApi();
 const MIN_THINKING_MS = 1500;
@@ -101,6 +102,7 @@ export function RootCreatePanel({
   const [title, setTitle] = useState('');
   const [need, setNeed] = useState('');
   const [deadline, setDeadline] = useState('');
+  const [planMetric, setPlanMetric] = useState<CustomPlanMetric>(defaultMetricForMode(mode));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<CustomPlan | null>(null);
@@ -160,10 +162,10 @@ export function RootCreatePanel({
         description,
         mode === 'deadline' ? 'deadline' : 'recurring',
         mode === 'deadline' ? deadline.trim() || undefined : undefined,
-        { scope: 'root' }
+        { scope: 'root', metric: planMetric }
       );
       await waitForThinking(startedAt);
-      const fallbackMetric = defaultMetricForMode(mode);
+      const fallbackMetric = planMetric;
       const nextMetrics: Record<string, CustomPlanMetric> = {};
       for (const skill of result.plan.skills) {
         nextMetrics[skill.name] = skill.metric ?? fallbackMetric;
@@ -176,10 +178,10 @@ export function RootCreatePanel({
         mode,
         metric: nextMetrics[result.plan.skills[0]?.name ?? ''] ?? fallbackMetric,
         deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
-        skills: result.plan.skills.map((skill) => ({
-          ...skill,
-          metric: nextMetrics[skill.name] ?? fallbackMetric
-        }))
+        skills: result.plan.skills.map((skill) => {
+          const metric = nextMetrics[skill.name] ?? fallbackMetric;
+          return reshapeSkillForMetric({ ...skill, metric }, metric);
+        })
       };
       setSkillMetrics(nextMetrics);
       setPreview(nextPlan);
@@ -204,6 +206,20 @@ export function RootCreatePanel({
   const selectAnswer = (questionId: string, optionKey: string): void => {
     setQaAnswers((prev) => ({ ...prev, [questionId]: optionKey }));
     setQaError('');
+  };
+
+  const changeSkillMetric = (skillName: string, next: CustomPlanMetric): void => {
+    setSkillMetrics((prev) => ({ ...prev, [skillName]: next }));
+    setPreview((prev) =>
+      prev
+        ? {
+            ...prev,
+            skills: prev.skills.map((skill) =>
+              skill.name === skillName ? reshapeSkillForMetric(skill, next) : skill
+            )
+          }
+        : prev
+    );
   };
 
   const refine = async (): Promise<void> => {
@@ -245,10 +261,10 @@ export function RootCreatePanel({
         mode,
         metric: nextMetrics[result.plan.skills[0]?.name ?? ''] ?? fallbackMetric,
         deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
-        skills: result.plan.skills.map((skill) => ({
-          ...skill,
-          metric: nextMetrics[skill.name] ?? fallbackMetric
-        }))
+        skills: result.plan.skills.map((skill) => {
+          const metric = nextMetrics[skill.name] ?? fallbackMetric;
+          return reshapeSkillForMetric({ ...skill, metric }, metric);
+        })
       };
       setSkillMetrics(nextMetrics);
       setPreview(nextPlan);
@@ -357,6 +373,7 @@ export function RootCreatePanel({
                     {skill.series.length} 个条目 · 单位 {skill.unit}
                     {series ? ` · 阶段 ${series.start}→${series.end}` : ''}
                   </UIText>
+                  <SeriesGuide series={series} accent={accent} compact />
                   <View style={styles.metricChips}>
                     {CUSTOM_PLAN_METRICS.map((item) => {
                       const active = metricKey === item.key;
@@ -365,9 +382,7 @@ export function RootCreatePanel({
                           key={item.key}
                           accessibilityRole="button"
                           accessibilityState={{ selected: active }}
-                          onPress={() =>
-                            setSkillMetrics((prev) => ({ ...prev, [skill.name]: item.key }))
-                          }
+                          onPress={() => changeSkillMetric(skill.name, item.key)}
                           style={[
                             styles.metricChip,
                             active && { borderColor: accent, backgroundColor: `${accent}14` }
@@ -456,6 +471,36 @@ export function RootCreatePanel({
             />
           </>
         ) : null}
+
+        <View style={[styles.labelRow, { marginTop: 14 }]}>
+          <UIText variant="caption" tone="muted" style={styles.label}>按什么类型规划</UIText>
+          <UIText variant="caption" tone="faint">创建后仍可单独调整</UIText>
+        </View>
+        <View style={styles.metricChips}>
+          {CUSTOM_PLAN_METRICS.map((item) => {
+            const active = planMetric === item.key;
+            return (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setPlanMetric(item.key)}
+                style={[
+                  styles.metricChip,
+                  active && { borderColor: accent, backgroundColor: `${accent}14` }
+                ]}
+              >
+                <UIText
+                  variant="caption"
+                  color={active ? accent : palette.muted}
+                  style={{ fontWeight: active ? '700' : '500' }}
+                >
+                  {item.label}
+                </UIText>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <View style={styles.labelRow}>
           <UIText variant="caption" tone="muted" style={styles.label}>AI 规划描述</UIText>

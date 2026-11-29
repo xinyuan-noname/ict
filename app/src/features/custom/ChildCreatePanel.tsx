@@ -18,6 +18,7 @@ import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
 import { PlanQa } from './PlanQa';
 import { PlanThinking } from './PlanThinking';
+import { SeriesGuide } from './SeriesGuide';
 import { buildFallbackQuestions, buildFallbackReasoning } from './planGuidance';
 
 const API = new CustomPlanApi();
@@ -384,6 +385,7 @@ export function ChildCreatePanel({
                 <UIText variant="caption" tone="faint" style={{ marginTop: 2 }}>
                   阶段 {series.start}→{series.end} {preview.unit} · {series.steps} 档
                 </UIText>
+                <SeriesGuide series={series} accent={accent} compact />
               </View>
             </View>
           ))}

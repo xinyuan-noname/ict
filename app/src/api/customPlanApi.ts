@@ -62,7 +62,11 @@ function toGeneratedPlanPayload(plan: CustomPlan): Record<string, unknown> {
         end: series.end,
         steps: series.steps,
         pointsStart: series.pointsStart,
-        pointsEnd: series.pointsEnd
+        pointsEnd: series.pointsEnd,
+        object: series.object ?? '',
+        method: series.method ?? '',
+        actions: series.actions ?? [],
+        verify: series.verify ?? ''
       }))
     }))
   };

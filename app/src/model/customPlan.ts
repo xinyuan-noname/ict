@@ -45,6 +45,11 @@ export interface CustomSeries {
   steps: number;
   pointsStart: number;
   pointsEnd: number;
+  /** 执行说明：对象 / 方法 / 步骤 / 完成标准 */
+  object?: string;
+  method?: string;
+  actions?: string[];
+  verify?: string;
 }
 
 export interface CustomSkill {
@@ -133,7 +138,7 @@ export function customSkillItems(state: CustomPlanState, skillName: string): Cus
       const stage = STAGE_NAMES[index] ?? `${index + 1} 阶`;
       return {
         key,
-        name: `${stage} · ${series.name}`,
+        name: series.steps <= 1 ? series.name : `${stage} · ${series.name}`,
         desc: series.desc.replace('{need}', String(need)),
         icon: series.icon || skill.icon,
         points: series.pointsStart + Math.round(((series.pointsEnd - series.pointsStart) * index) / Math.max(1, series.steps - 1)),
