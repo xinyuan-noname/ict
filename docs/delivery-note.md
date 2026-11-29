@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-64d3e95 feat(custom): 支持编辑二级清单单位
+f2dd877 docs: 统一所有超过型交付说明
 ```
 
 ## 2. 首次使用
