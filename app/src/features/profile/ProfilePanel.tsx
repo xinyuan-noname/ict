@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { showDialog } from '../../components/AppDialog';
-import { DatePickerModal } from '../../components/DatePickerModal';
 import { AvatarFrameView } from '../../components/AvatarFrameView';
 import type { CheckSnapshot, CheckStore } from '../../check/checkStore';
 import { ageFromBirthDate, businessToday, formatML, type Gender } from '../../model/waterGoal';
 import { AppAvatar, AppButton, Divider, ListRow, PageScroll, Pill, SectionHeader, Surface, UIText } from '../../ui/primitives';
+import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
 
 const GENDERS: { key: Gender; label: string; icon: string }[] = [
@@ -45,7 +45,6 @@ export function ProfilePanel({
   const [height, setHeight] = useState(snapshot.profile ? String(snapshot.profile.heightCm) : '');
   const [weight, setWeight] = useState(snapshot.profile ? String(Math.round(snapshot.profile.weightG / 1000)) : '');
   const [birthDate, setBirthDate] = useState('');
-  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [gender, setGender] = useState<Gender | ''>(snapshot.profile?.gender ?? '');
   const [editing, setEditing] = useState(false);
   const age = birthDate ? ageFromBirthDate(birthDate, businessToday()) : snapshot.profile?.age ?? null;
@@ -169,19 +168,15 @@ export function ProfilePanel({
               <UIText variant="caption" tone="muted" style={styles.fieldLabel}>
                 出生日期
               </UIText>
-              <Pressable
-                accessibilityRole="button"
-                testID="birth-date"
-                onPress={() => setDatePickerOpen(true)}
-                style={styles.dateField}
-              >
-                <UIText variant={birthDate ? 'bodyStrong' : 'small'} tone={birthDate ? 'ink' : 'faint'}>
-                  {birthDate || 'YYYY-MM-DD'}
-                </UIText>
-                <UIText variant="caption" tone="faint">
-                  {age !== null ? `${age} 岁` : '选择'}
-                </UIText>
-              </Pressable>
+              <DateField
+                value={birthDate}
+                onChange={setBirthDate}
+                accent={palette.brand}
+                placeholder="选择出生日期"
+              />
+              <UIText variant="caption" tone="faint" style={{ marginTop: 5 }}>
+                {age !== null ? `${age} 岁` : '用于计算饮水目标'}
+              </UIText>
             </View>
             <UIText variant="caption" tone="muted" style={styles.fieldLabel}>
               性别
@@ -279,16 +274,6 @@ export function ProfilePanel({
           check · 每日健康清单{'\n'}目标量仅作日常参考，不构成医学建议。
         </UIText>
       </PageScroll>
-
-      <DatePickerModal
-        visible={datePickerOpen}
-        value={birthDate}
-        onCancel={() => setDatePickerOpen(false)}
-        onConfirm={(picked) => {
-          setBirthDate(picked);
-          setDatePickerOpen(false);
-        }}
-      />
     </>
   );
 }

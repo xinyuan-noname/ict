@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { CustomPlanApi } from '../../api/customPlanApi';
 import type { CustomPlan, CustomPlanMode } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
+import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
 
 const API = new CustomPlanApi();
@@ -106,12 +107,11 @@ export function RootCreatePanel({
         {mode === 'deadline' ? (
           <>
             <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>截止日期</UIText>
-            <TextInput
+            <DateField
               value={deadline}
-              onChangeText={setDeadline}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={palette.faint}
-              style={styles.input}
+              onChange={setDeadline}
+              accent={feature.custom.main}
+              placeholder="选择截止日期"
             />
           </>
         ) : null}
