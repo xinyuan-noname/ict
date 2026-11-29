@@ -1,6 +1,6 @@
 import type { Category, ListKey } from '../navigation/shellState';
 
-export type ChecklistMetricType = 'exceed' | 'limit' | 'completion';
+export type ChecklistMetricType = 'exceed' | 'limit' | 'completion' | 'record';
 
 export const CHECKLIST_METRICS: Readonly<
   Record<ChecklistMetricType, { label: string; hint: string; color: string }>
@@ -19,6 +19,11 @@ export const CHECKLIST_METRICS: Readonly<
     label: '完成型',
     hint: '逐项完成即达成',
     color: '#3B6FD4'
+  },
+  record: {
+    label: '多形式记录型',
+    hint: '多种运动，按周 / 月 / 季汇总',
+    color: '#0F8B8D'
   }
 };
 
@@ -67,7 +72,7 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     category: 'health',
     name: '运动',
     unit: '步',
-    metric: 'exceed',
+    metric: 'record',
     supportsMetricSwitch: true,
     icon: '🏃',
     tagline: '今天也动起来',

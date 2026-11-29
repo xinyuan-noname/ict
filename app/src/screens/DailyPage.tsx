@@ -144,7 +144,7 @@ export function DailyPage({
         sport: {
           done: sportToday.length > 0,
           primary: `周 ${sportWeek} · 月 ${sportMonth} · 季 ${sportQuarter}`,
-          secondary: `今日 ${sportToday.length} 条 · ${CHECKLIST_METRICS.exceed.label}`
+          secondary: `今日 ${sportToday.length} 条 · ${CHECKLIST_METRICS.record.label}`
         },
         expense: {
           done: expenseToday.length > 0 && expenseRemaining >= 0,
