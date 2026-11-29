@@ -44,6 +44,19 @@ function recentAmounts(records: ExpenseRecord[]): number[] {
   return result;
 }
 
+function startOfWeek(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() - weekday + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function startOfQuarter(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCMonth(Math.floor(date.getUTCMonth() / 3) * 3, 1);
+  return date.toISOString().slice(0, 10);
+}
+
 function amountFromInput(value: string): number {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) {
@@ -132,12 +145,26 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
   if (tab === 'stats') {
     const total = data.records.reduce((sum, record) => sum + record.amountCents, 0);
     const days = new Set(data.records.map((record) => record.day)).size;
+    const weekStart = startOfWeek(today);
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const quarterStart = startOfQuarter(today);
+    const periodTotal = (start: string): number =>
+      data.records
+        .filter((record) => record.day >= start && record.day <= today)
+        .reduce((sum, record) => sum + record.amountCents, 0);
     return (
       <PageScroll>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <StatTile value={`¥${formatYuan(total)}`} unit="" label="累计花销" accent={expense.deep} icon="💰" />
           <StatTile value={data.records.length} unit="笔" label="累计记录" accent={expense.deep} icon="🧾" />
           <StatTile value={days} unit="天" label="记账天数" accent={expense.deep} icon="📅" />
+        </View>
+
+        <SectionHeader title="周期花销" caption="按周 / 月 / 季统计" style={{ marginTop: 22 }} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <StatTile value={`¥${formatYuan(periodTotal(weekStart))}`} unit="" label="本周" accent={expense.deep} />
+          <StatTile value={`¥${formatYuan(periodTotal(monthStart))}`} unit="" label="本月" accent={expense.deep} />
+          <StatTile value={`¥${formatYuan(periodTotal(quarterStart))}`} unit="" label="本季" accent={expense.deep} />
         </View>
 
         <SectionHeader title="每日预算" caption="花销上限可调整" style={{ marginTop: 22 }} />

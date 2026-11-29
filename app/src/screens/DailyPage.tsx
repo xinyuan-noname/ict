@@ -15,7 +15,7 @@ import {
   loadSport,
   medTodayDone
 } from '../check/localData';
-import { loadExpenseData } from '../check/expenseStore';
+import { loadExpenseData, formatYuan } from '../check/expenseStore';
 import {
   AppButton,
   IconBadge,
@@ -35,6 +35,26 @@ interface DailyRow {
   keys: string[];
   done: boolean;
   doneStages: number;
+}
+
+const ENGLISH_PERIOD_LABELS: Record<string, string> = {
+  day: '今日',
+  week: '本周',
+  month: '本月'
+};
+
+function startOfWeek(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() - weekday + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function startOfQuarter(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  const month = date.getUTCMonth();
+  date.setUTCMonth(Math.floor(month / 3) * 3, 1);
+  return date.toISOString().slice(0, 10);
 }
 
 export function DailyPage({
@@ -72,11 +92,19 @@ export function DailyPage({
     ]).then(([med, sport, expense, english]) => {
       const medDone = medTodayDone(med.items, med.doses, new Date().getHours());
       const sportToday = sport.filter((item) => item.day === today);
+      const weekStart = startOfWeek(today);
+      const monthStart = `${today.slice(0, 7)}-01`;
+      const quarterStart = startOfQuarter(today);
+      const sportWeek = sport.filter((item) => item.day >= weekStart && item.day <= today).length;
+      const sportMonth = sport.filter((item) => item.day >= monthStart && item.day <= today).length;
+      const sportQuarter = sport.filter((item) => item.day >= quarterStart && item.day <= today).length;
       const expenseToday = expense.records.filter((item) => item.day === today);
       const expenseSpent = expenseToday.reduce((sum, item) => sum + item.amountCents, 0);
+      const expenseRemaining = expense.budgetCents - expenseSpent;
       const enabledSkills = enabledEnglishSkills;
       let englishCount = 0;
       let englishTarget = 0;
+      let englishPeriod = 'day';
       if (english) {
         for (const skill of enabledSkills) {
           const daily = skill === 'reading' ? english.wordsByDay : english.dailyBySkill?.[skill] ?? {};
@@ -87,26 +115,35 @@ export function DailyPage({
           englishCount += daily[today] ?? 0;
           englishTarget += target;
         }
+        const firstSkill = enabledSkills[0];
+        if (firstSkill) {
+          englishPeriod = firstSkill === 'reading'
+            ? english.targetPeriod ?? 'day'
+            : english.periodsBySkill?.[firstSkill] ?? 'day';
+        }
       }
       setLocalStatus({
         medication: {
           done: medDone,
-          detail: medDone ? '今日计划完成' : '待打卡'
+          detail: `今日 · ${medDone ? '计划完成' : '待打卡'}`
         },
         sport: {
           done: sportToday.length > 0,
-          detail: sportToday.length > 0 ? `${sportToday.length} 条记录` : '今天还没有记录'
+          detail: `周 ${sportWeek} · 月 ${sportMonth} · 季 ${sportQuarter} 条`
         },
         expense: {
           done: expenseToday.length > 0,
           detail:
-            expenseToday.length > 0
-              ? `已记录 ¥${(expenseSpent / 100).toFixed(2)}`
-              : '今天还没有花销'
+            expenseRemaining >= 0
+              ? `今日还能花 ¥${formatYuan(expenseRemaining)}`
+              : `今日已超支 ¥${formatYuan(-expenseRemaining)}`
         },
         english: {
           done: englishTarget > 0 && englishCount >= englishTarget,
-          detail: englishTarget > 0 ? `${englishCount}/${englishTarget} 词` : '待设置目标'
+          detail:
+            englishTarget > 0
+              ? `${ENGLISH_PERIOD_LABELS[englishPeriod] ?? '今日'} ${englishCount}/${englishTarget} 词`
+              : '待设置目标'
         }
       });
     });
@@ -250,29 +287,17 @@ export function DailyPage({
           />
           <Surface padding={0} style={{ overflow: 'hidden' }}>
             {baseRows.map((row, index) => (
-              <Pressable
+              <DailyItemRow
                 key={row.key}
-                accessibilityRole="button"
+                icon={row.icon}
+                accent={row.color}
+                title={row.name}
+                detail={row.detail}
+                done={row.done}
+                role="button"
+                last={index === baseRows.length - 1}
                 onPress={() => onOpenList(row.key)}
-                style={({ pressed }) => [
-                  styles.row,
-                  index < baseRows.length - 1 && styles.rowBorder,
-                  pressed && { opacity: 0.72 }
-                ]}
-              >
-                <View style={[styles.baseIcon, { backgroundColor: `${row.color}18` }]}>
-                  <UIText variant="bodyStrong" style={{ fontSize: 17 }}>{row.icon}</UIText>
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <UIText variant="bodyStrong">{row.name}</UIText>
-                  <UIText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
-                    {row.detail}
-                  </UIText>
-                </View>
-                <View style={[styles.miniCheck, row.done && { backgroundColor: row.color, borderColor: row.color }]}>
-                  {row.done ? <UIText variant="caption" color={palette.white} style={{ fontWeight: '800' }}>✓</UIText> : null}
-                </View>
-              </Pressable>
+              />
             ))}
           </Surface>
         </>
@@ -287,12 +312,16 @@ export function DailyPage({
           />
           <Surface padding={0} style={{ overflow: 'hidden' }}>
             {deadlineRows.map((row, index) => (
-              <DailyCheckRow
+              <DailyItemRow
                 key={`${row.state.plan.id}_${row.series.id}`}
-                row={row}
-                last={index === deadlineRows.length - 1}
+                icon={row.series.icon || '✓'}
                 accent={feature.custom.main}
-                onToggle={() => toggleRow(row)}
+                title={row.series.name}
+                detail={`${row.state.plan.title} · ${row.skillName} · ${rowStageText(row)}`}
+                done={row.done}
+                role="checkbox"
+                last={index === deadlineRows.length - 1}
+                onPress={() => toggleRow(row)}
               />
             ))}
           </Surface>
@@ -308,12 +337,16 @@ export function DailyPage({
           />
           <Surface padding={0} style={{ overflow: 'hidden' }}>
             {recurringRows.map((row, index) => (
-              <DailyCheckRow
+              <DailyItemRow
                 key={`${row.state.plan.id}_${row.series.id}`}
-                row={row}
-                last={index === recurringRows.length - 1}
+                icon={row.series.icon || '✓'}
                 accent={feature.custom.main}
-                onToggle={() => toggleRow(row)}
+                title={row.series.name}
+                detail={`${row.state.plan.title} · ${row.skillName} · ${rowStageText(row)}`}
+                done={row.done}
+                role="checkbox"
+                last={index === recurringRows.length - 1}
+                onPress={() => toggleRow(row)}
               />
             ))}
           </Surface>
@@ -321,46 +354,58 @@ export function DailyPage({
       ) : null}
 
       <UIText variant="caption" tone="faint" align="center" style={{ marginTop: 18, lineHeight: 17 }}>
-        每日只汇总已开启的截止清单和生成清单；勾选会在对应清单内同步进度。
+        每日汇总今日基础清单，以及已创建的截止清单和生成清单；勾选会在对应清单内同步进度。
       </UIText>
     </PageScroll>
   );
 }
 
-function DailyCheckRow({
-  row,
-  last,
+function rowStageText(row: DailyRow): string {
+  return row.keys.length > 1 ? `${row.doneStages}/${row.keys.length} 阶段` : row.done ? '已完成' : '待完成';
+}
+
+function DailyItemRow({
+  icon,
   accent,
-  onToggle
+  title,
+  detail,
+  done,
+  role,
+  last,
+  onPress
 }: {
-  row: DailyRow;
-  last: boolean;
+  icon: string;
   accent: string;
-  onToggle: () => void;
+  title: string;
+  detail: string;
+  done: boolean;
+  role: 'button' | 'checkbox';
+  last: boolean;
+  onPress: () => void;
 }): React.JSX.Element {
-  const progressText =
-    row.keys.length > 1 ? `${row.doneStages}/${row.keys.length} 阶段` : row.done ? '已完成' : '待完成';
   return (
     <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: row.done }}
-      onPress={onToggle}
+      accessibilityRole={role}
+      accessibilityState={role === 'checkbox' ? { checked: done } : undefined}
+      onPress={onPress}
       style={({ pressed }) => [styles.row, !last && styles.rowBorder, pressed && { opacity: 0.72 }]}
     >
-      <View style={[styles.checkbox, row.done && { backgroundColor: accent, borderColor: accent }]}>
-        {row.done ? <UIText variant="caption" color={palette.white} style={{ fontWeight: '800' }}>✓</UIText> : null}
-      </View>
+      <IconBadge icon={icon} accent={accent} size={32} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <UIText variant="bodyStrong" numberOfLines={1} style={{ textDecorationLine: row.done ? 'line-through' : 'none' }}>
-          {row.series.name}
+        <UIText
+          variant="bodyStrong"
+          numberOfLines={1}
+          style={{ textDecorationLine: done ? 'line-through' : 'none' }}
+        >
+          {title}
         </UIText>
         <UIText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
-          {row.state.plan.title} · {row.skillName}
+          {detail}
         </UIText>
       </View>
-      <UIText variant="caption" color={row.done ? accent : palette.muted}>
-        {progressText}
-      </UIText>
+      <View style={[styles.checkbox, done && { backgroundColor: accent, borderColor: accent }]}>
+        {done ? <UIText variant="caption" color={palette.white} style={{ fontWeight: '800' }}>✓</UIText> : null}
+      </View>
     </Pressable>
   );
 }
@@ -391,22 +436,6 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 23,
     height: 23,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: palette.line,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  baseIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  miniCheck: {
-    width: 22,
-    height: 22,
     borderRadius: 7,
     borderWidth: 1.5,
     borderColor: palette.line,
