@@ -19,8 +19,6 @@ export interface CheckSettingsPanelProps {
   onEditPlan: (id: string) => void;
   onEditSkill: (id: string, skillName: string) => void;
   onDeleteSkill: (id: string, skillName: string) => void;
-  onIteratePlan: (id: string) => void;
-  onIterateSkill: (id: string, skillName: string) => void;
   onDelete: (id: string) => void;
   onCreate: (level: 'root' | 'child', parentId?: string) => void;
   onAddSkill: (id: string, name: string) => void;
@@ -37,8 +35,6 @@ export function CheckSettingsPanel({
   onEditPlan,
   onEditSkill,
   onDeleteSkill,
-  onIteratePlan,
-  onIterateSkill,
   onDelete,
   onCreate,
   onAddSkill,
@@ -163,13 +159,6 @@ export function CheckSettingsPanel({
                                 <>
                                   <Pressable
                                     accessibilityRole="button"
-                                    onPress={() => onIterateSkill(planId, skill.name)}
-                                    hitSlop={6}
-                                  >
-                                    <UIText variant="caption" color={skillPalette.main} style={{ fontWeight: '700' }}>迭代</UIText>
-                                  </Pressable>
-                                  <Pressable
-                                    accessibilityRole="button"
                                     onPress={() => onEditSkill(planId, skill.name)}
                                     hitSlop={6}
                                   >
@@ -233,15 +222,6 @@ export function CheckSettingsPanel({
                             >
                               <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
                                 编辑清单
-                              </UIText>
-                            </Pressable>
-                            <Pressable
-                              accessibilityRole="button"
-                              onPress={() => onIteratePlan(planId)}
-                              style={styles.smallAction}
-                            >
-                              <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
-                                迭代
                               </UIText>
                             </Pressable>
                             <Pressable

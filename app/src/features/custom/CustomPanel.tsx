@@ -20,6 +20,7 @@ import {
   type CustomPlanMetric,
   type CustomPlanState,
   type CustomSkill,
+  type CustomSeries,
   type CustomTargetPeriod,
   CUSTOM_PERIODS,
   CUSTOM_PLAN_METRICS,
@@ -99,7 +100,6 @@ export interface CustomPanelProps {
   onNeedLogin?: () => void;
   onOpenSettings?: () => void;
   startEditing?: boolean;
-  startIterating?: boolean;
 }
 
 function toGridItems(items: CustomAchievementItem[]): AchievementItem[] {
@@ -179,15 +179,14 @@ export function CustomPanel({
   isGuest,
   onNeedLogin,
   onOpenSettings,
-  startEditing,
-  startIterating
+  startEditing
 }: CustomPanelProps): React.JSX.Element {
   const [need, setNeed] = useState('');
   const [deadlineInput, setDeadlineInput] = useState('');
   const [metric, setMetric] = useState<CustomPlanMetric>(state?.plan.metric ?? 'exceed');
   const [period, setPeriod] = useState<CustomTargetPeriod>(state?.plan.period ?? 'day');
   const [editingMeta, setEditingMeta] = useState(Boolean(startEditing));
-  const [iteratingOpen, setIteratingOpen] = useState(Boolean(startIterating));
+  const [iteratingOpen, setIteratingOpen] = useState(false);
   const [iterateNeed, setIterateNeed] = useState('');
   const [previewScope, setPreviewScope] = useState<'create' | 'root' | 'skill'>('create');
   const [generating, setGenerating] = useState(false);
@@ -195,6 +194,10 @@ export function CustomPanel({
   const [editingPlan, setEditingPlan] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [deadlineDraft, setDeadlineDraft] = useState('');
+  const [totalDraft, setTotalDraft] = useState('');
+  const [itemDrafts, setItemDrafts] = useState<Record<string, string>>({});
+  const [newItemName, setNewItemName] = useState('');
+  const [managingItems, setManagingItems] = useState(false);
   const [quotaDrafts, setQuotaDrafts] = useState<Record<string, string>>({});
   const [statsPeriod, setStatsPeriod] = useState<CustomTargetPeriod>('week');
   const [customCount, setCustomCount] = useState('');
@@ -236,7 +239,14 @@ export function CustomPanel({
     (selectedMetric === 'exceed' ? customSkillQuota(selectedSkill, periodKey) : undefined) ??
     (state && selectedSkill ? state.targetsBySkill[selectedSkill.name] ?? 1 : 1);
   const total = items.length ? Math.max(...items.map((item) => item.progress)) : 0;
-  const totalTarget = selectedSkill ? Math.max(0, ...selectedSkill.series.map((series) => series.end)) : 0;
+  const derivedTotalTarget = selectedSkill
+    ? Math.max(0, ...selectedSkill.series.map((series) => series.end))
+    : 0;
+  const totalTarget =
+    selectedSkill?.totalTarget === null
+      ? 0
+      : selectedSkill?.totalTarget ?? derivedTotalTarget;
+  const hasTotalTarget = totalTarget > 0;
   const unlocked = items.filter((item) => item.progress >= item.need).length;
   const unit = selectedSkill?.unit ?? '次';
   const isCompletion = selectedMetric === 'completion';
@@ -272,12 +282,6 @@ export function CustomPanel({
   }, [startEditing, state?.plan.id]);
 
   useEffect(() => {
-    if (startIterating) {
-      setIteratingOpen(true);
-    }
-  }, [startIterating, state?.plan.id]);
-
-  useEffect(() => {
     const nextDraft: Record<string, string> = {};
     const nextTarget: Record<string, string> = {};
     for (const item of items) {
@@ -310,6 +314,21 @@ export function CustomPanel({
     }
     setQuotaDrafts(next);
   }, [selectedSkill?.name, selectedSkill?.quotas]);
+
+  useEffect(() => {
+    const derivedTotal = selectedSkill ? Math.max(0, ...selectedSkill.series.map((series) => series.end)) : 0;
+    setTotalDraft(String((selectedSkill?.totalTarget ?? derivedTotal) || ''));
+  }, [selectedSkill?.name, selectedSkill?.totalTarget, selectedSkill?.series]);
+
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    if (managingItems && selectedSkill) {
+      for (const series of selectedSkill.series) {
+        next[series.id] = series.name;
+      }
+    }
+    setItemDrafts(next);
+  }, [managingItems, selectedSkill?.name]);
 
   useEffect(() => {
     if (!generating && !qaBusy) {
@@ -881,6 +900,10 @@ export function CustomPanel({
       return;
     }
     const trimmed = deadlineDraft.trim();
+    const totalTrim = totalDraft.trim();
+    const parsedTotal = Number(totalTrim);
+    const totalTargetValue =
+      totalTrim === '' ? null : Number.isFinite(parsedTotal) && parsedTotal > 0 ? Math.round(parsedTotal) : null;
     const quotas: Partial<Record<CustomTargetPeriod, number>> = {};
     for (const item of CUSTOM_PERIODS) {
       const value = Number(quotaDrafts[item.key]);
@@ -895,11 +918,102 @@ export function CustomPanel({
         title: titleDraft.trim() || state.plan.title,
         deadline: /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : undefined,
         skills: state.plan.skills.map((skill) =>
-          selectedSkill && skill.name === selectedSkill.name ? { ...skill, quotas } : skill
+          selectedSkill && skill.name === selectedSkill.name
+            ? {
+                ...skill,
+                quotas,
+                ...(selectedMetric === 'exceed' ? { totalTarget: totalTargetValue } : {})
+              }
+            : skill
         )
       }
     });
     setEditingMeta(false);
+  };
+
+  const addCompletionItem = (): void => {
+    const name = newItemName.trim();
+    if (!state || !selectedSkill || !name) {
+      return;
+    }
+    const id = `item_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    const series: CustomSeries = {
+      id,
+      name,
+      desc: `完成 ${name}`,
+      icon: selectedSkill.icon,
+      start: 1,
+      end: 1,
+      steps: 1,
+      pointsStart: 10,
+      pointsEnd: 10
+    };
+    update({
+      ...state,
+      plan: {
+        ...state.plan,
+        skills: state.plan.skills.map((skill) =>
+          skill.name === selectedSkill.name
+            ? { ...skill, series: [...skill.series, series] }
+            : skill
+        )
+      },
+      itemProgress: { ...state.itemProgress, [`${id}_1`]: 0 },
+      itemTargets: { ...state.itemTargets, [`${id}_1`]: 1 }
+    });
+    setNewItemName('');
+  };
+
+  const saveCompletionItems = (): void => {
+    if (!state || !selectedSkill) {
+      return;
+    }
+    update({
+      ...state,
+      plan: {
+        ...state.plan,
+        skills: state.plan.skills.map((skill) =>
+          skill.name === selectedSkill.name
+            ? {
+                ...skill,
+                series: skill.series.map((series) => {
+                  const draft = itemDrafts[series.id];
+                  const name = draft?.trim();
+                  return name ? { ...series, name, desc: `完成 ${name}` } : series;
+                })
+              }
+            : skill
+        )
+      }
+    });
+    setManagingItems(false);
+  };
+
+  const removeCompletionItem = (series: CustomSeries): void => {
+    if (!state || !selectedSkill) {
+      return;
+    }
+    const itemProgress = { ...state.itemProgress };
+    const itemTargets = { ...state.itemTargets };
+    for (const key of Object.keys(itemProgress)) {
+      if (key.startsWith(`${series.id}_`)) {
+        delete itemProgress[key];
+        delete itemTargets[key];
+      }
+    }
+    update({
+      ...state,
+      plan: {
+        ...state.plan,
+        skills: state.plan.skills.map((skill) =>
+          skill.name === selectedSkill.name
+            ? { ...skill, series: skill.series.filter((item) => item.id !== series.id) }
+            : skill
+        )
+      },
+      itemProgress,
+      itemTargets
+    });
   };
 
   const skillOptions = availableSkills.map((item) => ({ key: item.name, label: item.name, icon: item.icon }));
@@ -1618,7 +1732,9 @@ export function CustomPanel({
           </View>
           <View style={styles.statRow}>
             <UIText variant="caption" tone="muted">累计总量</UIText>
-            <UIText variant="bodyStrong" color={color.deep}>{total}/{totalTarget} {unit}</UIText>
+            <UIText variant="bodyStrong" color={color.deep}>
+              {hasTotalTarget ? `${total}/${totalTarget} ${unit}` : `${total} ${unit}`}
+            </UIText>
           </View>
           <View style={[styles.statRow, { borderBottomWidth: 0 }]}>
             <UIText variant="caption" tone="muted">剩余份额</UIText>
@@ -1641,23 +1757,23 @@ export function CustomPanel({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <IconBadge icon="✨" accent={color.main} size={42} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <UIText variant="h2">AI 迭代</UIText>
+              <UIText variant="h2">AI 优化</UIText>
               <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
-                基于「{plan.title}」继续优化，已有进度会尽量保留
+                在当前清单上增删改条目、优化节点，已有进度会尽量保留
               </UIText>
             </View>
           </View>
           <TextInput
             value={iterateNeed}
             onChangeText={setIterateNeed}
-            placeholder="迭代方向（可选），例如：把数学拆得更细，降低第一周强度"
+            placeholder="优化方向（可选），例如：把数学拆得更细，增加复盘节点"
             placeholderTextColor={palette.faint}
             style={[styles.textarea, { marginTop: 14 }]}
             multiline
           />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             <AppButton
-              label="迭代整份清单"
+              label="优化整份清单"
               variant="soft"
               accent={color.main}
               onPress={() => void runIterate('root')}
@@ -1665,7 +1781,7 @@ export function CustomPanel({
             />
             {selectedSkill ? (
               <AppButton
-                label="仅迭代当前二级"
+                label="仅优化当前二级"
                 variant="ghost"
                 accent={color.main}
                 onPress={() => void runIterate('skill')}
@@ -1703,7 +1819,11 @@ export function CustomPanel({
               accent={color.main}
               tone="outline"
             />
-            <Pill label={`总量 ${totalTarget} ${unit}`} accent={color.main} tone="outline" />
+            <Pill
+              label={hasTotalTarget ? `总量 ${totalTarget} ${unit}` : '总量 未设置'}
+              accent={color.main}
+              tone="outline"
+            />
           </>
         ) : null}
         {plan.deadline ? (
@@ -1799,7 +1919,25 @@ export function CustomPanel({
                 留空则按「按天」份额自动折算；周期份额决定本周/本月目标，和下面的总量目标是两回事。
               </UIText>
               <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 8 }]}>
-                总量目标：{selectedSkill?.series[0]?.start ?? 1} → {totalTarget} {unit}
+                总量目标（可留空）
+              </UIText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TextInput
+                  value={totalDraft}
+                  onChangeText={setTotalDraft}
+                  keyboardType="number-pad"
+                  placeholder={`留空则不设总量（当前 ${derivedTotalTarget} ${unit}）`}
+                  placeholderTextColor={palette.faint}
+                  style={[styles.dateInput, { flex: 1 }]}
+                />
+                {totalDraft ? (
+                  <Pressable accessibilityRole="button" onPress={() => setTotalDraft('')} hitSlop={6}>
+                    <UIText variant="caption" tone="muted">清除</UIText>
+                  </Pressable>
+                ) : null}
+              </View>
+              <UIText variant="caption" tone="faint" style={{ marginTop: 5, lineHeight: 16 }}>
+                总量目标只影响累计进度的分母，不改变周期份额；留空后详情显示「总量 未设置」。
               </UIText>
             </>
           ) : null}
@@ -1812,6 +1950,16 @@ export function CustomPanel({
             ) : null}
           </View>
           <DateField value={deadlineDraft} onChange={setDeadlineDraft} accent={color.main} placeholder="不设截止日期也可以" />
+          <AppButton
+            label="用 AI 优化条目和节点"
+            variant="ghost"
+            accent={color.main}
+            onPress={() => {
+              setEditingMeta(false);
+              setIteratingOpen(true);
+            }}
+            style={{ marginTop: 10 }}
+          />
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             <AppButton label="保存" accent={color.main} onPress={savePlanMeta} style={{ flex: 1 }} />
             <AppButton
@@ -1822,6 +1970,7 @@ export function CustomPanel({
                 setEditingMeta(false);
                 setTitleDraft(plan.title);
                 setDeadlineDraft(plan.deadline ?? '');
+                setTotalDraft(String((selectedSkill?.totalTarget ?? derivedTotalTarget) || ''));
               }}
               style={{ flex: 1 }}
             />
@@ -1849,7 +1998,11 @@ export function CustomPanel({
           extra={
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pill label={`${selectedSkill?.name ?? ''} · ${unlocked}/${items.length}`} accent={color.main} />
-              <Pill label={`累计 ${total}/${totalTarget} ${unit}`} accent={color.main} tone="outline" />
+              <Pill
+                label={hasTotalTarget ? `累计 ${total}/${totalTarget} ${unit}` : `累计 ${total} ${unit}`}
+                accent={color.main}
+                tone="outline"
+              />
             </View>
           }
         />
@@ -1915,7 +2068,9 @@ export function CustomPanel({
               ? Math.max(0, target - todayCount)
               : isCompletion
                 ? Math.max(0, items.length - unlocked)
-                : `${total}/${totalTarget}`
+                : hasTotalTarget
+                  ? `${total}/${totalTarget}`
+                  : `${total}`
           }
           unit={isLimit ? unit : isCompletion ? '项' : unit}
           label={isLimit ? '剩余额度' : isCompletion ? '待完成' : '累计总量'}
@@ -2030,34 +2185,87 @@ export function CustomPanel({
         <>
           <SectionHeader
             title="清单事项"
-            caption={`${selectedSkill?.name ?? ''} · 完成一条勾一条`}
+            caption={managingItems ? '改名称、删除或新增条目，保存后保留已有勾选进度' : `${selectedSkill?.name ?? ''} · 完成一条勾一条`}
+            actionLabel={managingItems ? '完成' : '管理条目'}
+            onAction={() => {
+              if (managingItems) {
+                saveCompletionItems();
+              } else {
+                setManagingItems(true);
+              }
+            }}
+            accent={color.main}
             style={{ marginTop: 22 }}
           />
-          <Surface>
-            {items.map((item) => {
-              const done = item.progress >= item.need;
-              return (
-                <Pressable
-                  key={item.key}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: done }}
-                  onPress={() => toggleItem(item)}
-                  style={({ pressed }) => [styles.deadlineRow, pressed && { opacity: 0.7 }]}
-                >
-                  <View style={[styles.checkbox, done && { backgroundColor: color.main, borderColor: color.main }]}>
-                    {done ? <UIText variant="caption" color="#FFFFFF" style={{ fontWeight: '800' }}>✓</UIText> : null}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <UIText variant="bodyStrong" style={{ fontSize: 13 }}>{item.name}</UIText>
-                    <UIText variant="caption" tone="muted" numberOfLines={2}>{item.desc}</UIText>
-                  </View>
-                  <UIText variant="caption" color={done ? palette.success : palette.faint} style={{ fontWeight: '700' }}>
-                    {done ? '已完成' : '待完成'}
-                  </UIText>
+          {managingItems ? (
+            <Surface>
+              {(selectedSkill?.series ?? []).map((series) => (
+                <View key={series.id} style={styles.itemEditRow}>
+                  <TextInput
+                    value={itemDrafts[series.id] ?? series.name}
+                    onChangeText={(value) => setItemDrafts((prev) => ({ ...prev, [series.id]: value }))}
+                    style={[styles.dateInput, { flex: 1 }]}
+                    placeholder="条目内容"
+                    placeholderTextColor={palette.faint}
+                  />
+                  <Pressable accessibilityRole="button" onPress={() => removeCompletionItem(series)} hitSlop={6}>
+                    <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>删除</UIText>
+                  </Pressable>
+                </View>
+              ))}
+              <View style={styles.itemEditRow}>
+                <TextInput
+                  value={newItemName}
+                  onChangeText={setNewItemName}
+                  style={[styles.dateInput, { flex: 1 }]}
+                  placeholder="新增条目，例如：错题整理"
+                  placeholderTextColor={palette.faint}
+                />
+                <Pressable accessibilityRole="button" onPress={addCompletionItem} hitSlop={6}>
+                  <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>添加</UIText>
                 </Pressable>
-              );
-            })}
-          </Surface>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <AppButton label="保存条目" accent={color.main} onPress={saveCompletionItems} style={{ flex: 1 }} />
+                <AppButton
+                  label="取消"
+                  variant="ghost"
+                  accent={color.main}
+                  onPress={() => {
+                    setManagingItems(false);
+                    setNewItemName('');
+                  }}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </Surface>
+          ) : (
+            <Surface>
+              {items.map((item) => {
+                const done = item.progress >= item.need;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: done }}
+                    onPress={() => toggleItem(item)}
+                    style={({ pressed }) => [styles.deadlineRow, pressed && { opacity: 0.7 }]}
+                  >
+                    <View style={[styles.checkbox, done && { backgroundColor: color.main, borderColor: color.main }]}>
+                      {done ? <UIText variant="caption" color="#FFFFFF" style={{ fontWeight: '800' }}>✓</UIText> : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <UIText variant="bodyStrong" style={{ fontSize: 13 }}>{item.name}</UIText>
+                      <UIText variant="caption" tone="muted" numberOfLines={2}>{item.desc}</UIText>
+                    </View>
+                    <UIText variant="caption" color={done ? palette.success : palette.faint} style={{ fontWeight: '700' }}>
+                      {done ? '已完成' : '待完成'}
+                    </UIText>
+                  </Pressable>
+                );
+              })}
+            </Surface>
+          )}
         </>
       ) : (
         <>
@@ -2123,6 +2331,7 @@ const styles = StyleSheet.create({
   quotaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quotaField: { width: '48%', gap: 3 },
   quotaInput: { paddingVertical: 8, textAlign: 'center' },
+  itemEditRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
   statRow: {
     flexDirection: 'row',
     alignItems: 'center',

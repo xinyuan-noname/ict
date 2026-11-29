@@ -88,6 +88,8 @@ export interface CustomSkill {
   period?: CustomTargetPeriod;
   /** 超过型按周期自定义份额；limit 也可复用为周期上限。 */
   quotas?: Partial<Record<CustomTargetPeriod, number>>;
+  /** 超过型总量目标；null 表示用户主动留空。 */
+  totalTarget?: number | null;
   /** 二级清单开关；关闭后不出现在清单/今日，但仍可在设置中编辑。 */
   enabled?: boolean;
   series: CustomSeries[];

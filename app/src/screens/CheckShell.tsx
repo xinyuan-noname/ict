@@ -78,7 +78,6 @@ export function CheckShell({
   const [creating, setCreating] = useState<CreateState | null>(null);
   const [customSkill, setCustomSkill] = useState('');
   const [startEditing, setStartEditing] = useState(false);
-  const [startIterating, setStartIterating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [enabledCategories, setEnabledCategories] = useState<EnabledCategories>({});
   const [calendarState, setCalendarState] = useState<CalendarSyncState>({ enabled: false });
@@ -324,7 +323,6 @@ export function CheckShell({
     setSettingsOpen(false);
     setCreating(null);
     setStartEditing(false);
-    setStartIterating(false);
     setActiveCustomId(id);
     setCustomSkill(target.plan.skills[0]?.name ?? '');
     setTab('lists');
@@ -341,25 +339,9 @@ export function CheckShell({
     setStartEditing(true);
   };
 
-  const iterateCustomPlan = (id: string, skillName?: string): void => {
-    const target = customPlans.find((item) => item.plan.id === id);
-    if (!target) {
-      return;
-    }
-    setSettingsOpen(false);
-    setCreating(null);
-    setStartEditing(false);
-    setStartIterating(false);
-    setActiveCustomId(id);
-    setCustomSkill(skillName ?? target.plan.skills[0]?.name ?? '');
-    setTab('lists');
-    setTimeout(() => setStartIterating(true), 30);
-  };
-
   const startCreate = (level: 'root' | 'child', parentId?: string): void => {
     setSettingsOpen(false);
     setStartEditing(false);
-    setStartIterating(false);
     setCreating({ level, parentId: parentId ?? customPlans[0]?.plan.id ?? '' });
     setTab('lists');
   };
@@ -777,7 +759,6 @@ export function CheckShell({
                   onNeedLogin={() => setTab('profile')}
                   onOpenSettings={() => setSettingsOpen(true)}
                   startEditing={startEditing}
-                  startIterating={startIterating}
                 />
               ) : (
                 emptyState ?? closedState
@@ -880,8 +861,6 @@ export function CheckShell({
           onEditPlan={editCustomPlan}
           onEditSkill={editCustomSkill}
           onDeleteSkill={deleteSkill}
-          onIteratePlan={(id) => iterateCustomPlan(id)}
-          onIterateSkill={(id, name) => iterateCustomPlan(id, name)}
           onDelete={deleteCustomPlan}
           onCreate={startCreate}
           onAddSkill={addCustomSkill}
