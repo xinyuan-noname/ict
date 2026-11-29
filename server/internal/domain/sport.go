@@ -9,9 +9,10 @@ import (
 type SportType string
 
 const (
-	SportWalking SportType = "walking"
-	SportCycling SportType = "cycling"
-	SportRunning SportType = "running"
+	SportWalking  SportType = "walking"
+	SportCycling  SportType = "cycling"
+	SportRunning  SportType = "running"
+	SportSwimming SportType = "swimming"
 )
 
 type SportRecord struct {
@@ -29,7 +30,7 @@ type SportRecord struct {
 }
 
 func ValidSportType(t SportType) bool {
-	return t == SportWalking || t == SportCycling || t == SportRunning
+	return t == SportWalking || t == SportCycling || t == SportRunning || t == SportSwimming
 }
 
 // PaceSecPerKm 返回平均配速（秒/公里）；距离不足返回 0。
@@ -113,14 +114,14 @@ const (
 )
 
 const (
-	RuleSingleDaySteps  = "single_day_steps"
-	RuleCumDaysSteps    = "cum_days_steps"
-	RuleOnceDistance    = "once_distance"
-	RuleCumCountDist    = "cum_count_distance"
-	RulePaceThreshold   = "pace_threshold"
-	RuleContinuousDist  = "continuous_distance"
-	RuleCumDistance     = "cum_distance"
-	RuleCombo           = "combo"
+	RuleSingleDaySteps = "single_day_steps"
+	RuleCumDaysSteps   = "cum_days_steps"
+	RuleOnceDistance   = "once_distance"
+	RuleCumCountDist   = "cum_count_distance"
+	RulePaceThreshold  = "pace_threshold"
+	RuleContinuousDist = "continuous_distance"
+	RuleCumDistance    = "cum_distance"
+	RuleCombo          = "combo"
 )
 
 // AchievementDefs 返回 33 个成就定义（5 组）。

@@ -29,7 +29,7 @@ export interface MedDose {
 
 export interface SportRecord {
   id: string;
-  type: 'walking' | 'cycling' | 'running';
+  type: 'walking' | 'cycling' | 'running' | 'swimming';
   day: string;
   distanceM: number;
   durationS: number;

@@ -46,6 +46,19 @@ function safeNumber(value: string): number {
   return Number.isFinite(number) ? number : 0;
 }
 
+function sportMeta(type: SportRecord['type']): { icon: string; label: string } {
+  switch (type) {
+    case 'cycling':
+      return { icon: '🚴', label: '骑行' };
+    case 'running':
+      return { icon: '🏃', label: '跑步' };
+    case 'swimming':
+      return { icon: '🏊', label: '游泳' };
+    default:
+      return { icon: '🚶', label: '步行' };
+  }
+}
+
 function toModelRecord(record: SportRecord): ModelSportRecord {
   return {
     recordId: record.id,
@@ -183,13 +196,14 @@ export function SportPanel({
   const add = (): void => {
     const km = safeNumber(distanceKm);
     const mins = safeNumber(minutes);
-    const stepCount = safeNumber(steps);
+    const isSwimming = type === 'swimming';
+    const stepCount = isSwimming ? 0 : safeNumber(steps);
     if (km < 0 || km > 300 || mins < 0 || mins > 1440 || stepCount < 0 || stepCount > 100000) {
       setFormError('请输入 0–300 km、0–1440 分钟、0–100000 步之间的数值');
       return;
     }
     if (km === 0 && mins === 0 && stepCount === 0) {
-      setFormError('距离、时长、步数至少填写一项');
+      setFormError(isSwimming ? '距离、时长至少填写一项' : '距离、时长、步数至少填写一项');
       return;
     }
     setFormError('');
@@ -339,13 +353,14 @@ export function SportPanel({
         </View>
       </Surface>
 
-      <SectionHeader title="添加运动记录" caption="步行、骑行、跑步都算数" style={{ marginTop: 22 }} />
+      <SectionHeader title="添加运动记录" caption="步行、骑行、跑步、游泳都算数" style={{ marginTop: 22 }} />
       <Surface>
         <Segmented
           options={[
             { key: 'walking', label: '步行', icon: '🚶' },
             { key: 'cycling', label: '骑行', icon: '🚴' },
-            { key: 'running', label: '跑步', icon: '🏃' }
+            { key: 'running', label: '跑步', icon: '🏃' },
+            { key: 'swimming', label: '游泳', icon: '🏊' }
           ]}
           value={type}
           onChange={setType}
@@ -360,7 +375,7 @@ export function SportPanel({
               value={distanceKm}
               onChangeText={setDistanceKm}
               keyboardType="decimal-pad"
-              placeholder="5.2"
+              placeholder={type === 'swimming' ? '1.5' : '5.2'}
               placeholderTextColor={palette.faint}
               style={styles.input}
             />
@@ -378,19 +393,21 @@ export function SportPanel({
               style={styles.input}
             />
           </View>
-          <View style={{ flex: 1 }}>
-            <UIText variant="caption" tone="muted" style={styles.fieldLabel}>
-              步数
-            </UIText>
-            <TextInput
-              value={steps}
-              onChangeText={setSteps}
-              keyboardType="number-pad"
-              placeholder="12000"
-              placeholderTextColor={palette.faint}
-              style={styles.input}
-            />
-          </View>
+          {type !== 'swimming' ? (
+            <View style={{ flex: 1 }}>
+              <UIText variant="caption" tone="muted" style={styles.fieldLabel}>
+                步数
+              </UIText>
+              <TextInput
+                value={steps}
+                onChangeText={setSteps}
+                keyboardType="number-pad"
+                placeholder="12000"
+                placeholderTextColor={palette.faint}
+                style={styles.input}
+              />
+            </View>
+          ) : null}
         </View>
         {formError ? (
           <UIText variant="caption" color={palette.danger} style={{ marginTop: 8 }}>
@@ -407,20 +424,20 @@ export function SportPanel({
       />
       {todayRecords.length === 0 ? (
         <Surface tone="soft">
-          <EmptyState icon="👟" title="还没有运动记录" message="记录一次步行、骑行或跑步，开始积累统计。" accent={sport.main} />
+          <EmptyState icon="👟" title="还没有运动记录" message="记录一次步行、骑行、跑步或游泳，开始积累统计。" accent={sport.main} />
         </Surface>
       ) : (
         <Surface padding={14}>
           {todayRecords.map((record, index) => (
             <View key={record.id} style={[styles.recordRow, index < todayRecords.length - 1 && styles.recordBorder]}>
               <IconBadge
-                icon={record.type === 'walking' ? '🚶' : record.type === 'cycling' ? '🚴' : '🏃'}
+                icon={sportMeta(record.type).icon}
                 accent={sport.main}
                 size={34}
               />
               <View style={{ flex: 1 }}>
                 <UIText variant="bodyStrong">
-                  {record.type === 'walking' ? '步行' : record.type === 'cycling' ? '骑行' : '跑步'}
+                  {sportMeta(record.type).label}
                 </UIText>
                 <UIText variant="caption" tone="muted" style={{ marginTop: 2 }}>
                   {record.distanceM > 0 ? `${(record.distanceM / 1000).toFixed(2)} km` : ''}

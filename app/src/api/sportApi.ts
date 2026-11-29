@@ -1,6 +1,6 @@
 import type { ApiClient } from './client';
 
-export type SportType = 'walking' | 'cycling' | 'running';
+export type SportType = 'walking' | 'cycling' | 'running' | 'swimming';
 
 export interface SportRecordView {
   recordId: string;

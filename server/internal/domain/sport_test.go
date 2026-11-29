@@ -5,9 +5,24 @@ import (
 	"testing"
 )
 
-func profileA() AthleteProfile { return AthleteProfile{Gender: GenderMale, Age: 30, WeightG: 70000, HeightCM: 175} }
-func profileB() AthleteProfile { return AthleteProfile{Gender: GenderFemale, Age: 45, WeightG: 60000, HeightCM: 165} }
-func profileC() AthleteProfile { return AthleteProfile{Gender: GenderMale, Age: 20, WeightG: 85000, HeightCM: 178} }
+func profileA() AthleteProfile {
+	return AthleteProfile{Gender: GenderMale, Age: 30, WeightG: 70000, HeightCM: 175}
+}
+func profileB() AthleteProfile {
+	return AthleteProfile{Gender: GenderFemale, Age: 45, WeightG: 60000, HeightCM: 165}
+}
+func profileC() AthleteProfile {
+	return AthleteProfile{Gender: GenderMale, Age: 20, WeightG: 85000, HeightCM: 178}
+}
+
+func TestValidSportTypeIncludesSwimming(t *testing.T) {
+	if !ValidSportType(SportSwimming) {
+		t.Fatal("swimming must be a valid sport type")
+	}
+	if ValidSportType(SportType("skiing")) {
+		t.Fatal("unknown sport type must be rejected")
+	}
+}
 
 func TestAchievementCatalog(t *testing.T) {
 	defs := AchievementDefs()

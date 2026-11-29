@@ -1,5 +1,5 @@
 // 与 Go domain/sport.go 同构的客户端纯函数。
-export type SportType = 'walking' | 'cycling' | 'running';
+export type SportType = 'walking' | 'cycling' | 'running' | 'swimming';
 export type Gender = 'male' | 'female' | 'other';
 
 export interface SportRecord {
