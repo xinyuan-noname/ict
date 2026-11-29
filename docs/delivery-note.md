@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-66a00b5 feat: 今日前置、二级删除、阶段性成就与设置编辑统一
+cfa3312 feat: 清单卡片网格、设置默认只开关、份额与总量分离、生活模板
 ```
 
 ## 2. 首次使用
