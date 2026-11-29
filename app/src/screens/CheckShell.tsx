@@ -735,16 +735,6 @@ export function CheckShell({
                       );
                     })}
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="新建清单"
-                    onPress={() => startCreate('root')}
-                    style={styles.addPlanRow}
-                  >
-                    <UIText variant="caption" color={palette.brand} style={{ fontWeight: '800' }}>
-                      ＋ 新建清单
-                    </UIText>
-                  </Pressable>
                 </>
               ) : null}
               {openPlan ? (
@@ -938,17 +928,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: 10,
     ...shadow.card
-  },
-  addPlanRow: {
-    marginHorizontal: space.xl,
-    marginTop: 6,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: `${palette.brand}55`,
-    backgroundColor: `${palette.brand}0A`,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    paddingVertical: 8
   },
   planActiveDot: { width: 7, height: 7, borderRadius: 4 },
   emptyScroll: { paddingHorizontal: space.xl, paddingTop: 30, paddingBottom: 30 },

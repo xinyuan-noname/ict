@@ -37,13 +37,12 @@ export const CUSTOM_PLAN_METRICS: readonly {
   label: string;
   hint: string;
 }[] = [
-  { key: 'exceed', label: '超过型', hint: '目标越高越好' },
-  { key: 'limit', label: '限额型', hint: '在额度内使用' },
-  { key: 'completion', label: '完成型', hint: '逐项完成，可拆多个事项或形式' }
+  { key: 'completion', label: '完成型', hint: '按条目推进，每条可设目标进度' },
+  { key: 'limit', label: '限额型', hint: '在额度内使用' }
 ];
 
 export function customPlanMetricLabel(metric?: CustomPlanMetric): string {
-  if (metric === 'multi') {
+  if (metric === 'exceed' || metric === 'multi') {
     return '完成型';
   }
   return CUSTOM_PLAN_METRICS.find((item) => item.key === metric)?.label ?? '完成型';

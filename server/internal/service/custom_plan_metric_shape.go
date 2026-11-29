@@ -41,10 +41,12 @@ func shapeCompletion(plan *domain.GeneratedPlan) {
 		if len(skill.Series) > 1 {
 			for _, series := range skill.Series {
 				series.Start = 1
-				series.End = 1
+				if series.End < 1 {
+					series.End = 1
+				}
 				series.Steps = 1
 				if !strings.Contains(series.Desc, "{need}") {
-					series.Desc = "完成 {need} 次：" + series.Name
+					series.Desc = "完成 {need} " + series.Name
 				}
 				items = append(items, series)
 			}
@@ -123,12 +125,12 @@ func limitFromNeed(need string) int {
 
 func metricPromptRule(metric string) string {
 	switch strings.ToLower(strings.TrimSpace(metric)) {
-	case "exceed":
-		return "类型规则：超过型。目标越高越好，使用 start→end 的累计阶段，steps 3-8；guide 写清对象、方法、每次步骤和完成标准。"
+	case "exceed", "completion":
+		return "类型规则：完成型。目标按条目推进；每个二级清单生成 2-6 个 series，每条是一个可推进的条目，start=1，end=该条目的目标进度，steps=1；guide 写清对象、方法、每次步骤和完成标准。"
 	case "limit":
 		return "类型规则：限额型。目标是额度上限；每个二级清单只保留 1 个 series，start=1，end=28（需求里写了元数就按需求），steps=1，desc 必须写成“控制在 {need} 单位以内”；guide 写清记录、对比上限、接近上限停止的步骤。"
-	case "completion", "multi":
-		return "类型规则：完成型。目标是一次性事项或多种形式；每个二级清单生成 2-4 个 series，每条是一个具体事项/形式，start=1，end=1，steps=1；actions 必须写清这件事具体怎么做。"
+	case "multi":
+		return "类型规则：完成型。目标是一次性事项或多种形式；每个二级清单生成 2-4 个 series，每条是一个具体事项/形式，start=1，end=该条目的目标进度，steps=1；actions 必须写清这件事具体怎么做。"
 	default:
 		return "类型规则：通用型。按可累计的 start→end 阶段设计，steps 3-8；guide 写清对象、方法、步骤和完成标准。"
 	}
@@ -149,12 +151,10 @@ func periodLabel(period string) string {
 
 func metricLabel(metric string) string {
 	switch strings.ToLower(strings.TrimSpace(metric)) {
-	case "exceed":
-		return "超过型"
+	case "exceed", "completion", "multi":
+		return "完成型"
 	case "limit":
 		return "限额型"
-	case "completion", "multi":
-		return "完成型"
 	default:
 		return "未指定"
 	}

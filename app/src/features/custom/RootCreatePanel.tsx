@@ -88,14 +88,14 @@ function createLifeDemoPlan(): CustomPlan {
     icon: '🏡',
     description: '复刻旧版生活清单：喝水 / 服药 / 运动 / 花销 / 英语',
     period: 'day',
-    metric: 'exceed',
+    metric: 'completion',
     deadline: deadlineText,
     skills: [
       {
         name: '喝水',
         icon: '💧',
         unit: 'ml',
-        metric: 'exceed',
+        metric: 'completion',
         period: 'day',
         quotas: { day: 2700, week: 18900, month: 81000, quarter: 243000 },
         series: [
@@ -106,9 +106,9 @@ function createLifeDemoPlan(): CustomPlan {
             icon: '💧',
             start: 1,
             end: 81000,
-            steps: 5,
+            steps: 1,
             pointsStart: 10,
-            pointsEnd: 50,
+            pointsEnd: 10,
             ...guide('白水 / 淡茶', '少量多次，不要一次灌完', ['倒一杯水', '记录毫升数', '睡前补足差额'], '当天达到 2700 ml')
           }
         ]
@@ -176,7 +176,7 @@ function createLifeDemoPlan(): CustomPlan {
         name: '英语',
         icon: '📖',
         unit: '词',
-        metric: 'exceed',
+        metric: 'completion',
         period: 'day',
         quotas: { day: 300, week: 2100, month: 9000, quarter: 27000 },
         series: [
@@ -187,9 +187,9 @@ function createLifeDemoPlan(): CustomPlan {
             icon: '📖',
             start: 1,
             end: 9000,
-            steps: 5,
+            steps: 1,
             pointsStart: 10,
-            pointsEnd: 50,
+            pointsEnd: 10,
             ...guide('考研英语词汇', '先过新词，再复习旧词，最后做阅读', ['背 60 个新词', '复习 120 个旧词', '做 1 篇阅读'], '当天完成 300 词')
           }
         ]
@@ -226,7 +226,7 @@ export function RootCreatePanel({
   const [need, setNeed] = useState('');
   const [deadline, setDeadline] = useState('');
   const [period, setPeriod] = useState<CustomTargetPeriod>('day');
-  const [planMetric, setPlanMetric] = useState<CustomPlanMetric>('exceed');
+  const [planMetric, setPlanMetric] = useState<CustomPlanMetric>('completion');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<CustomPlan | null>(null);
@@ -573,7 +573,7 @@ export function RootCreatePanel({
           <View style={{ flex: 1 }}>
             <UIText variant="h2">新建清单</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
-              所有清单统一模板；二级清单再选择超过 / 限额 / 单一完成 / 多形式。
+              所有清单统一模板；二级清单再选择完成 / 限额。
             </UIText>
           </View>
           <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={8}>

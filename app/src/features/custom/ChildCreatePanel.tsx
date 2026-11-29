@@ -52,9 +52,9 @@ const CHILD_THINKING_STEPS: PlanReasoningStep[] = [
 ];
 
 const CHILD_PRESETS: { label: string; name: string; unit: string; metric: CustomPlanMetric }[] = [
-  { label: '数学真题', name: '数学真题', unit: '题', metric: 'exceed' },
-  { label: '英语阅读', name: '英语阅读', unit: '篇', metric: 'exceed' },
-  { label: '单词打卡', name: '单词打卡', unit: '个', metric: 'exceed' },
+  { label: '数学真题', name: '数学真题', unit: '题', metric: 'completion' },
+  { label: '英语阅读', name: '英语阅读', unit: '篇', metric: 'completion' },
+  { label: '单词打卡', name: '单词打卡', unit: '个', metric: 'completion' },
   { label: '健身训练', name: '健身训练', unit: '次', metric: 'completion' }
 ];
 
@@ -87,7 +87,7 @@ function buildSkill(
   period: CustomTargetPeriod,
   seriesSeed?: CustomSkill['series']
 ): CustomSkill {
-  const targetCount = metric === 'limit' ? 28 : metric === 'exceed' ? 10 : 1;
+  const targetCount = metric === 'limit' ? 28 : 10;
   const baseSeries = seriesSeed?.length
     ? seriesSeed
     : [
@@ -105,7 +105,7 @@ function buildSkill(
       ];
   return {
     name,
-    icon: metric === 'limit' ? '🧾' : metric === 'multi' ? '🔀' : metric === 'exceed' ? '📈' : '✅',
+    icon: metric === 'limit' ? '🧾' : '✅',
     unit,
     metric,
     period,
@@ -133,7 +133,7 @@ export function ChildCreatePanel({
   const parentTitle = parentPlan?.title ?? '一级清单';
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('次');
-  const [metric, setMetric] = useState<CustomPlanMetric>('exceed');
+  const [metric, setMetric] = useState<CustomPlanMetric>('completion');
   const [period, setPeriod] = useState<CustomTargetPeriod>(parentPlan?.period ?? 'day');
   const [need, setNeed] = useState('');
   const [error, setError] = useState('');
@@ -187,7 +187,7 @@ export function ChildCreatePanel({
     try {
       const description =
         need.trim() ||
-        `为「${title}」规划一个${metric === 'limit' ? '限额' : metric === 'exceed' ? '超过' : '完成'}型清单，单位是${unit.trim() || '次'}。`;
+        `为「${title}」规划一个${metric === 'limit' ? '限额' : '完成'}型清单，单位是${unit.trim() || '次'}。`;
       const startedAt = Date.now();
       const result = await API.generate(
         authToken ?? '',
@@ -257,7 +257,7 @@ export function ChildCreatePanel({
     try {
       const description =
         need.trim() ||
-        `为「${preview.name}」规划一个${metric === 'limit' ? '限额' : metric === 'exceed' ? '超过' : '完成'}型清单，单位是${preview.unit}。`;
+        `为「${preview.name}」规划一个${metric === 'limit' ? '限额' : '完成'}型清单，单位是${preview.unit}。`;
       const startedAt = Date.now();
       const result = await API.generate(
         authToken,
@@ -367,13 +367,7 @@ export function ChildCreatePanel({
           <Surface tone="soft">
             <UIText variant="bodyStrong">{preview.name}</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
-              {preview.metric === 'exceed'
-                ? '超过型'
-                : preview.metric === 'limit'
-                  ? '限额型'
-                  : preview.metric === 'multi'
-                    ? '多形式完成型'
-                    : '单一完成型'}
+              {preview.metric === 'limit' ? '限额型' : '完成型'}
               {' · '}单位 {preview.unit} · 周期 {customPeriodLabel(preview.period)}
             </UIText>
           </Surface>

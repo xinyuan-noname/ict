@@ -1,5 +1,6 @@
 import {
   buildStageMilestones,
+  CUSTOM_PLAN_METRICS,
   createCustomPlanState,
   customPeriodCount,
   customPeriodTrend,
@@ -122,6 +123,11 @@ describe('自定义清单', () => {
   test('单一完成型与多形式完成型合并为完成型', () => {
     expect(customPlanMetricLabel('completion')).toBe('完成型');
     expect(customPlanMetricLabel('multi')).toBe('完成型');
+    expect(customPlanMetricLabel('exceed')).toBe('完成型');
+  });
+
+  test('只剩完成型和限额型两种类型', () => {
+    expect(CUSTOM_PLAN_METRICS.map((item) => item.key)).toEqual(['completion', 'limit']);
   });
 
   test('创建清单时初始化可撤回的记录历史', () => {

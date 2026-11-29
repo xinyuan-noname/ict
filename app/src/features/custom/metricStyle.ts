@@ -6,6 +6,7 @@ export function metricPalette(metric?: CustomPlanMetric): FeaturePalette {
   switch (metric) {
     case 'limit':
       return featurePalette.expense;
+    case 'exceed':
     case 'completion':
     case 'multi':
       return featurePalette.medication;
@@ -17,5 +18,5 @@ export function metricPalette(metric?: CustomPlanMetric): FeaturePalette {
 }
 
 export function metricIcon(metric?: CustomPlanMetric): string {
-  return metric === 'limit' ? '🧾' : metric === 'completion' || metric === 'multi' ? '✅' : '📈';
+  return metric === 'limit' ? '🧾' : '✅';
 }
