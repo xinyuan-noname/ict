@@ -20,7 +20,6 @@ import { DataPage } from './DataPage';
 import type { SportStore } from '../sport/sportStore';
 import { formatMonthDay } from '../shared/format';
 import { businessToday } from '../model/waterGoal';
-import { awardChecklistPoints } from '../rewards/checklistPoints';
 import { AppAvatar, AppButton, IconBadge, Pill, Segmented, Surface, UIText } from '../ui/primitives';
 import { palette, radius, shadow, space, useTheme } from '../ui/theme';
 
@@ -132,11 +131,6 @@ export function CheckShell({
   };
 
   const updateCustomPlanState = (next: CustomPlanState): void => {
-    const previous = customPlans.find((item) => item.plan.id === next.plan.id);
-    const planId = next.plan.id ?? next.plan.title;
-    if (next.plan.mode === 'deadline' && next.plan.archivedAt && !previous?.plan.archivedAt) {
-      void awardChecklistPoints(`deadline:${planId}`, 60, `完成截止清单「${next.plan.title}」`);
-    }
     setCreatingCustomMode(null);
     setCustomPlans((prev) => {
       const exists = prev.some((item) => item.plan.id === next.plan.id);

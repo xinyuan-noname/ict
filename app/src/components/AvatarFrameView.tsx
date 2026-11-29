@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { clientBaseUrl } from '../shared/config';
 
 export interface AvatarFrameViewProps {
   avatarUrl?: string;
@@ -15,8 +16,13 @@ export function AvatarFrameView({
   size = 88,
   scale = 3
 }: AvatarFrameViewProps): React.JSX.Element {
-  const frameUri = frameAssetUrl
-    ? frameAssetUrl.replace(/\.png$/, `-${scale}x.png`)
+  const absoluteFrame = frameAssetUrl
+    ? frameAssetUrl.startsWith('http')
+      ? frameAssetUrl
+      : `${clientBaseUrl()}${frameAssetUrl}`
+    : null;
+  const frameUri = absoluteFrame
+    ? absoluteFrame.replace(/\.png$/, '').replace(/-\d+x$/, '') + `-${scale}x.png`
     : undefined;
 
   return (
