@@ -90,21 +90,31 @@ type CustomPlanMetric = 'exceed' | 'limit' | 'completion' | 'multi';
 POST /v1/custom-plans/generate
 ```
 
+请求字段：`need`、`mode`、`deadline`、`scope`（`root` / `skill`）、`skillName`、`unit`、`metric`、`answers`、`basePlan`。  
+响应字段：`plan`、`reasoning[]`、`questions[]`、`traceId`。
+
 客户端：
 
 - `app/src/api/customPlanApi.ts`
-- `CustomPlanApi.generate(token, need, mode, deadline?)`
+- `CustomPlanApi.generate(token, need, mode, deadline?, options)`
+- 展示组件：`app/src/features/custom/PlanThinking.tsx`、`PlanQa.tsx`
+- 旧服务端兜底：`app/src/features/custom/planGuidance.ts`
 
 流程：
 
 1. 用户输入规划描述。
-2. 调用远端模型。
-3. 根页面展示一级标题/描述/二级草稿预览。
-4. 二级页面展示条目预览。
-5. 用户确认后才写入 `createCustomPlanState`。
-6. 失败/无模型时可以用模板或空白创建。
+2. 客户端先展示规划过程：理解目标 → 拆分清单 → 量化指标 → 设计阶段 → 可执行性检查。
+3. 服务端返回一级/二级草稿 + `reasoning` + 3 个 `questions`（时间 / 基础 / 节奏）。
+4. 预览页展示 reasoning 时间线和问答卡。
+5. 用户回答后携带 `basePlan` + `answers` 再次调用；服务端按答案调整 `start` / `end` / `steps`，返回新的 reasoning。
+6. 用户确认后才写入 `createCustomPlanState`。
 
-后端无模型时可开 `OLLAMA_FALLBACK=1`。
+约束：
+
+- 一级 `scope=root`；二级 `scope=skill` + `skillName` / `unit` / `metric`，服务端只保留 1 个 skill。
+- `reasoning` 是可复核的规划步骤，不要描述成模型的隐藏思维链。
+- 云端无 Ollama 时开 `OLLAMA_FALLBACK=1`；回退路径也必须按 `answers` 调整目标，否则问答就是假的。
+- 预览页必须保留“确认后才保存”的路径，生成结果不能直接落库。
 
 ## 6. Deadline 与 Repeated
 
@@ -214,7 +224,7 @@ http://119.3.209.2/
 
 ```text
 TypeScript 通过
-Jest 全绿（当前 23 suites / 129 tests）
+Jest 全绿（当前 24 suites / 132 tests）
 Release APK 构建成功
 真机安装成功
 云上 Web 可访问
@@ -237,3 +247,9 @@ UI 改动后至少验证：
 - `CustomPanel` 空一级清单需要显示二级创建入口，不能白屏。
 - 不要用固定日期值或硬编码当前业务日；用 `businessToday()`。
 - 不要把类型重新上提到一级；二级可以混合类型。
+
+## 13. 最近迭代
+
+- 2026-11-29：临时项支持 `target` / `doneCount` 按次打卡，加号弹窗设定今天次数。
+- 2026-11-29：AI 规划返回 `reasoning` / `questions`；一级/二级预览展示思考过程与 3 个问答，基于 `basePlan` 校准阶段目标；云端 fallback 同步按答案调整。
+
