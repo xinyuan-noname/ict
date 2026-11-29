@@ -264,7 +264,7 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
               style={styles.input}
             />
           </View>
-          <View style={{ flex: 1.6 }}>
+          <View style={{ flex: 1 }}>
             <UIText variant="caption" tone="muted" style={styles.label}>备注</UIText>
             <TextInput
               value={note}
