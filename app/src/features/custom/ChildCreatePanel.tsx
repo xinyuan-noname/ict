@@ -378,7 +378,12 @@ export function ChildCreatePanel({
               <UIText variant="body" style={{ width: 24 }}>{series.icon}</UIText>
               <View style={{ flex: 1 }}>
                 <UIText variant="bodyStrong">{series.name}</UIText>
-                <UIText variant="caption" tone="muted">{series.desc}</UIText>
+                <UIText variant="caption" tone="muted">
+                  {series.desc.replace('{need}', String(series.end))}
+                </UIText>
+                <UIText variant="caption" tone="faint" style={{ marginTop: 2 }}>
+                  阶段 {series.start}→{series.end} {preview.unit} · {series.steps} 档
+                </UIText>
               </View>
             </View>
           ))}

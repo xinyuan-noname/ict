@@ -6,7 +6,7 @@ import {
   type PlanQuestion,
   type PlanReasoningStep
 } from '../../api/customPlanApi';
-import type { CustomPlan, CustomPlanMode } from '../../model/customPlan';
+import type { CustomPlan, CustomPlanMetric, CustomPlanMode } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
@@ -65,6 +65,10 @@ const NEED_PRESETS: { label: string; title: string; need: string }[] = [
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function defaultMetricForMode(mode: CustomPlanMode): CustomPlanMetric {
+  return mode === 'deadline' ? 'completion' : 'exceed';
 }
 
 async function waitForThinking(startedAt: number): Promise<void> {
@@ -163,7 +167,12 @@ export function RootCreatePanel({
         icon: '📋',
         description: need.trim() || result.plan.description,
         mode,
-        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined
+        metric: defaultMetricForMode(mode),
+        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
+        skills: result.plan.skills.map((skill) => ({
+          ...skill,
+          metric: defaultMetricForMode(mode)
+        }))
       };
       setPreview(nextPlan);
       setReasoning(
@@ -214,13 +223,16 @@ export function RootCreatePanel({
         { scope: 'root', answers, basePlan: preview }
       );
       await waitForThinking(startedAt);
+      const nextMetric = preview.metric ?? defaultMetricForMode(mode);
       const nextPlan: CustomPlan = {
         ...result.plan,
         title: preview.title,
         icon: preview.icon || '📋',
         description: result.plan.description || preview.description,
         mode,
-        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined
+        metric: nextMetric,
+        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
+        skills: result.plan.skills.map((skill) => ({ ...skill, metric: nextMetric }))
       };
       setPreview(nextPlan);
       setReasoning(
