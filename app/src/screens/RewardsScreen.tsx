@@ -51,7 +51,7 @@ export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps):
 
   return (
     <View style={styles.root}>
-      <HeaderBar title="签到与积分商城" subtitle="签到、完成清单、解锁成就，都能积累积分" onBack={onBack} />
+      <HeaderBar title="签到与积分商城" subtitle="签到、完成清单都能积累积分" onBack={onBack} />
       <PageScroll contentStyle={{ paddingTop: 4 }}>
         <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden', backgroundColor: palette.brand }}>
           <View style={styles.heroDecorA} />
@@ -155,7 +155,7 @@ export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps):
 
         <SectionHeader
           title="清单积分"
-          caption="完成截止清单、解锁自定义重复性成就获得"
+          caption="完成截止清单获得"
           style={{ marginTop: 22 }}
         />
         <Surface tone="soft" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

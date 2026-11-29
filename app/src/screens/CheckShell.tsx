@@ -11,9 +11,9 @@ import {
 } from '../check/categorySettingsStore';
 import { CheckSettingsPanel } from '../features/settings/CheckSettingsPanel';
 import type { CustomPlanMode, CustomPlanState } from '../model/customPlan';
-import { customSkillItems, createCustomPlanState, type CustomSkill } from '../model/customPlan';
+import { createCustomPlanState, type CustomSkill } from '../model/customPlan';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
-import type { Category, DataSubTab, ListKey, Tab } from '../navigation/shellState';
+import type { Category, ListKey, Tab } from '../navigation/shellState';
 import { panelsOf } from '../features/registry';
 import { ProfilePanel } from '../features/profile/ProfilePanel';
 import { DataPage } from './DataPage';
@@ -69,7 +69,7 @@ export function CheckShell({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [enabledLists, setEnabledLists] = useState<EnabledLists>({});
   const [enabledCategories, setEnabledCategories] = useState<EnabledCategories>({});
-  const [subTabByList, setSubTabByList] = useState<Partial<Record<ListKey, DataSubTab>>>({});
+
   useEffect(() => {
     const unsubscribe = store.subscribe(setSnapshot);
     void store.load();
@@ -134,21 +134,6 @@ export function CheckShell({
     const planId = next.plan.id ?? next.plan.title;
     if (next.plan.mode === 'deadline' && next.plan.archivedAt && !previous?.plan.archivedAt) {
       void awardChecklistPoints(`deadline:${planId}`, 60, `完成截止清单「${next.plan.title}」`);
-    }
-    if ((next.plan.mode ?? 'recurring') === 'recurring' && previous) {
-      for (const skill of next.plan.skills) {
-        const before = new Map(customSkillItems(previous, skill.name).map((item) => [item.key, item.progress]));
-        for (const item of customSkillItems(next, skill.name)) {
-          const old = before.get(item.key) ?? 0;
-          if (item.progress >= item.need && old < item.need) {
-            void awardChecklistPoints(
-              `achievement:${planId}:${item.key}`,
-              Math.max(10, item.points),
-              `解锁成就「${item.name}」`
-            );
-          }
-        }
-      }
     }
     setCreatingCustomMode(null);
     setCustomPlans((prev) => {
@@ -238,10 +223,6 @@ export function CheckShell({
   const switchCategory = (next: Category): void => {
     setCategory(next);
     setList(enabledChecklists(next)[0] ?? checklistsOf(next)[0]?.key ?? 'water');
-  };
-  const subTab: DataSubTab = subTabByList[list] ?? 'stats';
-  const changeSubTab = (next: DataSubTab): void => {
-    setSubTabByList((prev) => ({ ...prev, [list]: next }));
   };
   const today = businessToday();
   const activeCustomMode: CustomPlanMode = tab === 'deadline' ? 'deadline' : 'recurring';
@@ -545,8 +526,6 @@ export function CheckShell({
         {tab === 'data' ? (
           <DataPage
             checklist={list}
-            subTab={subTab}
-            onChangeSubTab={changeSubTab}
             isGuest={isGuest}
             englishSkill={englishSkill}
             onChangeEnglishSkill={setEnglishSkill}

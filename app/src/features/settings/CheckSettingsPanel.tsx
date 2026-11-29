@@ -55,7 +55,7 @@ export function CheckSettingsPanel({
   };
 
   const confirmDelete = (plan: CustomPlanState): void => {
-    Alert.alert('删除自定义清单', `删除「${plan.plan.title}」后，它的进度和成就也会一并清除。`, [
+    Alert.alert('删除自定义清单', `删除「${plan.plan.title}」后，它的进度也会一并清除。`, [
       { text: '取消', style: 'cancel' },
       { text: '删除', style: 'destructive', onPress: () => onDeleteCustom(plan.plan.id ?? '') }
     ]);

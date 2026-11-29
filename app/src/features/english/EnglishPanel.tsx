@@ -469,7 +469,7 @@ export function EnglishPanel({
        <View style={{ flexDirection: 'row', gap: 8 }}>
           <StatTile value={skillTotal} unit={ui.unit} label={`累计${ui.label}`} accent={english.deep} icon={ui.icon} />
           <StatTile value={streak} unit="天" label="连续打卡" accent={english.deep} icon="🔥" />
-          <StatTile value={unlockedCount} unit="项" label="已解锁" accent={english.deep} icon="🏅" />
+          <StatTile value={weekSeries.reduce((sum, point) => sum + point.value, 0)} unit={ui.unit} label="近 7 天" accent={english.deep} icon="📈" />
         </View>
 
         {notice ? (
@@ -649,19 +649,6 @@ export function EnglishPanel({
         <UIText variant="caption" tone="faint" style={{ marginTop: 8 }}>
           {periodLabel}已累计 {targetCount} {ui.unit}；目标可以按天、按周或按月设置。
         </UIText>
-      </Surface>
-
-      <SectionHeader title="清单概览" caption="28 考研 + 六级" style={{ marginTop: 22 }} />
-      <Surface tone="soft">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <IconBadge icon="🏆" accent={english.main} size={42} />
-          <View style={{ flex: 1 }}>
-            <UIText variant="bodyStrong">已解锁 {unlockedCount} / {achievementCount} 项</UIText>
-            <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
-              每条清单独立记录，进度可在「洞察 / 成就」中维护
-            </UIText>
-          </View>
-        </View>
       </Surface>
 
       <SectionHeader title={`${ui.label}近 7 天`} caption={`${ui.unit}趋势`} style={{ marginTop: 22 }} />

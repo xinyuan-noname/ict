@@ -198,7 +198,7 @@ export function ProfilePanel({
           <ListRow
             icon={isGuest ? '📱' : '☁️'}
             title={isGuest ? '本机存储' : '云端同步已开启'}
-            subtitle={isGuest ? '游客数据不会上传服务器' : '运动记录、成就与积分以服务端为准'}
+            subtitle={isGuest ? '游客数据不会上传服务器' : '运动记录与积分以服务端为准'}
             accent={isGuest ? palette.muted : palette.success}
           />
           {!isGuest && onSync ? (

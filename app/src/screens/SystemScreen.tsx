@@ -176,7 +176,7 @@ export function SystemScreen({ onBack, isGuest }: { onBack: () => void; isGuest:
         <SectionHeader title="演示路径" caption="评委可在 3 分钟内走完" style={{ marginTop: 22 }} />
         <Surface tone="soft">
           <DemoStep index="01" title="游客进入" desc="打开 ?demo=guest，直接进入清单主页" />
-          <DemoStep index="02" title="记录与洞察" desc="记录一杯水、切换清单、查看统计与成就" />
+          <DemoStep index="02" title="记录与洞察" desc="记录一杯水、切换清单、查看统计" />
           <DemoStep index="03" title="系统与云端" desc="打开本页，查看 RDS / Redis / API 运行状态" last />
         </Surface>
 

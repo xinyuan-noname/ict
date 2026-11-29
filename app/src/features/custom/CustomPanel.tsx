@@ -66,6 +66,19 @@ function daysUntil(deadline: string): number | null {
   return Math.ceil((end - Date.now()) / 86400000);
 }
 
+function titleFromNeed(need: string): string {
+  const keywords = ['考研', '考公', '英语', '健身', '减脂', '阅读', '写作', '编程', '数学', '跑步', '早起'];
+  const matched = keywords.find((keyword) => need.includes(keyword));
+  if (matched) {
+    return matched;
+  }
+  const cleaned = need
+    .replace(/^(我想|我要|帮我|请帮我|希望)/, '')
+    .replace(/[，。,.!！?？].*$/, '')
+    .trim();
+  return cleaned.slice(0, 14) || '行动计划';
+}
+
 export function CustomPanel({
   tab,
   state,
@@ -144,6 +157,11 @@ export function CustomPanel({
       const result = await API.generate(authToken, need.trim(), mode, mode === 'deadline' ? deadlineInput : undefined);
       const plan = {
         ...result.plan,
+        title:
+          !result.plan.title ||
+          ['我的清单', '自定义', '自定义清单'].includes(result.plan.title.trim())
+            ? titleFromNeed(need)
+            : result.plan.title,
         mode,
         deadline: mode === 'deadline' ? deadlineInput : undefined
       };
@@ -201,6 +219,88 @@ export function CustomPanel({
                     series: skill.series.map((series, itemIndex) =>
                       itemIndex === seriesIndex ? { ...series, name } : series
                     )
+                  }
+                : skill
+            )
+          }
+        : prev
+    );
+  };
+
+  const editPreviewSeriesDesc = (skillIndex: number, seriesIndex: number, desc: string): void => {
+    setPreviewPlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            skills: prev.skills.map((skill, index) =>
+              index === skillIndex
+                ? {
+                    ...skill,
+                    series: skill.series.map((series, itemIndex) =>
+                      itemIndex === seriesIndex ? { ...series, desc } : series
+                    )
+                  }
+                : skill
+            )
+          }
+        : prev
+    );
+  };
+
+  const editPreviewSkillIcon = (index: number, icon: string): void => {
+    setPreviewPlan((prev) =>
+      prev
+        ? { ...prev, skills: prev.skills.map((skill, i) => (i === index ? { ...skill, icon } : skill)) }
+        : prev
+    );
+  };
+
+  const removePreviewSkill = (index: number): void => {
+    setPreviewPlan((prev) =>
+      prev && prev.skills.length > 1
+        ? { ...prev, skills: prev.skills.filter((_, i) => i !== index) }
+        : prev
+    );
+  };
+
+  const removePreviewSeries = (skillIndex: number, seriesIndex: number): void => {
+    setPreviewPlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            skills: prev.skills.map((skill, index) =>
+              index === skillIndex && skill.series.length > 1
+                ? { ...skill, series: skill.series.filter((_, i) => i !== seriesIndex) }
+                : skill
+            )
+          }
+        : prev
+    );
+  };
+
+  const addPreviewSeries = (skillIndex: number): void => {
+    setPreviewPlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            skills: prev.skills.map((skill, index) =>
+              index === skillIndex
+                ? {
+                    ...skill,
+                    series: [
+                      ...skill.series,
+                      {
+                        id: `manual_${Date.now().toString(36)}`,
+                        name: '新条目',
+                        desc: '手动添加的条目',
+                        icon: skill.icon,
+                        start: 1,
+                        end: 1,
+                        steps: 1,
+                        pointsStart: 0,
+                        pointsEnd: 0
+                      }
+                    ]
                   }
                 : skill
             )
@@ -332,31 +432,66 @@ export function CustomPanel({
         {previewPlan.skills.map((previewSkill, skillIndex) => (
           <Surface key={`${previewSkill.name}_${skillIndex}`} style={{ marginBottom: 9 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-              <IconBadge icon={previewSkill.icon} accent={color.main} size={30} />
+              <TextInput
+                value={previewSkill.icon}
+                onChangeText={(icon) => editPreviewSkillIcon(skillIndex, icon)}
+                style={[styles.dateInput, styles.previewIconInput]}
+                placeholder="图标"
+                placeholderTextColor={palette.faint}
+              />
               <TextInput
                 value={previewSkill.name}
                 onChangeText={(name) => editPreviewSkill(skillIndex, name)}
                 style={[styles.dateInput, { flex: 1 }]}
-                placeholder="二级清单名称"
+                placeholder="二级清单标题"
                 placeholderTextColor={palette.faint}
               />
+              {previewPlan.skills.length > 1 ? (
+                <Pressable accessibilityRole="button" onPress={() => removePreviewSkill(skillIndex)} style={styles.previewDelete}>
+                  <UIText variant="caption" color={palette.danger}>删除</UIText>
+                </Pressable>
+              ) : null}
             </View>
             {previewSkill.series.map((series, seriesIndex) => (
               <View key={`${series.id}_${seriesIndex}`} style={styles.previewSeriesRow}>
+                <UIText variant="bodyStrong" tone="muted" style={{ marginTop: 6 }}>[ ]</UIText>
                 <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <TextInput
+                      value={series.name}
+                      onChangeText={(name) => editPreviewSeries(skillIndex, seriesIndex, name)}
+                      style={[styles.previewSeriesInput, { flex: 1 }]}
+                      placeholder="条目名称"
+                      placeholderTextColor={palette.faint}
+                    />
+                    {previewSkill.series.length > 1 ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => removePreviewSeries(skillIndex, seriesIndex)}
+                        style={styles.previewSeriesDelete}
+                      >
+                        <UIText variant="caption" color={palette.danger}>删</UIText>
+                      </Pressable>
+                    ) : null}
+                  </View>
                   <TextInput
-                    value={series.name}
-                    onChangeText={(name) => editPreviewSeries(skillIndex, seriesIndex, name)}
-                    style={styles.previewSeriesInput}
-                    placeholder="条目名称"
+                    value={series.desc}
+                    onChangeText={(desc) => editPreviewSeriesDesc(skillIndex, seriesIndex, desc)}
+                    style={[styles.previewSeriesInput, { marginTop: 4 }]}
+                    placeholder="内容说明"
                     placeholderTextColor={palette.faint}
                   />
-                  <UIText variant="caption" tone="faint" style={{ marginTop: 2 }}>
-                    {series.start} → {series.end} {previewSkill.unit} · {series.steps} 个阶段
+                  <UIText variant="caption" tone="faint" style={{ marginTop: 3 }}>
+                    阶段 {seriesIndex + 1} · {series.start} → {series.end} {previewSkill.unit}
                   </UIText>
                 </View>
               </View>
             ))}
+            <Pressable accessibilityRole="button" onPress={() => addPreviewSeries(skillIndex)} style={styles.previewAddRow}>
+              <UIText variant="caption" color={color.deep} style={{ fontWeight: '700' }}>
+                ＋ 添加条目
+              </UIText>
+            </Pressable>
           </Surface>
         ))}
 
@@ -378,6 +513,20 @@ export function CustomPanel({
     );
   }
 
+  if (!state && tab !== 'today') {
+    return (
+      <PageScroll>
+        <Surface tone="soft" style={{ alignItems: 'center', paddingVertical: 30 }}>
+          <IconBadge icon="📊" accent={color.main} size={44} />
+          <UIText variant="bodyStrong" style={{ marginTop: 10 }}>暂无统计数据</UIText>
+          <UIText variant="caption" tone="muted" style={{ marginTop: 4, textAlign: 'center' }}>
+            先在「重复」或「截止」中创建并记录清单。
+          </UIText>
+        </Surface>
+      </PageScroll>
+    );
+  }
+
   if (!state || editingPlan) {
     return (
       <PageScroll>
@@ -391,7 +540,7 @@ export function CustomPanel({
               <UIText variant="caption" tone="muted" style={{ marginTop: 2 }}>
                 {mode === 'deadline'
                   ? '一级标题、二级事项和截止日期分开创建'
-                  : '一级标题、二级技能和成就都交给 AI 设计'}
+                  : '一级标题、二级清单和条目都交给 AI 设计'}
               </UIText>
             </View>
           </View>
@@ -412,7 +561,7 @@ export function CustomPanel({
             value={need}
             onChangeText={setNeed}
             multiline
-            placeholder="例如：我想用 3 个月准备考研，每天学数学、英语和政治，帮我拆成清单和成就。"
+            placeholder="例如：我想用 3 个月准备考研，每天学数学、英语和政治，帮我拆成清单和阶段。"
             placeholderTextColor={palette.faint}
             style={styles.textarea}
             editable={!generating}
@@ -424,7 +573,7 @@ export function CustomPanel({
           ) : null}
           {generating ? (
             <UIText variant="caption" tone="muted" style={{ marginTop: 8 }}>
-              正在分析需求 → 拆分二级清单 → 设置阶段与成就…
+              正在分析需求 → 拆分二级清单 → 设置阶段与清单…
             </UIText>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
@@ -814,7 +963,7 @@ export function CustomPanel({
           <StatTile
             value={isDeadline ? items.length : unlocked}
             unit="项"
-            label={isDeadline ? '总事项' : '已解锁'}
+            label={isDeadline ? '总事项' : '已完成'}
             accent={color.deep}
             icon={isDeadline ? '🗂️' : '🏅'}
           />
@@ -827,7 +976,7 @@ export function CustomPanel({
               <View style={{ flex: 1 }}>
                 <UIText variant="bodyStrong">{item.name}</UIText>
                 <UIText variant="caption" tone="muted">
-                  {item.series.length} 个成就序列 · 单位 {item.unit}
+                  {item.series.length} 个条目 · 单位 {item.unit}
                 </UIText>
               </View>
             </View>
@@ -1033,6 +1182,24 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     fontSize: 13,
     color: palette.ink
+  },
+  previewIconInput: {
+    width: 46,
+    paddingHorizontal: 4,
+    textAlign: 'center'
+  },
+  previewDelete: {
+    paddingHorizontal: 8,
+    paddingVertical: 8
+  },
+  previewSeriesDelete: {
+    paddingHorizontal: 7,
+    paddingVertical: 7
+  },
+  previewAddRow: {
+    marginLeft: 27,
+    marginTop: 6,
+    paddingVertical: 5
   },
   deadlineRow: {
     flexDirection: 'row',

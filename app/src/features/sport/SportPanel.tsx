@@ -229,11 +229,10 @@ export function SportPanel({
   };
 
   if (tab === 'stats') {
-    const { unlocked } = achievementGroups(records, remote);
     return (
       <PageScroll>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <StatTile value={unlocked} unit="个" label="已解锁成就" accent={sport.deep} icon="🏅" />
+          <StatTile value={records.length} unit="次" label="运动记录" accent={sport.deep} icon="📋" />
           <StatTile value={(records.reduce((sum, record) => sum + record.distanceM, 0) / 1000).toFixed(1)} unit="km" label="累计距离" accent={sport.deep} icon="📍" />
           <StatTile value={records.reduce((sum, record) => sum + record.steps, 0)} unit="步" label="累计步数" accent={sport.deep} icon="👟" />
         </View>
@@ -261,7 +260,7 @@ export function SportPanel({
           </View>
         </Surface>
 
-        <SectionHeader title="个性化配速极限" caption="依据身体档案估算，仅用于成就激励" style={{ marginTop: 22 }} />
+        <SectionHeader title="个性化配速极限" caption="依据身体档案估算" style={{ marginTop: 22 }} />
         <Surface tone="soft" style={{ backgroundColor: sport.wash, borderColor: `${sport.main}22` }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View>
