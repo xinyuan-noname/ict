@@ -1,23 +1,24 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { normalizeTempTasks, type TempTask } from '../model/tempTask';
 
 const KEY = 'local.tempTasks.v1';
 
-export interface TempTask {
-  id: string;
-  day: string;
-  title: string;
-  done: boolean;
-  createdAt: string;
+export type { TempTask } from '../model/tempTask';
+
+export function parseTempTasks(raw: string | null): TempTask[] {
+  if (!raw) {
+    return [];
+  }
+  try {
+    return normalizeTempTasks(JSON.parse(raw));
+  } catch {
+    return [];
+  }
 }
 
 export async function loadTempTasks(): Promise<TempTask[]> {
   try {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw) as TempTask[];
-    return Array.isArray(parsed) ? parsed : [];
+    return parseTempTasks(await AsyncStorage.getItem(KEY));
   } catch {
     return [];
   }

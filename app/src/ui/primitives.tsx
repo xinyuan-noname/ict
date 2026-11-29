@@ -625,7 +625,14 @@ export function Sheet({
               <Text style={{ fontSize: 16, color: palette.muted }}>✕</Text>
             </Pressable>
           </View>
-          <View style={{ flexShrink: 1 }}>{children}</View>
+          <ScrollView
+            style={styles.sheetBody}
+            contentContainerStyle={styles.sheetBodyContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
           {footer ? <View style={{ marginTop: 12 }}>{footer}</View> : null}
         </Pressable>
       </Pressable>
@@ -780,6 +787,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 10
   },
+  sheetBody: { flexShrink: 1 },
+  sheetBodyContent: { paddingBottom: 2 },
   sheetHead: {
     flexDirection: 'row',
     alignItems: 'center',
