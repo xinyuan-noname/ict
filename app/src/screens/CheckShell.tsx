@@ -11,8 +11,9 @@ import {
   type EnabledCategories
 } from '../check/categorySettingsStore';
 import { CheckSettingsPanel } from '../features/settings/CheckSettingsPanel';
-import type { CustomPlanMode, CustomPlanState } from '../model/customPlan';
+import type { CustomPlan, CustomPlanMode, CustomPlanState } from '../model/customPlan';
 import { ChildCreatePanel } from '../features/custom/ChildCreatePanel';
+import { RootCreatePanel } from '../features/custom/RootCreatePanel';
 import { createCustomPlanState, customSeriesNeeds, type CustomSkill } from '../model/customPlan';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
 import type { Category, ListKey, Tab } from '../navigation/shellState';
@@ -264,6 +265,20 @@ export function CheckShell({
       targetsBySkill: { ...rebuilt.targetsBySkill, ...target.targetsBySkill },
       periodsBySkill: { ...rebuilt.periodsBySkill, ...target.periodsBySkill }
     });
+  };
+
+  const createCustomRootPlan = (plan: CustomPlan): void => {
+    const state = createCustomPlanState(plan);
+    updateCustomPlanState(state);
+    enableCustomCategory(state.plan.id ?? '');
+    setCreatingCustomMode(null);
+    setCreatingCustomLevel('root');
+    setSettingsOpen(false);
+    setActiveCustomId(state.plan.id ?? '');
+    setCustomSkill(state.plan.skills[0]?.name ?? '');
+    setCategory('custom');
+    setList('custom');
+    setTab('check');
   };
 
   const createCustomChildSkill = (planId: string, skill: CustomSkill): void => {
@@ -627,7 +642,17 @@ export function CheckShell({
           </ScrollView>
         ) : null}
         {tab === 'check' ? (
-          creatingCustomMode && creatingCustomLevel === 'child' ? (
+          creatingCustomMode && creatingCustomLevel === 'root' ? (
+            <RootCreatePanel
+              authToken={authToken}
+              isGuest={isGuest}
+              onCreate={createCustomRootPlan}
+              onCancel={() => {
+                setCreatingCustomMode(null);
+                setCreatingCustomLevel('root');
+              }}
+            />
+          ) : creatingCustomMode && creatingCustomLevel === 'child' ? (
             <ChildCreatePanel
               plans={customPlans}
               parentId={creatingChildParentId}
