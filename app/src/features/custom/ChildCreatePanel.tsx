@@ -1,13 +1,68 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { CustomPlanApi } from '../../api/customPlanApi';
-import type { CustomPlanMetric, CustomPlanState, CustomSkill } from '../../model/customPlan';
+import {
+  CustomPlanApi,
+  type PlanAnswer,
+  type PlanQuestion,
+  type PlanReasoningStep
+} from '../../api/customPlanApi';
+import type {
+  CustomPlan,
+  CustomPlanMetric,
+  CustomPlanState,
+  CustomSkill
+} from '../../model/customPlan';
 import { CUSTOM_PLAN_METRICS } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
+import { PlanQa } from './PlanQa';
+import { PlanThinking } from './PlanThinking';
+import { buildFallbackQuestions, buildFallbackReasoning } from './planGuidance';
 
 const API = new CustomPlanApi();
+const MIN_THINKING_MS = 1500;
+
+const CHILD_THINKING_STEPS: PlanReasoningStep[] = [
+  {
+    key: 'goal',
+    title: '理解这个二级清单',
+    detail: '读取标题、单位和类型，确认它只记录一种动作。'
+  },
+  {
+    key: 'measure',
+    title: '量化记录方式',
+    detail: '把动作换算成可累加的数值，例如做 1 题、读 1 页、完成 1 次。'
+  },
+  {
+    key: 'stage',
+    title: '设计阶段目标',
+    detail: '设置起点、终点和阶段数，让目标逐步提高。'
+  },
+  {
+    key: 'check',
+    title: '强度检查',
+    detail: '确认每个阶段当天可以完成，避免一开始就过重。'
+  }
+];
+
+const CHILD_PRESETS: { label: string; name: string; unit: string; metric: CustomPlanMetric }[] = [
+  { label: '数学真题', name: '数学真题', unit: '题', metric: 'exceed' },
+  { label: '英语阅读', name: '英语阅读', unit: '篇', metric: 'exceed' },
+  { label: '单词打卡', name: '单词打卡', unit: '个', metric: 'exceed' },
+  { label: '健身训练', name: '健身训练', unit: '次', metric: 'completion' }
+];
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForThinking(startedAt: number): Promise<void> {
+  const remaining = MIN_THINKING_MS - (Date.now() - startedAt);
+  if (remaining > 0) {
+    await wait(remaining);
+  }
+}
 
 export interface ChildCreatePanelProps {
   plans: CustomPlanState[];
@@ -72,6 +127,8 @@ export function ChildCreatePanel({
   onCancel
 }: ChildCreatePanelProps): React.JSX.Element {
   const { feature } = useTheme();
+  const accent = feature.custom.main;
+  const parentTitle = plans.find((plan) => plan.plan.id === parentId)?.plan.title ?? '一级清单';
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('次');
   const [metric, setMetric] = useState<CustomPlanMetric>('exceed');
@@ -79,6 +136,25 @@ export function ChildCreatePanel({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<CustomSkill | null>(null);
+  const [sourcePlan, setSourcePlan] = useState<CustomPlan | null>(null);
+  const [reasoning, setReasoning] = useState<PlanReasoningStep[]>([]);
+  const [questions, setQuestions] = useState<PlanQuestion[]>([]);
+  const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
+  const [qaApplied, setQaApplied] = useState(false);
+  const [qaBusy, setQaBusy] = useState(false);
+  const [qaError, setQaError] = useState('');
+  const [thinkingIndex, setThinkingIndex] = useState(0);
+
+  useEffect(() => {
+    if (!busy && !qaBusy) {
+      return;
+    }
+    setThinkingIndex(0);
+    const timers = [360, 720, 1080].map((delay, index) =>
+      setTimeout(() => setThinkingIndex(index + 1), delay)
+    );
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, [busy, qaBusy]);
 
   const createEmpty = (): void => {
     const title = name.trim();
@@ -99,16 +175,52 @@ export function ChildCreatePanel({
     }
     setBusy(true);
     setError('');
+    setQaApplied(false);
+    setQaError('');
     try {
+      const description =
+        need.trim() ||
+        `为「${title}」规划一个${metric === 'limit' ? '限额' : metric === 'exceed' ? '超过' : '完成'}型清单，单位是${unit.trim() || '次'}。`;
+      const startedAt = Date.now();
       const result = await API.generate(
         authToken ?? '',
-        need.trim() || `为「${title}」规划一个${metric === 'limit' ? '限额' : metric === 'exceed' ? '超过' : '完成'}型清单，单位是${unit.trim() || '次'}。`,
-        mode
+        description,
+        mode,
+        mode === 'deadline' ? parentDeadline : undefined,
+        {
+          scope: 'skill',
+          skillName: title,
+          unit: unit.trim() || '次',
+          metric
+        }
       );
+      await waitForThinking(startedAt);
       const generated = result.plan.skills[0];
-      setPreview(
-        buildSkill(title, unit.trim() || generated?.unit || '次', metric, generated?.series)
+      const nextSkill = buildSkill(
+        title,
+        unit.trim() || generated?.unit || '次',
+        metric,
+        generated?.series
       );
+      const nextPlan: CustomPlan = {
+        ...result.plan,
+        title: parentTitle,
+        icon: '📋',
+        description,
+        mode,
+        skills: [nextSkill]
+      };
+      setPreview(nextSkill);
+      setSourcePlan(nextPlan);
+      setReasoning(
+        result.reasoning.length > 0
+          ? result.reasoning
+          : buildFallbackReasoning(nextPlan, description)
+      );
+      setQuestions(
+        result.questions.length > 0 ? result.questions : buildFallbackQuestions(title)
+      );
+      setQaAnswers({});
     } catch (err) {
       setError(err instanceof Error ? err.message : '生成失败，请稍后重试');
     } finally {
@@ -116,10 +228,123 @@ export function ChildCreatePanel({
     }
   };
 
-  if (preview) {
-    const parentTitle = plans.find((plan) => plan.plan.id === parentId)?.plan.title ?? '一级清单';
+  const selectAnswer = (questionId: string, optionKey: string): void => {
+    setQaAnswers((prev) => ({ ...prev, [questionId]: optionKey }));
+    setQaError('');
+  };
+
+  const refine = async (): Promise<void> => {
+    if (!preview || !sourcePlan || !authToken || qaBusy) {
+      return;
+    }
+    const answers: PlanAnswer[] = questions.flatMap((question) => {
+      const key = qaAnswers[question.id];
+      const option = question.options.find((item) => item.key === key);
+      return key && option ? [{ id: question.id, key, label: option.label }] : [];
+    });
+    if (answers.length !== questions.length) {
+      return;
+    }
+    setQaBusy(true);
+    setQaError('');
+    try {
+      const description =
+        need.trim() ||
+        `为「${preview.name}」规划一个${metric === 'limit' ? '限额' : metric === 'exceed' ? '超过' : '完成'}型清单，单位是${preview.unit}。`;
+      const startedAt = Date.now();
+      const result = await API.generate(
+        authToken,
+        description,
+        mode,
+        mode === 'deadline' ? parentDeadline : undefined,
+        {
+          scope: 'skill',
+          skillName: preview.name,
+          unit: preview.unit,
+          metric: preview.metric ?? metric,
+          answers,
+          basePlan: sourcePlan
+        }
+      );
+      await waitForThinking(startedAt);
+      const generated = result.plan.skills[0];
+      const nextSkill = buildSkill(
+        preview.name,
+        preview.unit,
+        preview.metric ?? metric,
+        generated?.series
+      );
+      const nextPlan: CustomPlan = { ...sourcePlan, skills: [nextSkill] };
+      setPreview(nextSkill);
+      setSourcePlan(nextPlan);
+      setReasoning(
+        result.reasoning.length > 0
+          ? result.reasoning
+          : buildFallbackReasoning(nextPlan, description, answers)
+      );
+      if (result.questions.length > 0) {
+        setQuestions(result.questions);
+      }
+      setQaApplied(true);
+    } catch (err) {
+      setQaError(err instanceof Error ? err.message : '校准失败，请稍后重试');
+    } finally {
+      setQaBusy(false);
+    }
+  };
+
+  const resetPreview = (): void => {
+    setPreview(null);
+    setSourcePlan(null);
+    setReasoning([]);
+    setQuestions([]);
+    setQaAnswers({});
+    setQaApplied(false);
+    setQaError('');
+  };
+
+  if (busy) {
     return (
       <PageScroll>
+        <PlanThinking
+          steps={CHILD_THINKING_STEPS}
+          accent={accent}
+          loading
+          activeIndex={thinkingIndex}
+          title="AI 正在设计这个二级清单"
+          subtitle="理解动作 → 量化单位 → 设计阶段 → 强度检查"
+        />
+        <Surface tone="soft">
+          <UIText variant="caption" tone="muted" align="center" style={{ lineHeight: 19 }}>
+            {need.trim() ? `正在拆解：${need.trim()}` : `正在围绕「${name.trim()}」设计条目…`}
+          </UIText>
+        </Surface>
+      </PageScroll>
+    );
+  }
+
+  if (preview) {
+    return (
+      <PageScroll>
+        <PlanThinking
+          steps={reasoning}
+          accent={accent}
+          title="AI 的二级清单思路"
+          subtitle="这是生成这个二级清单时采用的规划步骤，可以继续用问答校准强度。"
+        />
+
+        <PlanQa
+          questions={questions}
+          answers={qaAnswers}
+          accent={accent}
+          busy={qaBusy}
+          applied={qaApplied}
+          error={qaError}
+          onSelect={selectAnswer}
+          onSubmit={() => void refine()}
+          onReset={() => setQaApplied(false)}
+        />
+
         <Surface>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
@@ -128,7 +353,7 @@ export function ChildCreatePanel({
                 确认后才会添加到「{parentTitle}」。
               </UIText>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => setPreview(null)} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={resetPreview} hitSlop={8}>
               <UIText variant="caption" tone="muted">返回修改</UIText>
             </Pressable>
           </View>
@@ -160,7 +385,7 @@ export function ChildCreatePanel({
           <AppButton
             label="确认添加到一级清单"
             fullWidth
-            accent={feature.custom.main}
+            accent={accent}
             onPress={() => onCreate(parentId, preview)}
             style={{ marginTop: 16 }}
           />
@@ -168,8 +393,8 @@ export function ChildCreatePanel({
             label="重新生成"
             variant="ghost"
             fullWidth
-            accent={feature.custom.main}
-            onPress={() => setPreview(null)}
+            accent={accent}
+            onPress={resetPreview}
             style={{ marginTop: 8 }}
           />
         </Surface>
@@ -241,6 +466,25 @@ export function ChildCreatePanel({
           placeholderTextColor={palette.faint}
           style={styles.input}
         />
+        <View style={[styles.chips, { marginTop: 9 }]}>
+          {CHILD_PRESETS.map((preset) => (
+            <Pressable
+              key={preset.label}
+              accessibilityRole="button"
+              onPress={() => {
+                setName(preset.name);
+                setUnit(preset.unit);
+                setMetric(preset.metric);
+                setError('');
+              }}
+              style={styles.chip}
+            >
+              <UIText variant="caption" color={accent} style={{ fontWeight: '700' }}>
+                {preset.label}
+              </UIText>
+            </Pressable>
+          ))}
+        </View>
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           <View style={{ width: 96 }}>

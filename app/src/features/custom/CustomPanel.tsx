@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { CustomPlanApi } from '../../api/customPlanApi';
+import {
+  CustomPlanApi,
+  type PlanAnswer,
+  type PlanQuestion,
+  type PlanReasoningStep
+} from '../../api/customPlanApi';
 import {
   createCustomPlanState,
   customSkillItems,
@@ -33,6 +38,46 @@ import {
 } from '../../ui/primitives';
 import { palette, radius, useTheme } from '../../ui/theme';
 import { DateField } from '../../ui/DateField';
+import { PlanThinking } from './PlanThinking';
+import { PlanQa } from './PlanQa';
+import { buildFallbackQuestions, buildFallbackReasoning } from './planGuidance';
+
+const API = new CustomPlanApi();
+const MIN_THINKING_MS = 1500;
+
+const THINKING_STEPS: PlanReasoningStep[] = [
+  {
+    key: 'goal',
+    title: '理解目标',
+    detail: '读取你的目标、周期和限制，先确认这是一件需要每天推进的事。'
+  },
+  {
+    key: 'structure',
+    title: '拆分清单',
+    detail: '把大目标拆成多个可以独立记录的二级动作。'
+  },
+  {
+    key: 'metric',
+    title: '量化指标',
+    detail: '为每个动作选择单位与阶段区间，让每次记录都能累加。'
+  },
+  {
+    key: 'check',
+    title: '可执行性检查',
+    detail: '确认每个阶段当天都能完成一次，避免一开始目标过高。'
+  }
+];
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForThinking(startedAt: number): Promise<void> {
+  const remaining = MIN_THINKING_MS - (Date.now() - startedAt);
+  if (remaining > 0) {
+    await wait(remaining);
+  }
+}
 
 export interface CustomPanelProps {
   tab: 'today' | 'stats' | 'achievements';
@@ -45,8 +90,6 @@ export interface CustomPanelProps {
   isGuest: boolean;
   onNeedLogin?: () => void;
 }
-
-const API = new CustomPlanApi();
 
 function toGridItems(items: CustomAchievementItem[]): AchievementItem[] {
   return items.map((item) => ({
@@ -153,6 +196,13 @@ export function CustomPanel({
   const [newItemName, setNewItemName] = useState('');
   const [previewPlan, setPreviewPlan] = useState<CustomPlan | null>(null);
   const [previewNeed, setPreviewNeed] = useState('');
+  const [reasoning, setReasoning] = useState<PlanReasoningStep[]>([]);
+  const [questions, setQuestions] = useState<PlanQuestion[]>([]);
+  const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
+  const [qaApplied, setQaApplied] = useState(false);
+  const [qaBusy, setQaBusy] = useState(false);
+  const [qaError, setQaError] = useState('');
+  const [thinkingIndex, setThinkingIndex] = useState(0);
   const [editingProgress, setEditingProgress] = useState(false);
   const [childName, setChildName] = useState('');
   const [childUnit, setChildUnit] = useState('次');
@@ -194,6 +244,17 @@ export function CustomPanel({
     }
   }, [mode, state?.plan.id]);
 
+  useEffect(() => {
+    if (!generating && !qaBusy) {
+      return;
+    }
+    setThinkingIndex(0);
+    const timers = [360, 720, 1080].map((delay, index) =>
+      setTimeout(() => setThinkingIndex(index + 1), delay)
+    );
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, [generating, qaBusy]);
+
   const update = (next: CustomPlanState): void => {
     onChangeState(next);
   };
@@ -213,9 +274,20 @@ export function CustomPanel({
     }
     setGenerating(true);
     setError('');
+    setQaApplied(false);
+    setQaError('');
     try {
-      const result = await API.generate(authToken, need.trim(), mode, mode === 'deadline' ? deadlineInput : undefined);
-      const plan = {
+      const description = need.trim();
+      const startedAt = Date.now();
+      const result = await API.generate(
+        authToken,
+        description,
+        mode,
+        mode === 'deadline' ? deadlineInput : undefined,
+        { scope: 'root' }
+      );
+      await waitForThinking(startedAt);
+      const plan: CustomPlan = {
         ...result.plan,
         skills: result.plan.skills.map((skill) => ({ ...skill, metric })),
         title:
@@ -229,7 +301,16 @@ export function CustomPanel({
       };
       // 先进入可编辑预览，确认后才写入本地；避免 AI 泛化条目直接落库。
       setPreviewPlan(plan);
-      setPreviewNeed(need.trim());
+      setPreviewNeed(description);
+      setReasoning(
+        result.reasoning.length > 0
+          ? result.reasoning
+          : buildFallbackReasoning(plan, description)
+      );
+      setQuestions(
+        result.questions.length > 0 ? result.questions : buildFallbackQuestions(plan.skills[0]?.name)
+      );
+      setQaAnswers({});
       setNeed('');
       setEditingPlan(false);
     } catch (err) {
@@ -258,6 +339,70 @@ export function CustomPanel({
     setPreviewPlan(null);
     setPreviewNeed('');
     setEditingPlan(false);
+    setReasoning([]);
+    setQuestions([]);
+    setQaAnswers({});
+    setQaApplied(false);
+    setQaError('');
+  };
+
+  const selectQaAnswer = (questionId: string, optionKey: string): void => {
+    setQaAnswers((prev) => ({ ...prev, [questionId]: optionKey }));
+    setQaError('');
+  };
+
+  const refinePreview = async (): Promise<void> => {
+    if (!previewPlan || !authToken || qaBusy) {
+      return;
+    }
+    const answers: PlanAnswer[] = questions.flatMap((question) => {
+      const key = qaAnswers[question.id];
+      const option = question.options.find((item) => item.key === key);
+      return key && option ? [{ id: question.id, key, label: option.label }] : [];
+    });
+    if (answers.length !== questions.length) {
+      return;
+    }
+    setQaBusy(true);
+    setQaError('');
+    try {
+      const description = previewNeed || `围绕「${previewPlan.title}」制定一份可执行的清单规划。`;
+      const startedAt = Date.now();
+      const result = await API.generate(
+        authToken,
+        description,
+        mode,
+        mode === 'deadline' ? previewPlan.deadline ?? deadlineInput : undefined,
+        { scope: 'root', answers, basePlan: previewPlan }
+      );
+      await waitForThinking(startedAt);
+      const nextPlan: CustomPlan = {
+        ...result.plan,
+        title: previewPlan.title,
+        icon: previewPlan.icon,
+        metric: previewPlan.metric ?? metric,
+        mode,
+        deadline: mode === 'deadline' ? previewPlan.deadline ?? deadlineInput : undefined,
+        skills: result.plan.skills.map((skill) => ({
+          ...skill,
+          metric: previewPlan.metric ?? metric
+        }))
+      };
+      setPreviewPlan(nextPlan);
+      setReasoning(
+        result.reasoning.length > 0
+          ? result.reasoning
+          : buildFallbackReasoning(nextPlan, description, answers)
+      );
+      if (result.questions.length > 0) {
+        setQuestions(result.questions);
+      }
+      setQaApplied(true);
+    } catch (err) {
+      setQaError(err instanceof Error ? err.message : '校准失败，请稍后重试');
+    } finally {
+      setQaBusy(false);
+    }
   };
 
   const editPreviewSkill = (index: number, name: string): void => {
@@ -468,28 +613,28 @@ export function CustomPanel({
           </View>
         </Surface>
 
-        <Surface tone="soft" style={{ marginBottom: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 6 }}>
-            <IconBadge icon="💡" accent={color.main} size={28} />
-            <UIText variant="bodyStrong">生成思路（摘要）</UIText>
-          </View>
-          <UIText variant="caption" tone="muted" numberOfLines={2}>
-            目标：{previewNeed || previewPlan.title}
-          </UIText>
-          <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
-            拆分：{previewPlan.skills.map((item) => item.name).join(' / ')}
-          </UIText>
-          <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
-            阶段：
-            {previewPlan.skills
-              .map((item) => `${item.name} ${item.series[0]?.start ?? 0}→${item.series[0]?.end ?? 0}${item.unit}`)
-              .join('；')}
-          </UIText>
-          <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
-            类型：{customPlanMetricLabel(previewPlan.metric)} ·{' '}
-            {mode === 'deadline' ? `截止性 · ${previewPlan.deadline ?? '未设置截止日期'}` : '重复性'}
-          </UIText>
-        </Surface>
+        <PlanThinking
+          steps={
+            reasoning.length > 0
+              ? reasoning
+              : buildFallbackReasoning(previewPlan, previewNeed)
+          }
+          accent={color.main}
+          title="AI 的清单思路"
+          subtitle="这是生成这份清单时采用的规划步骤，可以据此判断哪里需要调整。"
+        />
+
+        <PlanQa
+          questions={questions}
+          answers={qaAnswers}
+          accent={color.main}
+          busy={qaBusy}
+          applied={qaApplied}
+          error={qaError}
+          onSelect={selectQaAnswer}
+          onSubmit={() => void refinePreview()}
+          onReset={() => setQaApplied(false)}
+        />
 
         <Surface>
           <UIText variant="caption" tone="muted" style={styles.label}>
@@ -628,9 +773,39 @@ export function CustomPanel({
           label="返回修改需求"
           variant="ghost"
           accent={color.main}
-          onPress={() => setPreviewPlan(null)}
+          onPress={() => {
+            if (previewNeed) {
+              setNeed(previewNeed);
+            }
+            setPreviewPlan(null);
+            setReasoning([]);
+            setQuestions([]);
+            setQaAnswers({});
+            setQaApplied(false);
+            setQaError('');
+          }}
           style={{ marginTop: 8 }}
         />
+      </PageScroll>
+    );
+  }
+
+  if (generating) {
+    return (
+      <PageScroll>
+        <PlanThinking
+          steps={THINKING_STEPS}
+          accent={color.main}
+          loading
+          activeIndex={thinkingIndex}
+          title="AI 正在思考这份清单"
+          subtitle="理解目标 → 拆分清单 → 量化指标 → 可执行性检查"
+        />
+        <Surface tone="soft">
+          <UIText variant="caption" tone="muted" align="center" style={{ lineHeight: 19 }}>
+            {need.trim() ? `正在拆解：${need.trim()}` : '正在分析需求并设计二级清单…'}
+          </UIText>
+        </Surface>
       </PageScroll>
     );
   }
@@ -695,8 +870,14 @@ export function CustomPanel({
               if (!template) {
                 return;
               }
-              setPreviewPlan(buildTemplatePlan(template));
+              const plan = buildTemplatePlan(template);
+              setPreviewPlan(plan);
               setPreviewNeed(template.description);
+              setReasoning(buildFallbackReasoning(plan, template.description));
+              setQuestions(buildFallbackQuestions(plan.skills[0]?.name));
+              setQaAnswers({});
+              setQaApplied(false);
+              setQaError('');
             }}
             style={{ marginTop: 9 }}
           />

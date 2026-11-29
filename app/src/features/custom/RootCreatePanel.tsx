@@ -1,12 +1,78 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { CustomPlanApi } from '../../api/customPlanApi';
+import {
+  CustomPlanApi,
+  type PlanAnswer,
+  type PlanQuestion,
+  type PlanReasoningStep
+} from '../../api/customPlanApi';
 import type { CustomPlan, CustomPlanMode } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
+import { PlanQa } from './PlanQa';
+import { PlanThinking } from './PlanThinking';
+import { buildFallbackQuestions, buildFallbackReasoning } from './planGuidance';
 
 const API = new CustomPlanApi();
+const MIN_THINKING_MS = 1500;
+
+const THINKING_STEPS: PlanReasoningStep[] = [
+  {
+    key: 'goal',
+    title: '理解目标',
+    detail: '读取你的目标、周期和限制，先确认这是一件需要每天推进的事。'
+  },
+  {
+    key: 'structure',
+    title: '拆分清单',
+    detail: '把大目标拆成 2–4 个可以独立记录的二级动作。'
+  },
+  {
+    key: 'metric',
+    title: '量化指标',
+    detail: '为每个动作选择单位与阶段区间，让每次记录都能累加。'
+  },
+  {
+    key: 'check',
+    title: '可执行性检查',
+    detail: '确认每个阶段当天都能完成一次，避免一开始目标过高。'
+  }
+];
+
+const NEED_PRESETS: { label: string; title: string; need: string }[] = [
+  {
+    label: '考研备考',
+    title: '考研',
+    need: '我想用 3 个月准备考研，每天学数学、英语和政治，帮我拆成可记录的清单和阶段。'
+  },
+  {
+    label: '英语口语',
+    title: '英语口语',
+    need: '我想用 6 周提升英语口语，每天练习 30 分钟，帮我拆成可记录的清单。'
+  },
+  {
+    label: '健身减脂',
+    title: '健身',
+    need: '我想用 2 个月健身减脂，训练和饮食都要每天记录，帮我拆成清单和阶段。'
+  },
+  {
+    label: '阅读习惯',
+    title: '阅读',
+    need: '我想养成每天阅读的习惯，每天读 20 页并做笔记，帮我拆成清单和阶段。'
+  }
+];
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForThinking(startedAt: number): Promise<void> {
+  const remaining = MIN_THINKING_MS - (Date.now() - startedAt);
+  if (remaining > 0) {
+    await wait(remaining);
+  }
+}
 
 export interface RootCreatePanelProps {
   mode: CustomPlanMode;
@@ -26,12 +92,31 @@ export function RootCreatePanel({
   onCancel
 }: RootCreatePanelProps): React.JSX.Element {
   const { feature } = useTheme();
+  const accent = feature.custom.main;
   const [title, setTitle] = useState('');
   const [need, setNeed] = useState('');
   const [deadline, setDeadline] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<CustomPlan | null>(null);
+  const [reasoning, setReasoning] = useState<PlanReasoningStep[]>([]);
+  const [questions, setQuestions] = useState<PlanQuestion[]>([]);
+  const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
+  const [qaApplied, setQaApplied] = useState(false);
+  const [qaBusy, setQaBusy] = useState(false);
+  const [qaError, setQaError] = useState('');
+  const [thinkingIndex, setThinkingIndex] = useState(0);
+
+  useEffect(() => {
+    if (!busy && !qaBusy) {
+      return;
+    }
+    setThinkingIndex(0);
+    const timers = [360, 720, 1080].map((delay, index) =>
+      setTimeout(() => setThinkingIndex(index + 1), delay)
+    );
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, [busy, qaBusy]);
 
   const createEmpty = (): void => {
     const name = title.trim();
@@ -59,21 +144,39 @@ export function RootCreatePanel({
     }
     setBusy(true);
     setError('');
+    setQaApplied(false);
+    setQaError('');
     try {
+      const description = need.trim() || `围绕「${name}」制定一份可执行的清单规划。`;
+      const startedAt = Date.now();
       const result = await API.generate(
         authToken ?? '',
-        need.trim() || `围绕「${name}」制定一份可执行的清单规划。`,
+        description,
         mode === 'deadline' ? 'deadline' : 'recurring',
-        mode === 'deadline' ? deadline.trim() || undefined : undefined
+        mode === 'deadline' ? deadline.trim() || undefined : undefined,
+        { scope: 'root' }
       );
-      setPreview({
+      await waitForThinking(startedAt);
+      const nextPlan: CustomPlan = {
         ...result.plan,
         title: name,
         icon: '📋',
         description: need.trim() || result.plan.description,
         mode,
         deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined
-      });
+      };
+      setPreview(nextPlan);
+      setReasoning(
+        result.reasoning.length > 0
+          ? result.reasoning
+          : buildFallbackReasoning(nextPlan, description)
+      );
+      setQuestions(
+        result.questions.length > 0
+          ? result.questions
+          : buildFallbackQuestions(result.plan.skills[0]?.name)
+      );
+      setQaAnswers({});
     } catch (err) {
       setError(err instanceof Error ? err.message : '生成失败，请稍后重试');
     } finally {
@@ -81,18 +184,109 @@ export function RootCreatePanel({
     }
   };
 
+  const selectAnswer = (questionId: string, optionKey: string): void => {
+    setQaAnswers((prev) => ({ ...prev, [questionId]: optionKey }));
+    setQaError('');
+  };
+
+  const refine = async (): Promise<void> => {
+    if (!preview || !authToken || qaBusy) {
+      return;
+    }
+    const answers: PlanAnswer[] = questions.flatMap((question) => {
+      const key = qaAnswers[question.id];
+      const option = question.options.find((item) => item.key === key);
+      return key && option ? [{ id: question.id, key, label: option.label }] : [];
+    });
+    if (answers.length !== questions.length) {
+      return;
+    }
+    setQaBusy(true);
+    setQaError('');
+    try {
+      const description = need.trim() || `围绕「${preview.title}」制定一份可执行的清单规划。`;
+      const startedAt = Date.now();
+      const result = await API.generate(
+        authToken,
+        description,
+        mode === 'deadline' ? 'deadline' : 'recurring',
+        mode === 'deadline' ? deadline.trim() || preview.deadline : undefined,
+        { scope: 'root', answers, basePlan: preview }
+      );
+      await waitForThinking(startedAt);
+      const nextPlan: CustomPlan = {
+        ...result.plan,
+        title: preview.title,
+        icon: preview.icon || '📋',
+        description: result.plan.description || preview.description,
+        mode,
+        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined
+      };
+      setPreview(nextPlan);
+      setReasoning(
+        result.reasoning.length > 0
+          ? result.reasoning
+          : buildFallbackReasoning(nextPlan, description, answers)
+      );
+      if (result.questions.length > 0) {
+        setQuestions(result.questions);
+      }
+      setQaApplied(true);
+    } catch (err) {
+      setQaError(err instanceof Error ? err.message : '校准失败，请稍后重试');
+    } finally {
+      setQaBusy(false);
+    }
+  };
+
+  const resetPreview = (): void => {
+    setPreview(null);
+    setReasoning([]);
+    setQuestions([]);
+    setQaAnswers({});
+    setQaApplied(false);
+    setQaError('');
+  };
+
+  if (busy) {
+    return (
+      <PageScroll>
+        <PlanThinking
+          steps={THINKING_STEPS}
+          accent={accent}
+          loading
+          activeIndex={thinkingIndex}
+          title="AI 正在思考这份清单"
+          subtitle="理解目标 → 拆分清单 → 量化指标 → 可执行性检查"
+        />
+        <Surface tone="soft">
+          <UIText variant="caption" tone="muted" align="center" style={{ lineHeight: 19 }}>
+            {need.trim() ? `正在拆解：${need.trim()}` : `正在围绕「${title.trim()}」设计规划…`}
+          </UIText>
+        </Surface>
+      </PageScroll>
+    );
+  }
+
   if (preview) {
     return (
       <PageScroll>
+        <PlanThinking
+          steps={reasoning}
+          accent={accent}
+          title="AI 的清单思路"
+          subtitle="这是生成这份清单时采用的规划步骤，你可以据此判断哪里需要调整。"
+        />
+
         <Surface>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
               <UIText variant="h2">AI 生成预览</UIText>
               <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
-                确认后才会真正创建，可以先检查二级清单结构。
+                确认后才会真正创建；可以先回答几个问题，让阶段目标更贴合你。
               </UIText>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => setPreview(null)} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={resetPreview} hitSlop={8}>
               <UIText variant="caption" tone="muted">返回修改</UIText>
             </Pressable>
           </View>
@@ -103,25 +297,43 @@ export function RootCreatePanel({
             </UIText>
             <UIText variant="small" style={{ marginTop: 6 }}>{preview.description}</UIText>
           </Surface>
-          <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
+        </Surface>
+
+        <PlanQa
+          questions={questions}
+          answers={qaAnswers}
+          accent={accent}
+          busy={qaBusy}
+          applied={qaApplied}
+          error={qaError}
+          onSelect={selectAnswer}
+          onSubmit={() => void refine()}
+          onReset={() => setQaApplied(false)}
+        />
+
+        <Surface>
+          <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 0 }]}>
             二级清单草稿 · {preview.skills.length} 个
           </UIText>
-          {preview.skills.map((skill) => (
-            <View key={skill.name} style={styles.previewRow}>
-              <UIText variant="body" style={{ width: 24 }}>{skill.icon}</UIText>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <UIText variant="bodyStrong">{skill.name}</UIText>
-                <UIText variant="caption" tone="muted">
-                  {skill.series.length} 个条目 · 单位 {skill.unit}
-                  {skill.metric ? ` · ${skill.metric}` : ''}
-                </UIText>
+          {preview.skills.map((skill) => {
+            const series = skill.series[0];
+            return (
+              <View key={skill.name} style={styles.previewRow}>
+                <UIText variant="body" style={{ width: 24 }}>{skill.icon}</UIText>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <UIText variant="bodyStrong">{skill.name}</UIText>
+                  <UIText variant="caption" tone="muted">
+                    {skill.series.length} 个条目 · 单位 {skill.unit}
+                    {series ? ` · 阶段 ${series.start}→${series.end}` : ''}
+                  </UIText>
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
           <AppButton
             label="确认创建"
             fullWidth
-            accent={feature.custom.main}
+            accent={accent}
             onPress={() => onCreate(preview)}
             style={{ marginTop: 16 }}
           />
@@ -129,8 +341,8 @@ export function RootCreatePanel({
             label="重新生成"
             variant="ghost"
             fullWidth
-            accent={feature.custom.main}
-            onPress={() => setPreview(null)}
+            accent={accent}
+            onPress={resetPreview}
             style={{ marginTop: 8 }}
           />
         </Surface>
@@ -168,13 +380,16 @@ export function RootCreatePanel({
             <DateField
               value={deadline}
               onChange={setDeadline}
-              accent={feature.custom.main}
+              accent={accent}
               placeholder="选择截止日期"
             />
           </>
         ) : null}
 
-        <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>AI 规划描述</UIText>
+        <View style={styles.labelRow}>
+          <UIText variant="caption" tone="muted" style={styles.label}>AI 规划描述</UIText>
+          <UIText variant="caption" tone="faint">可先试一个示例</UIText>
+        </View>
         <TextInput
           value={need}
           onChangeText={setNeed}
@@ -183,15 +398,35 @@ export function RootCreatePanel({
           placeholderTextColor={palette.faint}
           style={[styles.input, styles.textarea]}
         />
+        <View style={styles.presets}>
+          {NEED_PRESETS.map((preset) => (
+            <Pressable
+              key={preset.label}
+              accessibilityRole="button"
+              onPress={() => {
+                setNeed(preset.need);
+                if (!title.trim()) {
+                  setTitle(preset.title);
+                }
+                setError('');
+              }}
+              style={styles.preset}
+            >
+              <UIText variant="caption" color={accent} style={{ fontWeight: '700' }}>
+                {preset.label}
+              </UIText>
+            </Pressable>
+          ))}
+        </View>
         <UIText variant="caption" tone="faint" style={{ marginTop: 6 }}>
-          AI 会生成这份一级清单以及下面的二级清单草稿。
+          AI 会先生成规划思路，再给出二级清单草稿；你还可以通过问答继续校准。
         </UIText>
         {error ? <UIText variant="caption" color={palette.danger} style={{ marginTop: 8 }}>{error}</UIText> : null}
 
         <AppButton
           label={busy ? '正在规划…' : mode === 'deadline' ? 'AI 生成截止性一级清单' : 'AI 生成一级清单'}
           fullWidth
-          accent={feature.custom.main}
+          accent={accent}
           disabled={busy || !title.trim()}
           onPress={() => void generate()}
           style={{ marginTop: 14 }}
@@ -200,7 +435,7 @@ export function RootCreatePanel({
           label="不用 AI，先建空的一级清单"
           variant="ghost"
           fullWidth
-          accent={feature.custom.main}
+          accent={accent}
           disabled={!title.trim()}
           onPress={createEmpty}
           style={{ marginTop: 8 }}
@@ -212,6 +447,12 @@ export function RootCreatePanel({
 
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 14
+  },
   label: { fontWeight: '700', marginBottom: 5 },
   input: {
     borderWidth: 1,
@@ -223,7 +464,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: palette.ink
   },
-  textarea: { minHeight: 112, textAlignVertical: 'top' },
+  textarea: { minHeight: 104, textAlignVertical: 'top' },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 },
+  preset: {
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: radius.pill,
+    backgroundColor: palette.surfaceAlt,
+    paddingHorizontal: 10,
+    paddingVertical: 6
+  },
   previewRow: {
     flexDirection: 'row',
     alignItems: 'center',
