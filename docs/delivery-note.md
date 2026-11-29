@@ -17,7 +17,7 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-ED064C9BDEE3B1F43B4870CB7B8145CDADA3757437C79282AD47B63DA20DB8F4
+9EE9C5640A5DA9E65589A0F0341524F3122D5A1248247441203922438EE742FC
 ```
 
 ### Web 演示
@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-07212c5 fix(daily): 统一二级清单行并补充周期提示
+77b4bf3 fix(daily): 英语按二级清单拆行并统一类型展示
 ```
 
 ## 2. 首次使用
