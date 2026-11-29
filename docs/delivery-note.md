@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-1e90bab feat: 统一清单模板与周期截止日期，整合日历同步
+d52a57b style: 清单页对齐内置清单视觉（大卡片/类型配色/统计卡）
 ```
 
 ## 2. 首次使用
