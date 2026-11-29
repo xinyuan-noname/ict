@@ -148,7 +148,25 @@ export class RewardsStore {
         redeemingFrameId: null,
         notice: result.data.replayed ? '兑换已生效' : `兑换成功，消耗 ${result.data.price} 积分`
       });
+      // 先乐观更新目录，避免网络刷新失败时页面仍显示「兑换」。
+      const catalog = this.snapshot.catalog;
+      if (catalog) {
+        this.set({
+          catalog: {
+            ...catalog,
+            frames: catalog.frames.map((item) =>
+              item.frameId === frameId
+                ? { ...item, owned: true, purchasable: false, equipped: result.data.equipped }
+                : item
+            )
+          }
+        });
+      }
       await this.load();
+      // 兑换成功后直接装备，让头像和头像框立即同步。
+      if (this.snapshot.catalog?.frames.some((item) => item.frameId === frameId && item.owned)) {
+        await this.equip(frameId);
+      }
     } catch (err) {
       this.applyError(err);
       this.set({ redeemingFrameId: null });
