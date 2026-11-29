@@ -17,7 +17,7 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-6C2D8EA4B3EEAC3554384FA4A8829A3796ACB5C0E3ADE784B9967E41FA72C859
+AA6A5E482E7EC20365EB81657A09EE0A62EE6270D816E167A3F44CFB43FC8AB2
 ```
 
 ### Web 演示
@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-ca13dbe fix(checklist): 运动改为多形式记录型
+7e8666c fix(custom): 新建时隐藏清单选择并标明新建状态
 ```
 
 ## 2. 首次使用
