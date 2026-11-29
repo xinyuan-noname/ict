@@ -4,7 +4,8 @@ import type { CheckSnapshot, CheckStore } from '../../check/checkStore';
 import type { WaterUnit } from '../../model/waterUnits';
 import { formatClock, formatMonthDay, formatNumber, weekdayOf } from '../../shared/format';
 import { AchievementGrid, type AchievementItem } from '../../ui/AchievementGrid';
-import { ProgressRing, RingLegend } from '../../ui/ProgressRing';
+import { RingLegend } from '../../ui/ProgressRing';
+import { MetricHero } from '../../ui/MetricHero';
 import {
   AppButton,
   EmptyState,
@@ -68,43 +69,26 @@ export function WaterTodayPanel({
 
   return (
     <PageScroll testID="water-today">
-      <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden' }}>
-        <View style={{ backgroundColor: water.wash, padding: 18 }}>
-          <View style={styles.heroTop}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Pill
-                label={snapshot.achieved ? '今日已达标' : '今日进行中'}
-                accent={snapshot.achieved ? palette.success : water.main}
-                dot
-              />
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 12 }}>
-                <UIText variant="display" color={water.deep}>
-                  {formatNumber(snapshot.totalMl)}
-                </UIText>
-                <UIText variant="small" tone="muted">
-                  / {snapshot.targetMl > 0 ? formatNumber(snapshot.targetMl) : '—'} ml
-                </UIText>
-              </View>
-              <UIText variant="small" tone="muted" style={{ marginTop: 2 }}>
-                {snapshot.targetMl === 0
-                  ? '完善身体档案后自动计算目标'
-                  : remaining > 0
-                    ? `再喝 ${formatNumber(remaining)} ml 就达成今天的目标`
-                    : '目标完成，保持好状态'}
-              </UIText>
-            </View>
-            <ProgressRing
-              ratio={ratio}
-              size={116}
-              color={water.main}
-              trackColor={`${water.main}16`}
-              value={`${Math.round(ratio * 100)}`}
-              unit="%"
-              label="达成"
-            />
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+      <MetricHero
+        accent={water.main}
+        deep={water.deep}
+        wash={water.wash}
+        icon="💧"
+        title="喝水"
+        current={formatNumber(snapshot.totalMl)}
+        target={snapshot.targetMl > 0 ? formatNumber(snapshot.targetMl) : '—'}
+        unit="ml"
+        ratio={ratio}
+        period="今日"
+        status={
+          snapshot.targetMl === 0
+            ? '完善身体档案后自动计算目标'
+            : remaining > 0
+              ? `再喝 ${formatNumber(remaining)} ml 就达成今天的目标`
+              : '目标完成，保持好状态'
+        }
+        extra={
+          <View style={{ flexDirection: 'row', gap: 8 }}>
             <StatTile value={formatNumber(snapshot.cups)} unit="杯" label="今日杯数" accent={water.deep} />
             <StatTile value={snapshot.streak} unit="天" label="连续达标" accent={water.deep} />
             <StatTile
@@ -114,8 +98,8 @@ export function WaterTodayPanel({
               accent={water.deep}
             />
           </View>
-        </View>
-      </Surface>
+        }
+      />
 
       {snapshot.targetMl === 0 ? (
         <Surface tone="soft" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

@@ -6,7 +6,7 @@ import { ENGLISH_CHECKLIST_GROUPS, ENGLISH_ITEM_DEFAULTS, ENGLISH_ITEM_TARGETS, 
 import { businessToday } from '../../model/waterGoal';
 import { formatMonthDay } from '../../shared/format';
 import { AchievementGrid, AchievementGroupNav, type AchievementItem } from '../../ui/AchievementGrid';
-import { ProgressRing } from '../../ui/ProgressRing';
+import { MetricHero } from '../../ui/MetricHero';
 import {
   AppButton,
   IconBadge,
@@ -533,42 +533,29 @@ export function EnglishPanel({
   return (
     <PageScroll>
       {skillNav}
-      <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden' }}>
-        <View style={{ backgroundColor: english.wash, padding: 18 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Pill label={`${periodLabel}${ui.label}`} accent={english.main} dot />
-            <IconBadge icon={ui.icon} accent={english.main} size={38} />
+      <MetricHero
+        accent={english.main}
+        deep={english.deep}
+        wash={english.wash}
+        icon={ui.icon}
+        title={`${skillLabel}清单`}
+        current={`${targetCount}`}
+        target={`${skillTarget}`}
+        unit={ui.unit}
+        ratio={ratio}
+        period={periodLabel}
+        status={
+          targetCount >= skillTarget
+            ? `${periodLabel}目标已达成，保持节奏`
+            : `还差 ${skillTarget - targetCount} ${ui.unit}`
+        }
+        extra={
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Pill label={`连续 ${streak} 天`} accent={english.main} />
+            <Pill label={`累计 ${skillTotal} ${ui.unit}`} accent={english.main} tone="outline" />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-                <UIText variant="display" color={english.deep}>
-                  {targetCount}
-                </UIText>
-                <UIText variant="small" tone="muted">
-                  / {skillTarget} {ui.unit}
-                </UIText>
-              </View>
-              <UIText variant="small" tone="muted" style={{ marginTop: 2 }}>
-                {targetCount >= skillTarget ? `${periodLabel}目标已达成，保持节奏` : `还差 ${skillTarget - targetCount} ${ui.unit}`}
-              </UIText>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                <Pill label={`连续 ${streak} 天`} accent={english.main} />
-                <Pill label={`累计 ${skillTotal} ${ui.unit}`} accent={english.main} tone="outline" />
-              </View>
-            </View>
-            <ProgressRing
-              ratio={ratio}
-              size={110}
-              color={english.main}
-              trackColor={`${english.main}16`}
-              value={`${Math.round(ratio * 100)}`}
-              unit="%"
-              label={periodLabel}
-            />
-          </View>
-        </View>
-      </Surface>
+        }
+      />
 
       {notice ? (
         <Surface tone="soft" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
