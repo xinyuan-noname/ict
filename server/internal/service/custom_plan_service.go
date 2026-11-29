@@ -70,7 +70,11 @@ const customPlanSystemPrompt = `你是一个清单设计器。根据用户目标
           "end": 20,
           "steps": 5,
           "pointsStart": 20,
-          "pointsEnd": 60
+          "pointsEnd": 60,
+          "object": "具体对象/范围，例如 高数极限与导数、考研阅读真题",
+          "method": "具体做法，例如 先看例题再限时做题，最后订正错题",
+          "actions": ["本次操作步骤 1", "步骤 2", "步骤 3"],
+          "verify": "完成标准，例如 能独立做对 5/6 道题"
         }
       ]
     }
@@ -78,8 +82,9 @@ const customPlanSystemPrompt = `你是一个清单设计器。根据用户目标
 }
 硬性要求：
 - 一级标题 2-8 个字；至少为需求里提到的每个目标生成一个二级技能，总数 2-4 个；每个技能 1-3 个成就系列。
-- start >= 1；end > start；steps 3-8；点数递增。
+- start >= 1；end > start；steps 3-8（限额型 / 单一完成型按用户消息里的类型规则例外）；点数递增。
 - 每个系列独立描述一个可累计指标；desc 必须含 {need}，禁止只写单位或空描述。
+- 每个系列必须写清 object / method / actions / verify；actions 2-4 条，必须是可执行动作，禁止写“努力学习”“认真复习”这类空话。
 - id、unit 只能填写真实值，禁止照抄字段说明文字。
 - 不要编造用户没有提供的硬性事实；保持通用、可执行。
 - 如果用户提供了补充信息或当前草稿，必须在草稿基础上调整阶段目标，不能原样返回。`
@@ -106,7 +111,11 @@ const customSkillSystemPrompt = `你是一个清单设计器。用户只要求�
           "end": 20,
           "steps": 5,
           "pointsStart": 10,
-          "pointsEnd": 40
+          "pointsEnd": 40,
+          "object": "具体对象/范围",
+          "method": "具体做法",
+          "actions": ["步骤 1", "步骤 2", "步骤 3"],
+          "verify": "完成标准"
         }
       ]
     }
@@ -114,8 +123,9 @@ const customSkillSystemPrompt = `你是一个清单设计器。用户只要求�
 }
 硬性要求：
 - skills 数组必须恰好 1 项，只服务用户指定的这个二级清单。
-- start >= 1；end > start；steps 3-8；点数递增。
+- start >= 1；end > start；steps 3-8（限额型 / 单一完成型按用户消息里的类型规则例外）；点数递增。
 - desc 必须含 {need}；不要照抄字段说明。
+- 每个系列必须写清 object / method / actions / verify；actions 2-4 条，禁止空话。
 - 如果用户提供了补充信息或当前草稿，必须调整 start/end/steps，不能原样返回。`
 
 var jsonFence = regexp.MustCompile("(?s)^```(?:json)?\\s*(.*?)\\s*```$")
@@ -247,6 +257,10 @@ func buildPlanUserPrompt(req PlanRequest) string {
 	if req.Mode == "deadline" && req.Deadline != "" {
 		b.WriteString("\n- 这是截止性清单，截止日期：" + req.Deadline)
 	}
+	if strings.TrimSpace(req.Metric) != "" {
+		b.WriteString("\n\n当前二级清单类型：" + metricLabel(req.Metric))
+		b.WriteString("\n" + metricPromptRule(req.Metric))
+	}
 	if req.BasePlan != nil {
 		if raw, err := json.Marshal(req.BasePlan); err == nil {
 			b.WriteString("\n\n当前草稿（请在此基础上修订，保留仍然合理的部分）：\n")
@@ -293,6 +307,7 @@ func preparePlanForScope(plan *domain.GeneratedPlan, req PlanRequest) bool {
 	if req.Scope == PlanScopeSkill {
 		applySkillRequest(plan, req)
 	}
+	applyMetricShape(plan, req.Metric, req.Need)
 	return true
 }
 

@@ -537,3 +537,109 @@ func TestPreservesBaseSkills(t *testing.T) {
 		t.Fatal("missing 数学 should not be treated as preserved")
 	}
 }
+
+func TestPlanFillsExecutionGuide(t *testing.T) {
+	plan := mustTestPlan(t, validPlanJSON)
+	series := plan.Skills[0].Series[0]
+	if series.Object == "" || series.Method == "" || series.Verify == "" {
+		t.Fatalf("guide incomplete: %+v", series)
+	}
+	if len(series.Actions) < 2 {
+		t.Fatalf("actions = %d, want >= 2", len(series.Actions))
+	}
+	if !strings.Contains(series.Object, "阅读") && !strings.Contains(series.Object, "英语") {
+		t.Fatalf("unexpected object: %q", series.Object)
+	}
+}
+
+func TestMetricShapeCompletion(t *testing.T) {
+	plan := mustTestPlan(t, mathPlanJSON)
+	applyMetricShape(&plan, "completion", "3 个月考研数学")
+	series := plan.Skills[0].Series
+	if len(series) < 2 {
+		t.Fatalf("completion series = %d, want >= 2", len(series))
+	}
+	for _, item := range series {
+		if item.Start != 1 || item.End != 1 || item.Steps != 1 {
+			t.Fatalf("completion item not one-shot: %+v", item)
+		}
+		if !strings.Contains(item.Desc, "{need}") {
+			t.Fatalf("completion desc missing {need}: %q", item.Desc)
+		}
+		if len(item.Actions) < 2 {
+			t.Fatalf("completion actions = %v", item.Actions)
+		}
+	}
+}
+
+func TestMetricShapeLimit(t *testing.T) {
+	plan := mustTestPlan(t, mathPlanJSON)
+	applyMetricShape(&plan, "limit", "每天最多 20 元")
+	series := plan.Skills[0].Series
+	if len(series) != 1 {
+		t.Fatalf("limit series = %d, want 1", len(series))
+	}
+	item := series[0]
+	if item.Start != 1 || item.End != 20 || item.Steps != 1 {
+		t.Fatalf("limit item = %+v, want 1→20 steps 1", item)
+	}
+	if !strings.Contains(item.Desc, "控制在 {need}") {
+		t.Fatalf("limit desc = %q", item.Desc)
+	}
+	if len(item.Actions) != 3 {
+		t.Fatalf("limit actions = %v", item.Actions)
+	}
+}
+
+func TestMetricShapeMulti(t *testing.T) {
+	plan := mustTestPlan(t, mathPlanJSON)
+	applyMetricShape(&plan, "multi", "每天多种形式练习")
+	if got := len(plan.Skills[0].Series); got < 2 {
+		t.Fatalf("multi series = %d, want >= 2", got)
+	}
+}
+
+func TestLimitFromNeed(t *testing.T) {
+	if got := limitFromNeed("每天花销不超过 20 元"); got != 20 {
+		t.Fatalf("limit = %d, want 20", got)
+	}
+	if got := limitFromNeed("没有写金额"); got != 28 {
+		t.Fatalf("default limit = %d, want 28", got)
+	}
+}
+
+func TestPromptIncludesMetricRule(t *testing.T) {
+	gen := &fakePlanGenerator{outputs: []string{validPlanJSON}}
+	svc := &CustomPlanService{Generator: gen, Fallback: true}
+	if _, err := svc.Plan(context.Background(), PlanRequest{Need: "每天花销", Metric: "limit"}); err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	for _, want := range []string{"限额型", "控制在 {need}"} {
+		if !strings.Contains(gen.prompts[0], want) {
+			t.Fatalf("prompt missing %q:\n%s", want, gen.prompts[0])
+		}
+	}
+}
+
+func TestCompletionSkipsDifficultyCalibration(t *testing.T) {
+	svc := &CustomPlanService{Fallback: true}
+	result, err := svc.Plan(context.Background(), PlanRequest{
+		Need:   "我想用 3 个月准备考研数学",
+		Metric: "completion",
+	})
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	for _, skill := range result.Plan.Skills {
+		for _, series := range skill.Series {
+			if series.End != 1 || series.Steps != 1 {
+				t.Fatalf("completion calibrated unexpectedly: %+v", series)
+			}
+		}
+	}
+	for _, step := range result.Reasoning {
+		if step.Key == "difficulty" {
+			t.Fatalf("completion should not have difficulty calibration: %+v", step)
+		}
+	}
+}

@@ -166,7 +166,7 @@ func difficultyFactor(answers []domain.PlanAnswer) float64 {
 // calibratePlanDifficulty 把明显偏低的第一条系列目标抬到基准线以上。
 // 返回的说明会进入「难度校准」步骤，展示计算依据。
 func calibratePlanDifficulty(plan *domain.GeneratedPlan, req PlanRequest) []string {
-	if plan == nil || len(plan.Skills) == 0 || req.Metric == "limit" {
+	if plan == nil || len(plan.Skills) == 0 || req.Metric == "limit" || req.Metric == "completion" {
 		return nil
 	}
 	days := planDays(req)
@@ -175,7 +175,7 @@ func calibratePlanDifficulty(plan *domain.GeneratedPlan, req PlanRequest) []stri
 	for index := range plan.Skills {
 		skill := &plan.Skills[index]
 		benchmark, ok := benchmarkForSkill(*skill)
-		if !ok || len(skill.Series) == 0 {
+		if !ok || len(skill.Series) == 0 || skill.Series[0].Steps <= 1 {
 			continue
 		}
 		requiredDaily := benchmark.minDaily * factor
