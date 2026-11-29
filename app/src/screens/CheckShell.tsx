@@ -625,7 +625,9 @@ export function CheckShell({
                 >
                   {enabledPlans.map((item) => {
                     const active = item.plan.id === openPlan?.plan.id;
-                    const planMetric = item.plan.skills[0]?.metric ?? item.plan.metric;
+                    const planMetric = active
+                      ? activeSkillDef?.metric ?? item.plan.metric
+                      : item.plan.skills[0]?.metric ?? item.plan.metric;
                     const planPalette = metricPalette(planMetric);
                     return (
                       <Pressable
