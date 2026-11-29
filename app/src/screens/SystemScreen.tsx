@@ -148,7 +148,7 @@ export function SystemScreen({ onBack, isGuest }: { onBack: () => void; isGuest:
           <StatusRow icon="🌐" label="API 服务" status={apiStatus} detail={health ? `${health.version} · ${health.env}` : '--'} last={false} />
           <StatusRow icon="🗄️" label="RDS 数据库" status={statusOf(checks?.rds)} detail={checks?.rds ?? '等待服务端探测'} />
           <StatusRow icon="⚡" label="DCS Redis" status={statusOf(checks?.redis)} detail={checks?.redis ?? '等待服务端探测'} />
-          <StatusRow icon="🪪" label="华为账号服务" status={statusOf(checks?.huawei)} detail={checks?.huawei ?? '等待服务端探测'} />
+          <StatusRow icon="👤" label="华为账号服务" status={statusOf(checks?.huawei)} detail={checks?.huawei ?? '等待服务端探测'} />
           <StatusRow icon="🤖" label="MaaS 模型" status={statusOf(checks?.maas)} detail={checks?.maas ?? '可选能力'} last />
         </Surface>
 

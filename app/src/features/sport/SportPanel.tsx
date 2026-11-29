@@ -407,7 +407,7 @@ export function SportPanel({
       />
       {todayRecords.length === 0 ? (
         <Surface tone="soft">
-          <EmptyState icon="👟" title="还没有运动记录" message="记录一次步行、骑行或跑步，开始累计成就。" accent={sport.main} />
+          <EmptyState icon="👟" title="还没有运动记录" message="记录一次步行、骑行或跑步，开始积累统计。" accent={sport.main} />
         </Surface>
       ) : (
         <Surface padding={14}>

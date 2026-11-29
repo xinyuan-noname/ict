@@ -251,7 +251,7 @@ export function ProfilePanel({
             accent={isGuest ? palette.muted : palette.brand}
           />
           <ListRow
-            icon="↩"
+            icon="🚪"
             title={isGuest ? '退出游客模式' : '退出登录'}
             subtitle="不会删除历史记录"
             accent={palette.danger}
