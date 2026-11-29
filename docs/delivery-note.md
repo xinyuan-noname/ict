@@ -17,7 +17,7 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-3CA5F9D0E909E243F986D57C3C1DBFA1B11A3CAF1EFBF18355A3E5A543108C9F
+7C01D7835CE04020F0FEDDB97D22E521D32D27518AFDAD1B90BA82CA15BA352F
 ```
 
 ### Web 演示
@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-6a97312 fix(sport): 多形式记录型不显示周期
+64d3e95 feat(custom): 支持编辑二级清单单位
 ```
 
 ## 2. 首次使用
