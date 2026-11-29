@@ -127,10 +127,8 @@ func metricPromptRule(metric string) string {
 		return "类型规则：超过型。目标越高越好，使用 start→end 的累计阶段，steps 3-8；guide 写清对象、方法、每次步骤和完成标准。"
 	case "limit":
 		return "类型规则：限额型。目标是额度上限；每个二级清单只保留 1 个 series，start=1，end=28（需求里写了元数就按需求），steps=1，desc 必须写成“控制在 {need} 单位以内”；guide 写清记录、对比上限、接近上限停止的步骤。"
-	case "completion":
-		return "类型规则：单一完成型。目标是一次性事项；每个二级清单生成 2-4 个 series，每个 series 是一个具体事项，start=1，end=1，steps=1；actions 必须写清这件事具体怎么做。"
-	case "multi":
-		return "类型规则：多形式完成型。每个二级清单生成 2-4 个 series，每个 series 代表一种形式（如步行/骑行/跑步），start→end，steps 3-8；guide 分别写清每种形式怎么做。"
+	case "completion", "multi":
+		return "类型规则：完成型。目标是一次性事项或多种形式；每个二级清单生成 2-4 个 series，每条是一个具体事项/形式，start=1，end=1，steps=1；actions 必须写清这件事具体怎么做。"
 	default:
 		return "类型规则：通用型。按可累计的 start→end 阶段设计，steps 3-8；guide 写清对象、方法、步骤和完成标准。"
 	}
@@ -155,10 +153,8 @@ func metricLabel(metric string) string {
 		return "超过型"
 	case "limit":
 		return "限额型"
-	case "completion":
-		return "单一完成型"
-	case "multi":
-		return "多形式完成型"
+	case "completion", "multi":
+		return "完成型"
 	default:
 		return "未指定"
 	}

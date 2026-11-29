@@ -7,9 +7,8 @@ export function metricPalette(metric?: CustomPlanMetric): FeaturePalette {
     case 'limit':
       return featurePalette.expense;
     case 'completion':
-      return featurePalette.medication;
     case 'multi':
-      return featurePalette.sport;
+      return featurePalette.medication;
     case 'exceed':
       return featurePalette.water;
     default:
@@ -18,5 +17,5 @@ export function metricPalette(metric?: CustomPlanMetric): FeaturePalette {
 }
 
 export function metricIcon(metric?: CustomPlanMetric): string {
-  return metric === 'limit' ? '🧾' : metric === 'completion' ? '✅' : metric === 'multi' ? '🔀' : '📈';
+  return metric === 'limit' ? '🧾' : metric === 'completion' || metric === 'multi' ? '✅' : '📈';
 }

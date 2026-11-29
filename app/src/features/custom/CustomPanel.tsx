@@ -15,7 +15,6 @@ import {
   customPeriodUnit,
   customSkillQuota,
   customSkillItems,
-  customSeriesNeeds,
   type CustomAchievementItem,
   type CustomPlan,
   type CustomPlanMetric,
@@ -219,7 +218,8 @@ export function CustomPanel({
   const availableSkills = state?.plan.skills.filter((item) => item.enabled !== false) ?? [];
   const selectedSkill =
     availableSkills.find((item) => item.name === skill) ?? availableSkills[0];
-  const selectedMetric = selectedSkill?.metric ?? state?.plan.metric ?? metric;
+  const rawMetric = selectedSkill?.metric ?? state?.plan.metric ?? metric;
+  const selectedMetric = rawMetric === 'multi' ? 'completion' : rawMetric;
   const color = metricPalette(selectedMetric);
   const items = state && selectedSkill ? customSkillItems(state, selectedSkill.name) : [];
   const today = businessToday();
@@ -253,6 +253,8 @@ export function CustomPanel({
       ? `已完成 ${unlocked}/${items.length} 项`
       : `还差 ${Math.max(0, target - todayCount)} ${unit}`;
   const activeDaily = state?.dailyBySkill[selectedSkill?.name ?? ''] ?? {};
+  const activeRecords = state?.recordsBySkill?.[selectedSkill?.name ?? ''] ?? [];
+  const lastRecord = activeRecords[activeRecords.length - 1];
   const recentDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(`${today}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() - (6 - index));
@@ -764,6 +766,17 @@ export function CustomPanel({
       },
       itemProgress: { ...state.itemProgress }
     };
+    const record = {
+      id: `rec_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      skill: selectedSkill.name,
+      day: today,
+      count,
+      at: new Date().toISOString()
+    };
+    next.recordsBySkill = {
+      ...(state.recordsBySkill ?? {}),
+      [selectedSkill.name]: [...(state.recordsBySkill?.[selectedSkill.name] ?? []), record]
+    };
     const firstSeries = selectedSkill.series[0];
     if (firstSeries) {
       const keys = customSkillItems(state, selectedSkill.name)
@@ -774,6 +787,43 @@ export function CustomPanel({
       }
     }
     update(next);
+  };
+
+  const undoLastRecord = (): void => {
+    if (!state || !selectedSkill) {
+      return;
+    }
+    const records = state.recordsBySkill?.[selectedSkill.name] ?? [];
+    const last = records[records.length - 1];
+    if (!last) {
+      return;
+    }
+    const dayValue = state.dailyBySkill[selectedSkill.name]?.[last.day] ?? 0;
+    const itemProgress = { ...state.itemProgress };
+    const firstSeries = selectedSkill.series[0];
+    if (firstSeries) {
+      const keys = customSkillItems(state, selectedSkill.name)
+        .filter((item) => item.key.startsWith(`${firstSeries.id}_`))
+        .map((item) => item.key);
+      for (const key of keys) {
+        itemProgress[key] = Math.max(0, (itemProgress[key] ?? 0) - last.count);
+      }
+    }
+    update({
+      ...state,
+      dailyBySkill: {
+        ...state.dailyBySkill,
+        [selectedSkill.name]: {
+          ...(state.dailyBySkill[selectedSkill.name] ?? {}),
+          [last.day]: Math.max(0, dayValue - last.count)
+        }
+      },
+      itemProgress,
+      recordsBySkill: {
+        ...(state.recordsBySkill ?? {}),
+        [selectedSkill.name]: records.slice(0, -1)
+      }
+    });
   };
 
   const saveProgress = (): void => {
@@ -1584,6 +1634,62 @@ export function CustomPanel({
     );
   }
 
+  if (iteratingOpen) {
+    return (
+      <PageScroll>
+        <Surface tone="soft">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <IconBadge icon="✨" accent={color.main} size={42} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <UIText variant="h2">AI 迭代</UIText>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
+                基于「{plan.title}」继续优化，已有进度会尽量保留
+              </UIText>
+            </View>
+          </View>
+          <TextInput
+            value={iterateNeed}
+            onChangeText={setIterateNeed}
+            placeholder="迭代方向（可选），例如：把数学拆得更细，降低第一周强度"
+            placeholderTextColor={palette.faint}
+            style={[styles.textarea, { marginTop: 14 }]}
+            multiline
+          />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            <AppButton
+              label="迭代整份清单"
+              variant="soft"
+              accent={color.main}
+              onPress={() => void runIterate('root')}
+              style={{ flex: 1 }}
+            />
+            {selectedSkill ? (
+              <AppButton
+                label="仅迭代当前二级"
+                variant="ghost"
+                accent={color.main}
+                onPress={() => void runIterate('skill')}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+          </View>
+          <AppButton
+            label="取消"
+            variant="ghost"
+            accent={color.main}
+            onPress={() => setIteratingOpen(false)}
+            style={{ marginTop: 8 }}
+          />
+          {error ? (
+            <UIText variant="caption" color={palette.danger} style={{ marginTop: 8 }}>
+              {error}
+            </UIText>
+          ) : null}
+        </Surface>
+      </PageScroll>
+    );
+  }
+
   return (
     <PageScroll>
       {skillTabs}
@@ -1722,61 +1828,6 @@ export function CustomPanel({
           </View>
         </Surface>
       ) : null}
-      <Surface tone="soft" style={{ marginBottom: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <IconBadge icon="✨" accent={color.main} size={32} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <UIText variant="bodyStrong">AI 迭代</UIText>
-            <UIText variant="caption" tone="muted" style={{ marginTop: 2 }}>
-              基于当前清单继续优化，已有进度会尽量保留
-            </UIText>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setIteratingOpen((value) => !value)}
-            hitSlop={8}
-          >
-            <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
-              {iteratingOpen ? '收起' : '打开'}
-            </UIText>
-          </Pressable>
-        </View>
-        {iteratingOpen ? (
-          <View style={{ marginTop: 10 }}>
-            <TextInput
-              value={iterateNeed}
-              onChangeText={setIterateNeed}
-              placeholder="迭代方向（可选），例如：把数学拆得更细，降低第一周强度"
-              placeholderTextColor={palette.faint}
-              style={styles.textarea}
-              multiline
-            />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              <AppButton
-                label="迭代整份清单"
-                variant="soft"
-                accent={color.main}
-                onPress={() => void runIterate('root')}
-                style={{ flex: 1 }}
-              />
-              {selectedSkill ? (
-                <AppButton
-                  label="仅迭代当前二级"
-                  variant="ghost"
-                  accent={color.main}
-                  onPress={() => void runIterate('skill')}
-                  style={{ flex: 1 }}
-                />
-              ) : null}
-            </View>
-            {error ? (
-              <UIText variant="caption" color={palette.danger} style={{ marginTop: 6 }}>
-                {error}
-              </UIText>
-            ) : null}
-          </View>
-        ) : null}
-      </Surface>
       {selectedMetric === 'exceed' ? (
         <MetricHero
           accent={color.main}
@@ -1964,6 +2015,16 @@ export function CustomPanel({
           style={{ minWidth: 86 }}
         />
       </View>
+      {lastRecord ? (
+        <Pressable accessibilityRole="button" onPress={undoLastRecord} style={styles.undoRow}>
+          <UIText variant="caption" tone="muted">
+            ↩ 撤回上一条 +{lastRecord.count} {unit}
+            {lastRecord.day === today
+              ? ` · ${new Date(lastRecord.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
+              : ` · ${lastRecord.day.slice(5)}`}
+          </UIText>
+        </Pressable>
+      ) : null}
 
       {isCompletion ? (
         <>
@@ -1994,41 +2055,6 @@ export function CustomPanel({
                     {done ? '已完成' : '待完成'}
                   </UIText>
                 </Pressable>
-              );
-            })}
-          </Surface>
-        </>
-      ) : selectedMetric === 'multi' ? (
-        <>
-          <SectionHeader
-            title="形式进度"
-            caption={`${selectedSkill?.name ?? ''} · ${selectedSkill?.series.length ?? 0} 种形式`}
-            style={{ marginTop: 22 }}
-          />
-          <Surface>
-            {selectedSkill?.series.map((series) => {
-              const needs = customSeriesNeeds(series);
-              const done = needs.filter((need, index) => {
-                const key = `${series.id}_${index + 1}`;
-                return (state?.itemProgress[key] ?? 0) >= (state?.itemTargets[key] ?? need);
-              }).length;
-              const ratioValue = needs.length > 0 ? done / needs.length : 0;
-              return (
-                <View key={series.id} style={styles.formRow}>
-                  <IconBadge icon={series.icon || '🔀'} accent={color.main} size={30} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <UIText variant="bodyStrong" style={{ fontSize: 13 }}>{series.name}</UIText>
-                    <UIText variant="caption" tone="muted">
-                      {done}/{needs.length} 阶段 · {series.start}→{series.end}
-                    </UIText>
-                    <View style={{ marginTop: 5 }}>
-                      <ProgressBar ratio={ratioValue} color={color.main} height={5} />
-                    </View>
-                  </View>
-                  <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
-                    {Math.round(ratioValue * 100)}%
-                  </UIText>
-                </View>
               );
             })}
           </Surface>
@@ -2106,6 +2132,14 @@ const styles = StyleSheet.create({
     borderBottomColor: palette.line
   },
   customRecordRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  undoRow: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 5,
+    borderRadius: radius.pill,
+    backgroundColor: palette.surfaceAlt
+  },
   formRow: {
     flexDirection: 'row',
     alignItems: 'center',

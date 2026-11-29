@@ -39,12 +39,14 @@ export const CUSTOM_PLAN_METRICS: readonly {
 }[] = [
   { key: 'exceed', label: '超过型', hint: '目标越高越好' },
   { key: 'limit', label: '限额型', hint: '在额度内使用' },
-  { key: 'completion', label: '单一完成型', hint: '逐项完成一次' },
-  { key: 'multi', label: '多形式完成型', hint: '多种形式分别完成' }
+  { key: 'completion', label: '完成型', hint: '逐项完成，可拆多个事项或形式' }
 ];
 
 export function customPlanMetricLabel(metric?: CustomPlanMetric): string {
-  return CUSTOM_PLAN_METRICS.find((item) => item.key === metric)?.label ?? '单一完成型';
+  if (metric === 'multi') {
+    return '完成型';
+  }
+  return CUSTOM_PLAN_METRICS.find((item) => item.key === metric)?.label ?? '完成型';
 }
 
 const GENERIC_TITLES = ['我的清单', '自定义', '自定义清单', '我的自定义清单'];
@@ -115,6 +117,16 @@ export interface CustomPlanState {
   dailyBySkill: Record<string, Record<string, number>>;
   targetsBySkill: Record<string, number>;
   periodsBySkill: Record<string, CustomTargetPeriod>;
+  /** 每次快速记录一条，支持撤回最后一条。 */
+  recordsBySkill?: Record<string, CustomRecord[]>;
+}
+
+export interface CustomRecord {
+  id: string;
+  skill: string;
+  day: string;
+  count: number;
+  at: string;
 }
 
 export interface CustomAchievementItem {
@@ -264,8 +276,10 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
   const dailyBySkill: Record<string, Record<string, number>> = {};
   const targetsBySkill: Record<string, number> = {};
   const periodsBySkill: Record<string, CustomTargetPeriod> = {};
+  const recordsBySkill: Record<string, CustomRecord[]> = {};
   for (const skill of normalizedPlan.skills) {
     dailyBySkill[skill.name] = {};
+    recordsBySkill[skill.name] = [];
     const metric = skill.metric ?? normalizedPlan.metric;
     const firstNeed = skill.series[0] ? customSeriesNeeds(skill.series[0])[0] ?? 1 : 1;
     targetsBySkill[skill.name] = metric === 'limit' ? Math.max(1, firstNeed) : 1;
@@ -279,7 +293,15 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
       });
     }
   }
-  return { plan: normalizedPlan, itemProgress, itemTargets, dailyBySkill, targetsBySkill, periodsBySkill };
+  return {
+    plan: normalizedPlan,
+    itemProgress,
+    itemTargets,
+    dailyBySkill,
+    targetsBySkill,
+    periodsBySkill,
+    recordsBySkill
+  };
 }
 
 function dateDay(value: string): Date {

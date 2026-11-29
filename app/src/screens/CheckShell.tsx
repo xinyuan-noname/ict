@@ -16,7 +16,6 @@ import { runCalendarSync, type CalendarSyncOutcome } from '../calendar/runCalend
 import { clearCalendarEvents, isCalendarSyncSupported } from '../native/CalendarModule';
 import {
   customPeriodLabel,
-  customPlanMetricLabel,
   createCustomPlanState,
   customSeriesNeeds,
   type CustomPlan,
@@ -79,6 +78,7 @@ export function CheckShell({
   const [creating, setCreating] = useState<CreateState | null>(null);
   const [customSkill, setCustomSkill] = useState('');
   const [startEditing, setStartEditing] = useState(false);
+  const [startIterating, setStartIterating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [enabledCategories, setEnabledCategories] = useState<EnabledCategories>({});
   const [calendarState, setCalendarState] = useState<CalendarSyncState>({ enabled: false });
@@ -324,6 +324,7 @@ export function CheckShell({
     setSettingsOpen(false);
     setCreating(null);
     setStartEditing(false);
+    setStartIterating(false);
     setActiveCustomId(id);
     setCustomSkill(target.plan.skills[0]?.name ?? '');
     setTab('lists');
@@ -340,9 +341,25 @@ export function CheckShell({
     setStartEditing(true);
   };
 
+  const iterateCustomPlan = (id: string, skillName?: string): void => {
+    const target = customPlans.find((item) => item.plan.id === id);
+    if (!target) {
+      return;
+    }
+    setSettingsOpen(false);
+    setCreating(null);
+    setStartEditing(false);
+    setStartIterating(false);
+    setActiveCustomId(id);
+    setCustomSkill(skillName ?? target.plan.skills[0]?.name ?? '');
+    setTab('lists');
+    setTimeout(() => setStartIterating(true), 30);
+  };
+
   const startCreate = (level: 'root' | 'child', parentId?: string): void => {
     setSettingsOpen(false);
     setStartEditing(false);
+    setStartIterating(false);
     setCreating({ level, parentId: parentId ?? customPlans[0]?.plan.id ?? '' });
     setTab('lists');
   };
@@ -704,10 +721,6 @@ export function CheckShell({
                   <View style={styles.planGrid}>
                     {enabledPlans.map((item) => {
                       const active = item.plan.id === openPlan?.plan.id;
-                      const planMetric = active
-                        ? activeSkillDef?.metric ?? item.plan.metric
-                        : item.plan.skills[0]?.metric ?? item.plan.metric;
-                      const planPalette = metricPalette(planMetric);
                       return (
                         <Pressable
                           key={item.plan.id ?? item.plan.title}
@@ -720,22 +733,22 @@ export function CheckShell({
                           style={[
                             styles.planCard,
                             {
-                              borderColor: active ? planPalette.main : palette.line,
-                              backgroundColor: active ? planPalette.wash : palette.surface
+                              borderColor: active ? feature.custom.main : palette.line,
+                              backgroundColor: active ? feature.custom.wash : palette.surface
                             }
                           ]}
                         >
-                          <IconBadge icon={item.plan.icon} accent={planPalette.main} size={32} />
+                          <IconBadge icon={item.plan.icon} accent={feature.custom.main} size={32} />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <UIText variant="bodyStrong" numberOfLines={1}>{item.plan.title}</UIText>
-                            <UIText variant="caption" color={planPalette.main} numberOfLines={1} style={{ marginTop: 2 }}>
-                              {customPlanMetricLabel(planMetric)}
+                            <UIText variant="caption" color={feature.custom.main} numberOfLines={1} style={{ marginTop: 2 }}>
+                              {item.plan.skills.length} 个二级
                             </UIText>
                             <UIText variant="caption" tone="faint" numberOfLines={1} style={{ marginTop: 1 }}>
                               {item.plan.deadline ? `截止 ${item.plan.deadline.slice(5)}` : '未设截止日期'}
                             </UIText>
                           </View>
-                          {active ? <View style={[styles.planActiveDot, { backgroundColor: planPalette.main }]} /> : null}
+                          {active ? <View style={[styles.planActiveDot, { backgroundColor: feature.custom.main }]} /> : null}
                         </Pressable>
                       );
                     })}
@@ -764,6 +777,7 @@ export function CheckShell({
                   onNeedLogin={() => setTab('profile')}
                   onOpenSettings={() => setSettingsOpen(true)}
                   startEditing={startEditing}
+                  startIterating={startIterating}
                 />
               ) : (
                 emptyState ?? closedState
@@ -866,6 +880,8 @@ export function CheckShell({
           onEditPlan={editCustomPlan}
           onEditSkill={editCustomSkill}
           onDeleteSkill={deleteSkill}
+          onIteratePlan={(id) => iterateCustomPlan(id)}
+          onIterateSkill={(id, name) => iterateCustomPlan(id, name)}
           onDelete={deleteCustomPlan}
           onCreate={startCreate}
           onAddSkill={addCustomSkill}

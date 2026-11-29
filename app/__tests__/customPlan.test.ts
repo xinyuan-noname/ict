@@ -4,6 +4,7 @@ import {
   customPeriodCount,
   customPeriodTrend,
   customPlanTitle,
+  customPlanMetricLabel,
   customSkillQuota,
   customSkillItems,
   customSeriesNeeds,
@@ -116,6 +117,16 @@ describe('自定义清单', () => {
   test('不再把“我的清单”当作一级标题', () => {
     expect(customPlanTitle({ ...plan, title: '我的清单' })).toBe('阅读清单');
     expect(createCustomPlanState({ ...plan, title: '我的清单' }).plan.title).toBe('阅读清单');
+  });
+
+  test('单一完成型与多形式完成型合并为完成型', () => {
+    expect(customPlanMetricLabel('completion')).toBe('完成型');
+    expect(customPlanMetricLabel('multi')).toBe('完成型');
+  });
+
+  test('创建清单时初始化可撤回的记录历史', () => {
+    const state = createCustomPlanState(plan);
+    expect(state.recordsBySkill?.['阅读']).toEqual([]);
   });
 
   test('有截止日期时生成 7/14/30/45 天和月度阶段性成就', () => {

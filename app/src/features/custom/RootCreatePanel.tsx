@@ -136,7 +136,7 @@ function createLifeDemoPlan(): CustomPlan {
         name: '运动',
         icon: '🏃',
         unit: '次',
-        metric: 'multi',
+        metric: 'completion',
         period: 'day',
         series: ['步行', '骑行', '跑步'].map((form, index) => ({
           id: `life_sport_${index}`,
@@ -144,10 +144,10 @@ function createLifeDemoPlan(): CustomPlan {
           desc: `完成 {need} 次${form}`,
           icon: index === 0 ? '🚶' : index === 1 ? '🚴' : '🏃',
           start: 1,
-          end: 30,
-          steps: 5,
+          end: 1,
+          steps: 1,
           pointsStart: 10,
-          pointsEnd: 50,
+          pointsEnd: 10,
           ...guide(form, '先热身，再按计划完成运动量', ['热身 5 分钟', `完成 1 次${form}`, '拉伸并记录'], '完成本次运动并记录')
         }))
       },
