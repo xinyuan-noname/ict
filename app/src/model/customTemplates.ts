@@ -83,6 +83,7 @@ export function buildTemplatePlan(template: ChecklistTemplate): CustomPlan {
     name: item.name,
     icon: item.icon ?? template.icon,
     unit: item.unit,
+    metric: template.metric,
     series: [seriesFor(item.name, item.unit, item.target, item.icon ?? template.icon)]
   }));
   return {

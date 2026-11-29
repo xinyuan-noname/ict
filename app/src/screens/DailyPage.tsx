@@ -485,7 +485,7 @@ export function DailyPage({
                 accent={feature.custom.main}
                 title={row.series.name}
                 primary={`${row.state.plan.title} · ${row.skillName}`}
-                secondary={`${rowStageText(row)} · ${customPlanMetricLabel(row.state.plan.metric)}`}
+                secondary={`${rowStageText(row)} · ${rowMetricLabel(row)}`}
                 done={row.done}
                 role="checkbox"
                 last={index === deadlineRows.length - 1}
@@ -511,7 +511,7 @@ export function DailyPage({
                 accent={feature.custom.main}
                 title={row.series.name}
                 primary={`${row.state.plan.title} · ${row.skillName}`}
-                secondary={`${rowStageText(row)} · ${customPlanMetricLabel(row.state.plan.metric)}`}
+                secondary={`${rowStageText(row)} · ${rowMetricLabel(row)}`}
                 done={row.done}
                 role="checkbox"
                 last={index === recurringRows.length - 1}
@@ -531,6 +531,11 @@ export function DailyPage({
 
 function rowStageText(row: DailyRow): string {
   return row.keys.length > 1 ? `${row.doneStages}/${row.keys.length} 阶段` : row.done ? '已完成' : '待完成';
+}
+
+function rowMetricLabel(row: DailyRow): string {
+  const skillMetric = row.state.plan.skills.find((skill) => skill.name === row.skillName)?.metric;
+  return customPlanMetricLabel(skillMetric ?? row.state.plan.metric);
 }
 
 function DailyItemRow({

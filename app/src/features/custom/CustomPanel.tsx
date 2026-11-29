@@ -213,6 +213,7 @@ export function CustomPanel({
       const result = await API.generate(authToken, need.trim(), mode, mode === 'deadline' ? deadlineInput : undefined);
       const plan = {
         ...result.plan,
+        skills: result.plan.skills.map((skill) => ({ ...skill, metric })),
         title:
           !result.plan.title ||
           ['我的清单', '自定义', '自定义清单'].includes(result.plan.title.trim())
@@ -504,7 +505,15 @@ export function CustomPanel({
             value={previewPlan.metric ?? metric}
             accent={color.main}
             onChange={(next) =>
-              setPreviewPlan((prev) => (prev ? { ...prev, metric: next } : prev))
+              setPreviewPlan((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      metric: next,
+                      skills: prev.skills.map((skill) => ({ ...skill, metric: next }))
+                    }
+                  : prev
+              )
             }
           />
         </Surface>
@@ -728,9 +737,24 @@ export function CustomPanel({
     );
   }
 
+  if (state.plan.skills.length === 0) {
+    return (
+      <PageScroll>
+        <Surface tone="soft" style={{ paddingVertical: 28, alignItems: 'center' }}>
+          <IconBadge icon="📋" accent={color.main} size={44} />
+          <UIText variant="bodyStrong" style={{ marginTop: 10 }}>这个一级清单还没有二级清单</UIText>
+          <UIText variant="caption" tone="muted" style={{ marginTop: 4, textAlign: 'center' }}>
+            打开「清单管理」，用「＋ 二级清单」选择类型并添加到这个一级清单。
+          </UIText>
+        </Surface>
+      </PageScroll>
+    );
+  }
+
   const plan = state.plan;
   const gridItems = toGridItems(items);
   const unit = selectedSkill?.unit ?? '次';
+  const selectedMetric = selectedSkill?.metric ?? plan.metric ?? 'completion';
   const periodLabel =
     state?.periodsBySkill?.[selectedSkill?.name ?? ''] === 'week'
       ? '本周'
@@ -1121,7 +1145,7 @@ export function CustomPanel({
   return (
     <PageScroll>
       {skillTabs}
-      {plan.metric === 'exceed' ? (
+      {selectedMetric === 'exceed' ? (
         <MetricHero
           accent={color.main}
           deep={color.deep}
@@ -1133,6 +1157,7 @@ export function CustomPanel({
           unit={unit}
           ratio={Math.min(1, todayCount / Math.max(1, target))}
           period={periodLabel}
+          typeLabel={customPlanMetricLabel(selectedMetric)}
           status={
             todayCount >= target
               ? `${periodLabel}目标已达成，保持节奏`

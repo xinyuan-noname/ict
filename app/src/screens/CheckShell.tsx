@@ -214,8 +214,58 @@ export function CheckShell({
     setTab(target.plan.mode === 'deadline' ? 'deadline' : 'check');
   };
 
-  const addCustomSkill = (planId: string, rawName: string): void => {
-    const name = rawName.trim();
+  const createCustomRoot = (title: string): void => {
+    const state = createCustomPlanState({
+      title,
+      icon: '📋',
+      description: '一级清单',
+      mode: 'recurring',
+      skills: []
+    });
+    updateCustomPlanState(state);
+  };
+
+  const createCustomChild = (
+    planId: string,
+    name: string,
+    unit: string,
+    metric: 'exceed' | 'limit' | 'completion' | 'multi'
+  ): void => {
+    const targetState = customPlans.find((item) => item.plan.id === planId);
+    if (!targetState) {
+      return;
+    }
+    const targetValue = metric === 'limit' ? 28 : metric === 'exceed' ? 10 : 1;
+    const seriesId = `skill_${Date.now().toString(36)}`;
+    const skill: CustomSkill = {
+      name,
+      icon: metric === 'limit' ? '🧾' : metric === 'multi' ? '🔀' : metric === 'exceed' ? '📈' : '✅',
+      metric,
+      unit,
+      series: [
+        {
+          id: seriesId,
+          name,
+          desc: `完成 {need} ${unit}`,
+          icon: '📌',
+          start: 1,
+          end: targetValue,
+          steps: 1,
+          pointsStart: 0,
+          pointsEnd: 0
+        }
+      ]
+    };
+    const key = `${seriesId}_1`;
+    updateCustomPlanState({
+      ...targetState,
+      plan: { ...targetState.plan, skills: [...targetState.plan.skills, skill] },
+      itemProgress: { ...targetState.itemProgress, [key]: 0 },
+      itemTargets: { ...targetState.itemTargets, [key]: targetValue }
+    });
+  };
+
+  const addCustomSkill = (planId: string, rawName: string): void => {    const name = rawName.trim();
     const target = customPlans.find((item) => item.plan.id === planId);
     if (!name || !target || target.plan.skills.some((item) => item.name === name)) {
       return;
@@ -714,6 +764,8 @@ export function CheckShell({
           onOpenCustom={openCustomPlan}
           onDeleteCustom={deleteCustomPlan}
           onCreateCustom={startCreateCustom}
+          onCreateRoot={createCustomRoot}
+          onCreateChild={createCustomChild}
           onAddCustomSkill={addCustomSkill}
           onClose={() => setSettingsOpen(false)}
         />

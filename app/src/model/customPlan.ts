@@ -51,6 +51,7 @@ export interface CustomSkill {
   name: string;
   icon: string;
   unit: string;
+  metric?: CustomPlanMetric;
   series: CustomSeries[];
 }
 
