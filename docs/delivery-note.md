@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-d52a57b style: 清单页对齐内置清单视觉（大卡片/类型配色/统计卡）
+69b40f0 style: 激活清单卡片跟随当前二级类型配色
 ```
 
 ## 2. 首次使用
