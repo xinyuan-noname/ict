@@ -14,7 +14,12 @@ export interface CheckSettingsPanelProps {
   plans: CustomPlanState[];
   enabled: EnabledCategories;
   onToggle: (id: string, enabled: boolean) => void;
+  onToggleSkill: (id: string, skillName: string, enabled: boolean) => void;
   onOpen: (id: string) => void;
+  onEditPlan: (id: string) => void;
+  onEditSkill: (id: string, skillName: string) => void;
+  onIteratePlan: (id: string) => void;
+  onIterateSkill: (id: string, skillName: string) => void;
   onDelete: (id: string) => void;
   onCreate: (level: 'root' | 'child', parentId?: string) => void;
   onAddSkill: (id: string, name: string) => void;
@@ -26,7 +31,12 @@ export function CheckSettingsPanel({
   plans,
   enabled,
   onToggle,
+  onToggleSkill,
   onOpen,
+  onEditPlan,
+  onEditSkill,
+  onIteratePlan,
+  onIterateSkill,
   onDelete,
   onCreate,
   onAddSkill,
@@ -118,16 +128,45 @@ export function CheckSettingsPanel({
 
                   {open ? (
                     <View style={styles.skillTree}>
-                      {plan.plan.skills.map((skill) => (
-                        <View key={skill.name} style={styles.skillRow}>
-                          <View style={styles.treeLine} />
-                          <UIText variant="caption" tone="muted">
-                            {skill.icon} {skill.name} · {customPlanMetricLabel(skill.metric ?? plan.plan.metric)}
-                          </UIText>
-                          <View style={{ flex: 1 }} />
-                          <UIText variant="caption" tone="faint">{skill.unit}</UIText>
-                        </View>
-                      ))}
+                      {plan.plan.skills.map((skill) => {
+                        const skillPalette = metricPalette(skill.metric ?? plan.plan.metric);
+                        const skillEnabled = skill.enabled !== false;
+                        return (
+                          <View key={skill.name} style={[styles.skillRow, !skillEnabled && { opacity: 0.55 }]}>
+                            <View style={styles.treeLine} />
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <UIText variant="caption" numberOfLines={1}>
+                                {skill.icon} {skill.name}
+                              </UIText>
+                              <UIText variant="caption" tone="faint" numberOfLines={1}>
+                                {customPlanMetricLabel(skill.metric ?? plan.plan.metric)} · {skill.unit}
+                              </UIText>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() => onIterateSkill(planId, skill.name)}
+                                hitSlop={6}
+                              >
+                                <UIText variant="caption" color={skillPalette.main} style={{ fontWeight: '700' }}>AI</UIText>
+                              </Pressable>
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() => onEditSkill(planId, skill.name)}
+                                hitSlop={6}
+                              >
+                                <UIText variant="caption" color={skillPalette.main} style={{ fontWeight: '700' }}>编辑</UIText>
+                              </Pressable>
+                              <Switch
+                                value={skillEnabled}
+                                onValueChange={(next) => onToggleSkill(planId, skill.name, next)}
+                                trackColor={{ false: palette.line, true: `${skillPalette.main}66` }}
+                                thumbColor={skillEnabled ? skillPalette.main : palette.faint}
+                              />
+                            </View>
+                          </View>
+                        );
+                      })}
                       <View style={styles.addSkillRow}>
                         <TextInput
                           value={draft}
@@ -153,6 +192,24 @@ export function CheckSettingsPanel({
                         </Pressable>
                       </View>
                       <View style={styles.planActions}>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => onEditPlan(planId)}
+                          style={styles.smallAction}
+                        >
+                          <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
+                            编辑
+                          </UIText>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => onIteratePlan(planId)}
+                          style={styles.smallAction}
+                        >
+                          <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
+                            AI 迭代
+                          </UIText>
+                        </Pressable>
                         <Pressable
                           accessibilityRole="button"
                           onPress={() => onOpen(planId)}

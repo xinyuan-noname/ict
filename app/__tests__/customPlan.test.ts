@@ -1,7 +1,9 @@
 import {
   createCustomPlanState,
   customPeriodCount,
+  customPeriodTrend,
   customPlanTitle,
+  customSkillQuota,
   customSkillItems,
   customSeriesNeeds,
   type CustomPlan
@@ -60,14 +62,54 @@ describe('自定义清单', () => {
     expect(state.periodsBySkill['阅读']).toBe('month');
   });
 
-  test('按周期汇总记录：天 / 月', () => {
+  test('按周期汇总记录：天 / 月 / 季', () => {
     const daily = {
+      '2026-10-01': 1,
       '2026-11-01': 1,
       '2026-11-15': 2,
       '2026-11-29': 3
     };
     expect(customPeriodCount(daily, 'day', '2026-11-29')).toBe(3);
     expect(customPeriodCount(daily, 'month', '2026-11-29')).toBe(6);
+    expect(customPeriodCount(daily, 'quarter', '2026-11-29')).toBe(7);
+  });
+
+  test('超过型份额支持按天折算到周/月/季', () => {
+    const skill = {
+      name: '运动',
+      icon: '🏃',
+      unit: '次',
+      metric: 'exceed' as const,
+      quotas: { day: 2, week: 15 },
+      series: plan.skills[0].series
+    };
+    expect(customSkillQuota(skill, 'day')).toBe(2);
+    expect(customSkillQuota(skill, 'week')).toBe(15);
+    expect(customSkillQuota(skill, 'month')).toBe(60);
+    expect(customSkillQuota(skill, 'quarter')).toBe(180);
+  });
+
+  test('洞察趋势：周 7 天 / 月分桶 / 季 3 月', () => {
+    const daily = {
+      '2026-11-23': 1,
+      '2026-11-24': 2,
+      '2026-11-25': 3,
+      '2026-11-26': 4,
+      '2026-11-27': 5,
+      '2026-11-28': 6,
+      '2026-11-29': 7,
+      '2026-11-01': 10,
+      '2026-10-01': 20
+    };
+    const week = customPeriodTrend(daily, 'week', '2026-11-29');
+    expect(week.labels).toHaveLength(7);
+    expect(week.values).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    const month = customPeriodTrend(daily, 'month', '2026-11-29');
+    expect(month.labels.length).toBeGreaterThan(0);
+    const quarter = customPeriodTrend(daily, 'quarter', '2026-11-29');
+    expect(quarter.labels).toEqual(['10月', '11月', '12月']);
+    expect(quarter.values[0]).toBe(20);
+    expect(quarter.values[1]).toBe(38);
   });
 
   test('不再把“我的清单”当作一级标题', () => {

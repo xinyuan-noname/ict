@@ -54,7 +54,7 @@ func (s *Server) customPlanGenerate(w http.ResponseWriter, r *http.Request) {
 	body.Need = strings.TrimSpace(body.Need)
 	body.Mode = strings.TrimSpace(body.Mode)
 	body.Period = strings.ToLower(strings.TrimSpace(body.Period))
-	if body.Period != "week" && body.Period != "month" {
+	if body.Period != "week" && body.Period != "month" && body.Period != "quarter" {
 		body.Period = "day"
 	}
 	body.Deadline = strings.TrimSpace(body.Deadline)

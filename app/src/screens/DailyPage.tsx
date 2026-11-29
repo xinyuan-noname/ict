@@ -160,8 +160,10 @@ export function DailyPage({
   );
 
   const rows = plans.flatMap((state) =>
-    state.plan.skills.flatMap((skill) =>
-      skill.series.map((series) => {
+    state.plan.skills
+      .filter((skill) => skill.enabled !== false)
+      .flatMap((skill) =>
+        skill.series.map((series) => {
         const needs = customSeriesNeeds(series);
         const keys = needs.map((_, index) => `${series.id}_${index + 1}`);
         const doneStages = keys.filter((key) => {

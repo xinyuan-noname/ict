@@ -142,6 +142,8 @@ func periodLabel(period string) string {
 		return "按周"
 	case "month":
 		return "按月"
+	case "quarter":
+		return "按季"
 	default:
 		return "按天"
 	}

@@ -1,6 +1,6 @@
 import { logInterpolate } from './englishChecklist';
 
-export type CustomTargetPeriod = 'day' | 'week' | 'month';
+export type CustomTargetPeriod = 'day' | 'week' | 'month' | 'quarter';
 
 /** 兼容旧数据：新 UI 不再使用重复/截止模式，统一用可选截止日期。 */
 export type CustomPlanMode = 'recurring' | 'deadline';
@@ -14,15 +14,22 @@ export const CUSTOM_PERIODS: readonly {
 }[] = [
   { key: 'day', label: '按天', hint: '每天检查一次' },
   { key: 'week', label: '按周', hint: '每周汇总一次' },
-  { key: 'month', label: '按月', hint: '每月汇总一次' }
+  { key: 'month', label: '按月', hint: '每月汇总一次' },
+  { key: 'quarter', label: '按季', hint: '每季度汇总一次' }
 ];
 
 export function customPeriodLabel(period?: CustomTargetPeriod): string {
-  return period === 'week' ? '本周' : period === 'month' ? '本月' : '今日';
+  return period === 'week'
+    ? '本周'
+    : period === 'month'
+      ? '本月'
+      : period === 'quarter'
+        ? '本季'
+        : '今日';
 }
 
 export function customPeriodUnit(period?: CustomTargetPeriod): string {
-  return period === 'week' ? '周' : period === 'month' ? '月' : '天';
+  return period === 'week' ? '周' : period === 'month' ? '月' : period === 'quarter' ? '季' : '天';
 }
 
 export const CUSTOM_PLAN_METRICS: readonly {
@@ -77,6 +84,10 @@ export interface CustomSkill {
   unit: string;
   metric?: CustomPlanMetric;
   period?: CustomTargetPeriod;
+  /** 超过型按周期自定义份额；limit 也可复用为周期上限。 */
+  quotas?: Partial<Record<CustomTargetPeriod, number>>;
+  /** 二级清单开关；关闭后不出现在清单/今日，但仍可在设置中编辑。 */
+  enabled?: boolean;
   series: CustomSeries[];
 }
 
@@ -168,8 +179,24 @@ function startOfWeek(day: string): string {
   return isoDay(date);
 }
 
+export function customPeriodStart(period: CustomTargetPeriod | undefined, today: string): string {
+  switch (period) {
+    case 'week':
+      return startOfWeek(today);
+    case 'month':
+      return `${today.slice(0, 7)}-01`;
+    case 'quarter': {
+      const [year, month] = today.split('-').map((part) => Number(part));
+      const firstMonth = Math.floor(((month ?? 1) - 1) / 3) * 3 + 1;
+      return `${year}-${String(firstMonth).padStart(2, '0')}-01`;
+    }
+    default:
+      return today;
+  }
+}
+
 /**
- * 按清单周期汇总记录：按天=今天，按周=本周一至今天，按月=本月 1 号至今天。
+ * 按清单周期汇总记录：天=今天，周=本周一至今天，月=本月 1 号至今天，季=本季度首日至今天。
  * 只读 dailyBySkill，不写入任何额外状态。
  */
 export function customPeriodCount(
@@ -182,7 +209,7 @@ export function customPeriodCount(
   if (normalized === 'day') {
     return source[today] ?? 0;
   }
-  let cursor = normalized === 'week' ? startOfWeek(today) : `${today.slice(0, 7)}-01`;
+  let cursor = customPeriodStart(normalized, today);
   let total = 0;
   while (cursor <= today) {
     total += source[cursor] ?? 0;
@@ -191,6 +218,91 @@ export function customPeriodCount(
     cursor = isoDay(date);
   }
   return total;
+}
+
+/** 超过型份额：优先取当前周期配置，没配则用按天份额按 7/30/90 天折算。 */
+export function customSkillQuota(
+  skill: CustomSkill | undefined,
+  period: CustomTargetPeriod | undefined
+): number | undefined {
+  if (!skill) {
+    return undefined;
+  }
+  const normalized = period ?? 'day';
+  const exact = skill.quotas?.[normalized];
+  if (exact !== undefined && exact > 0) {
+    return Math.round(exact);
+  }
+  const daily = skill.quotas?.day;
+  if (daily !== undefined && daily > 0) {
+    const multiplier = normalized === 'week' ? 7 : normalized === 'month' ? 30 : normalized === 'quarter' ? 90 : 1;
+    return Math.round(daily * multiplier);
+  }
+  return undefined;
+}
+
+/**
+ * 洞察趋势：周=本周 7 天；月=本月按周分桶；季=本季度按月分桶。
+ * 返回可直接喂给 LineChart 的 labels/values。
+ */
+export function customPeriodTrend(
+  daily: Record<string, number> | undefined,
+  period: CustomTargetPeriod,
+  today: string
+): { labels: string[]; values: number[] } {
+  const source = daily ?? {};
+  if (period === 'week') {
+    const start = startOfWeek(today);
+    const labels = ['一', '二', '三', '四', '五', '六', '日'];
+    const values: number[] = [];
+    for (let index = 0; index < 7; index += 1) {
+      const date = dateDay(start);
+      date.setUTCDate(date.getUTCDate() + index);
+      const key = isoDay(date);
+      values.push(key <= today ? source[key] ?? 0 : 0);
+    }
+    return { labels, values };
+  }
+  if (period === 'month') {
+    const start = `${today.slice(0, 7)}-01`;
+    const days = Number(today.slice(8, 10));
+    const bucketCount = Math.max(1, Math.ceil(days / 7));
+    const labels: string[] = [];
+    const values: number[] = [];
+    for (let bucket = 0; bucket < bucketCount; bucket += 1) {
+      labels.push(`${bucket + 1}周`);
+      let total = 0;
+      for (let day = bucket * 7 + 1; day <= Math.min(days, bucket * 7 + 7); day += 1) {
+        total += source[`${start.slice(0, 8)}${String(day).padStart(2, '0')}`] ?? 0;
+      }
+      values.push(total);
+    }
+    return { labels, values };
+  }
+  // quarter
+  const start = customPeriodStart('quarter', today);
+  const startMonth = Number(start.slice(5, 7));
+  const year = Number(today.slice(0, 4));
+  const todayMonth = Number(today.slice(5, 7));
+  const todayDay = Number(today.slice(8, 10));
+  const labels: string[] = [];
+  const values: number[] = [];
+  for (let index = 0; index < 3; index += 1) {
+    const month = startMonth + index;
+    labels.push(`${month}月`);
+    if (month > todayMonth) {
+      values.push(0);
+      continue;
+    }
+    const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const lastDay = month === todayMonth ? Math.min(lastDayOfMonth, todayDay) : lastDayOfMonth;
+    let total = 0;
+    for (let day = 1; day <= lastDay; day += 1) {
+      total += source[`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`] ?? 0;
+    }
+    values.push(total);
+  }
+  return { labels, values };
 }
 
 export function customSkillItems(state: CustomPlanState, skillName: string): CustomAchievementItem[] {

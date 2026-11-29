@@ -78,6 +78,8 @@ export function CheckShell({
   const [activeCustomId, setActiveCustomId] = useState('');
   const [creating, setCreating] = useState<CreateState | null>(null);
   const [customSkill, setCustomSkill] = useState('');
+  const [startEditing, setStartEditing] = useState(false);
+  const [startIterating, setStartIterating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [enabledCategories, setEnabledCategories] = useState<EnabledCategories>({});
   const [calendarState, setCalendarState] = useState<CalendarSyncState>({ enabled: false });
@@ -240,7 +242,8 @@ export function CheckShell({
   const activePlan =
     enabledPlans.find((item) => item.plan.id === activeCustomId) ?? enabledPlans[0] ?? null;
   const activeSkillDef =
-    activePlan?.plan.skills.find((item) => item.name === customSkill) ?? activePlan?.plan.skills[0];
+    activePlan?.plan.skills.filter((item) => item.enabled !== false).find((item) => item.name === customSkill) ??
+    activePlan?.plan.skills.filter((item) => item.enabled !== false)[0];
   const activePeriod =
     activePlan?.periodsBySkill[activeSkillDef?.name ?? ''] ??
     activeSkillDef?.period ??
@@ -254,7 +257,9 @@ export function CheckShell({
     if (!activePlan) {
       return;
     }
-    const names = activePlan.plan.skills.map((item) => item.name);
+    const names = activePlan.plan.skills
+      .filter((item) => item.enabled !== false)
+      .map((item) => item.name);
     setCustomSkill((prev) => (names.includes(prev) ? prev : names[0] ?? ''));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePlan?.plan.id, activeCustomId]);
@@ -319,13 +324,42 @@ export function CheckShell({
     }
     setSettingsOpen(false);
     setCreating(null);
+    setStartEditing(false);
+    setStartIterating(false);
     setActiveCustomId(id);
     setCustomSkill(target.plan.skills[0]?.name ?? '');
     setTab('lists');
   };
 
+  const editCustomPlan = (id: string): void => {
+    openCustomPlan(id);
+    setStartEditing(true);
+  };
+
+  const editCustomSkill = (id: string, skillName: string): void => {
+    openCustomPlan(id);
+    setCustomSkill(skillName);
+    setStartEditing(true);
+  };
+
+  const iterateCustomPlan = (id: string, skillName?: string): void => {
+    const target = customPlans.find((item) => item.plan.id === id);
+    if (!target) {
+      return;
+    }
+    setSettingsOpen(false);
+    setCreating(null);
+    setStartEditing(false);
+    setStartIterating(true);
+    setActiveCustomId(id);
+    setCustomSkill(skillName ?? target.plan.skills[0]?.name ?? '');
+    setTab('lists');
+  };
+
   const startCreate = (level: 'root' | 'child', parentId?: string): void => {
     setSettingsOpen(false);
+    setStartEditing(false);
+    setStartIterating(false);
     setCreating({ level, parentId: parentId ?? customPlans[0]?.plan.id ?? '' });
     setTab('lists');
   };
@@ -381,6 +415,26 @@ export function CheckShell({
     setCustomSkill(skill.name);
     setCreating(null);
     setTab('lists');
+  };
+
+  const toggleSkill = (planId: string, skillName: string, next: boolean): void => {
+    setCustomPlans((prev) => {
+      const merged = prev.map((item) =>
+        item.plan.id === planId
+          ? {
+              ...item,
+              plan: {
+                ...item.plan,
+                skills: item.plan.skills.map((skillItem) =>
+                  skillItem.name === skillName ? { ...skillItem, enabled: next } : skillItem
+                )
+              }
+            }
+          : item
+      );
+      void saveCustomPlanStates(merged);
+      return merged;
+    });
   };
 
   const addCustomSkill = (planId: string, rawName: string): void => {
@@ -668,8 +722,8 @@ export function CheckShell({
                   >
                     <IconBadge icon="＋" accent={palette.brand} size={34} />
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <UIText variant="bodyStrong" color={palette.brand}>新建清单</UIText>
-                      <UIText variant="caption" tone="muted">统一模板 · 可选截止日期</UIText>
+                      <UIText variant="bodyStrong" color={palette.brand} numberOfLines={1}>新建清单</UIText>
+                      <UIText variant="caption" tone="muted" numberOfLines={1}>统一模板</UIText>
                     </View>
                   </Pressable>
                 </ScrollView>
@@ -684,6 +738,9 @@ export function CheckShell({
                   authToken={authToken}
                   isGuest={isGuest}
                   onNeedLogin={() => setTab('profile')}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  startEditing={startEditing}
+                  startIterating={startIterating}
                 />
               ) : (
                 emptyState ?? closedState
@@ -781,7 +838,12 @@ export function CheckShell({
           plans={customPlans}
           enabled={enabledCategories}
           onToggle={togglePlan}
+          onToggleSkill={toggleSkill}
           onOpen={openCustomPlan}
+          onEditPlan={editCustomPlan}
+          onEditSkill={editCustomSkill}
+          onIteratePlan={(id) => iterateCustomPlan(id)}
+          onIterateSkill={(id, name) => iterateCustomPlan(id, name)}
           onDelete={deleteCustomPlan}
           onCreate={startCreate}
           onAddSkill={addCustomSkill}
