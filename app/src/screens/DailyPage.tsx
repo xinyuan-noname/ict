@@ -74,13 +74,6 @@ function startOfWeek(day: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-function startOfQuarter(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  const month = date.getUTCMonth();
-  date.setUTCMonth(Math.floor(month / 3) * 3, 1);
-  return date.toISOString().slice(0, 10);
-}
-
 export function DailyPage({
   plans,
   water,
@@ -127,12 +120,6 @@ export function DailyPage({
       const taken = views.filter((view) => view.status === 'taken' || view.status === 'late').length;
       const medDone = views.length > 0 && taken === views.length;
       const sportToday = sport.filter((item) => item.day === today);
-      const weekStart = startOfWeek(today);
-      const monthStart = `${today.slice(0, 7)}-01`;
-      const quarterStart = startOfQuarter(today);
-      const sportWeek = sport.filter((item) => item.day >= weekStart && item.day <= today).length;
-      const sportMonth = sport.filter((item) => item.day >= monthStart && item.day <= today).length;
-      const sportQuarter = sport.filter((item) => item.day >= quarterStart && item.day <= today).length;
       const expenseToday = expense.records.filter((item) => item.day === today);
       const expenseSpent = expenseToday.reduce((sum, item) => sum + item.amountCents, 0);
       const expenseRemaining = expense.budgetCents - expenseSpent;
@@ -144,8 +131,8 @@ export function DailyPage({
         },
         sport: {
           done: sportToday.length > 0,
-          primary: `周 ${sportWeek} · 月 ${sportMonth} · 季 ${sportQuarter}`,
-          secondary: `今日 ${sportToday.length} 条 · ${CHECKLIST_METRICS.record.label}`
+          primary: `今日 ${sportToday.length} 条`,
+          secondary: CHECKLIST_METRICS.record.label
         },
         expense: {
           done: expenseToday.length > 0 && expenseRemaining >= 0,

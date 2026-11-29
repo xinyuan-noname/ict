@@ -22,7 +22,7 @@ export const CHECKLIST_METRICS: Readonly<
   },
   record: {
     label: '多形式记录型',
-    hint: '多种运动，按周 / 月 / 季汇总',
+    hint: '步行 / 骑行 / 跑步 / 游泳',
     color: '#0F8B8D'
   }
 };
