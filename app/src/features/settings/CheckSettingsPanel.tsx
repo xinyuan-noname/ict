@@ -318,15 +318,6 @@ export function CheckSettingsPanel({
                 ＋ 二级清单
               </UIText>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onCreateCustom(mode)}
-              style={[styles.createButton, styles.footerButton]}
-            >
-              <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
-                AI 生成
-              </UIText>
-            </Pressable>
           </View>
         </View>
       </Surface>
