@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -70,7 +71,7 @@ func TestCustomPlanGenerate(t *testing.T) {
 func TestCustomPlanRetriesInvalidJSON(t *testing.T) {
 	gen := &fakePlanGenerator{outputs: []string{"not json", validPlanJSON}}
 	svc := &CustomPlanService{Generator: gen}
-	if _, err := svc.Generate(context.Background(), "读书"); err != nil {
+	if _, err := svc.Generate(context.Background(), "提升表达能力"); err != nil {
 		t.Fatalf("Generate after retry: %v", err)
 	}
 	if gen.calls != 2 {
@@ -458,5 +459,81 @@ func TestFallbackKaoyanDifficultyCalibration(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("reasoning missing kaoyan difficulty calibration: %+v", result.Reasoning)
+	}
+}
+
+func TestSeededRootPlanFallsBackWhenModelDropsSkills(t *testing.T) {
+	gen := &fakePlanGenerator{outputs: []string{validPlanJSON}}
+	svc := &CustomPlanService{Generator: gen, Fallback: true}
+	result, err := svc.Plan(context.Background(), PlanRequest{
+		Need: "我想用 3 个月准备考研，每天学数学、英语和政治。",
+	})
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	names := make([]string, 0, len(result.Plan.Skills))
+	for _, skill := range result.Plan.Skills {
+		names = append(names, skill.Name)
+	}
+	for _, want := range []string{"数学", "英语", "政治"} {
+		found := false
+		for _, name := range names {
+			if strings.Contains(name, want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("fallback lost %s: %v", want, names)
+		}
+	}
+	if len(gen.prompts) != 1 {
+		t.Fatalf("prompts = %d, want 1 (fallback should not retry)", len(gen.prompts))
+	}
+	for _, want := range []string{"当前草稿", "必须保留", "数学"} {
+		if !strings.Contains(gen.prompts[0], want) {
+			t.Fatalf("seeded prompt missing %q:\n%s", want, gen.prompts[0])
+		}
+	}
+}
+
+func TestSeededRootPlanAcceptsSubjects(t *testing.T) {
+	need := "我想用 3 个月准备考研，每天学数学、英语和政治。"
+	base := fallbackPlan(need)
+	raw, err := json.Marshal(base)
+	if err != nil {
+		t.Fatalf("marshal base: %v", err)
+	}
+	gen := &fakePlanGenerator{outputs: []string{string(raw)}}
+	svc := &CustomPlanService{Generator: gen, Fallback: true}
+	result, err := svc.Plan(context.Background(), PlanRequest{Need: need})
+	if err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	if len(result.Plan.Skills) != 3 {
+		t.Fatalf("skills = %d, want 3", len(result.Plan.Skills))
+	}
+	if !strings.Contains(result.Plan.Title, "考研") {
+		t.Fatalf("title = %q, want 考研", result.Plan.Title)
+	}
+}
+
+func TestUnknownNeedDoesNotSeedDraft(t *testing.T) {
+	gen := &fakePlanGenerator{outputs: []string{validPlanJSON}}
+	svc := &CustomPlanService{Generator: gen, Fallback: true}
+	if _, err := svc.Plan(context.Background(), PlanRequest{Need: "提升表达能力"}); err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	if strings.Contains(gen.prompts[0], "当前草稿") {
+		t.Fatalf("unknown need should not seed a draft:\n%s", gen.prompts[0])
+	}
+}
+
+func TestPreservesBaseSkills(t *testing.T) {
+	base := mustTestPlan(t, mathPlanJSON)
+	if !preservesBaseSkills(mustTestPlan(t, mathPlanJSON), base) {
+		t.Fatal("same skill should be preserved")
+	}
+	if preservesBaseSkills(mustTestPlan(t, validPlanJSON), base) {
+		t.Fatal("missing 数学 should not be treated as preserved")
 	}
 }

@@ -144,6 +144,15 @@ func (s *CustomPlanService) Plan(ctx context.Context, req PlanRequest) (PlanResu
 	if req.Scope == PlanScopeSkill {
 		system = customSkillSystemPrompt
 	}
+
+	// 已知目标先给模型一份结构草稿：小模型容易把「数学/英语/政治」泛化成
+	// 「学习/复习/总结」，有了草稿再要求保留二级清单，质量更稳定。
+	seeded := false
+	if req.BasePlan == nil && req.Scope == PlanScopeRoot && hasKnownGoal(req.Need) {
+		base := fallbackPlan(req.Need)
+		req.BasePlan = &base
+		seeded = true
+	}
 	basePrompt := buildPlanUserPrompt(req)
 
 	if s == nil || s.Generator == nil {
@@ -165,6 +174,14 @@ func (s *CustomPlanService) Plan(ctx context.Context, req PlanRequest) (PlanResu
 		}
 		plan, parseErr := parseGeneratedPlan(content)
 		if parseErr == nil && preparePlanForScope(&plan, req) {
+			if seeded && req.BasePlan != nil && !preservesBaseSkills(plan, *req.BasePlan) {
+				lastErr = errors.New("model dropped required skills from the seeded draft")
+				if s.Fallback {
+					return s.fallbackResult(req), nil
+				}
+				prompt = fmt.Sprintf("%s\n\n上一次输出丢失了当前草稿中的二级清单。必须保留这些二级清单：%s。请重新输出完整 JSON。", basePrompt, skillNames(*req.BasePlan))
+				continue
+			}
 			difficulty := calibratePlanDifficulty(&plan, req)
 			return buildPlanResult(req, plan, difficulty), nil
 		}
@@ -234,6 +251,9 @@ func buildPlanUserPrompt(req PlanRequest) string {
 		if raw, err := json.Marshal(req.BasePlan); err == nil {
 			b.WriteString("\n\n当前草稿（请在此基础上修订，保留仍然合理的部分）：\n")
 			b.Write(raw)
+			b.WriteString("\n必须保留当前草稿中的二级清单名称：")
+			b.WriteString(skillNames(*req.BasePlan))
+			b.WriteString("；可以改写图标、单位、描述和阶段，但不能删除这些二级清单，也不要改写成「学习 / 复习 / 总结」这类泛化名称。")
 		}
 	}
 	if len(req.Answers) > 0 {
@@ -287,6 +307,46 @@ func applySkillRequest(plan *domain.GeneratedPlan, req PlanRequest) {
 	if unit := strings.TrimSpace(req.Unit); unit != "" {
 		skill.Unit = truncateRunes(unit, 8)
 	}
+}
+
+func hasKnownGoal(need string) bool {
+	keywords := []string{
+		"考研", "考试", "英语", "数学", "政治", "单词", "口语", "听力", "写作",
+		"健身", "减脂", "训练", "阅读", "读书", "编程", "编码",
+	}
+	for _, keyword := range keywords {
+		if strings.Contains(need, keyword) {
+			return true
+		}
+	}
+	return false
+}
+
+func preservesBaseSkills(plan, base domain.GeneratedPlan) bool {
+	if len(base.Skills) == 0 {
+		return true
+	}
+	for _, wanted := range base.Skills {
+		found := false
+		for _, skill := range plan.Skills {
+			if strings.Contains(skill.Name, wanted.Name) || strings.Contains(wanted.Name, skill.Name) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func skillNames(plan domain.GeneratedPlan) string {
+	names := make([]string, 0, len(plan.Skills))
+	for _, skill := range plan.Skills {
+		names = append(names, skill.Name)
+	}
+	return strings.Join(names, " / ")
 }
 
 func cloneGeneratedPlan(plan domain.GeneratedPlan) domain.GeneratedPlan {
