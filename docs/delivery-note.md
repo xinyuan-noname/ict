@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-a9120db feat(custom): 恢复AI生成预览
+1e90bab feat: 统一清单模板与周期截止日期，整合日历同步
 ```
 
 ## 2. 首次使用
