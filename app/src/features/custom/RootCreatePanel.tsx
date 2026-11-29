@@ -6,8 +6,12 @@ import {
   type PlanQuestion,
   type PlanReasoningStep
 } from '../../api/customPlanApi';
-import type { CustomPlan, CustomPlanMetric, CustomPlanMode } from '../../model/customPlan';
-import { CUSTOM_PLAN_METRICS } from '../../model/customPlan';
+import type {
+  CustomPlan,
+  CustomPlanMetric,
+  CustomTargetPeriod
+} from '../../model/customPlan';
+import { CUSTOM_PERIODS, CUSTOM_PLAN_METRICS, customPeriodLabel } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
@@ -69,10 +73,6 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function defaultMetricForMode(mode: CustomPlanMode): CustomPlanMetric {
-  return mode === 'deadline' ? 'completion' : 'exceed';
-}
-
 async function waitForThinking(startedAt: number): Promise<void> {
   const remaining = MIN_THINKING_MS - (Date.now() - startedAt);
   if (remaining > 0) {
@@ -81,7 +81,6 @@ async function waitForThinking(startedAt: number): Promise<void> {
 }
 
 export interface RootCreatePanelProps {
-  mode: CustomPlanMode;
   authToken?: string;
   isGuest: boolean;
   onNeedLogin?: () => void;
@@ -90,7 +89,6 @@ export interface RootCreatePanelProps {
 }
 
 export function RootCreatePanel({
-  mode,
   authToken,
   isGuest,
   onNeedLogin,
@@ -102,7 +100,8 @@ export function RootCreatePanel({
   const [title, setTitle] = useState('');
   const [need, setNeed] = useState('');
   const [deadline, setDeadline] = useState('');
-  const [planMetric, setPlanMetric] = useState<CustomPlanMetric>(defaultMetricForMode(mode));
+  const [period, setPeriod] = useState<CustomTargetPeriod>('day');
+  const [planMetric, setPlanMetric] = useState<CustomPlanMetric>('exceed');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<CustomPlan | null>(null);
@@ -134,9 +133,10 @@ export function RootCreatePanel({
     onCreate({
       title: name,
       icon: '📋',
-      description: '一级清单',
-      mode,
-      deadline: mode === 'deadline' ? deadline.trim() || undefined : undefined,
+      description: '清单',
+      period,
+      deadline: deadline.trim() || undefined,
+      metric: planMetric,
       skills: []
     });
   };
@@ -160,9 +160,12 @@ export function RootCreatePanel({
       const result = await API.generate(
         authToken ?? '',
         description,
-        mode === 'deadline' ? 'deadline' : 'recurring',
-        mode === 'deadline' ? deadline.trim() || undefined : undefined,
-        { scope: 'root', metric: planMetric }
+        {
+          scope: 'root',
+          metric: planMetric,
+          period,
+          deadline: deadline.trim() || undefined
+        }
       );
       await waitForThinking(startedAt);
       const fallbackMetric = planMetric;
@@ -175,12 +178,12 @@ export function RootCreatePanel({
         title: name,
         icon: '📋',
         description: need.trim() || result.plan.description,
-        mode,
+        period,
         metric: nextMetrics[result.plan.skills[0]?.name ?? ''] ?? fallbackMetric,
-        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
+        deadline: deadline.trim() || result.plan.deadline,
         skills: result.plan.skills.map((skill) => {
           const metric = nextMetrics[skill.name] ?? fallbackMetric;
-          return reshapeSkillForMetric({ ...skill, metric }, metric);
+          return { ...reshapeSkillForMetric({ ...skill, metric }, metric), period };
         })
       };
       setSkillMetrics(nextMetrics);
@@ -242,12 +245,10 @@ export function RootCreatePanel({
       const result = await API.generate(
         authToken,
         description,
-        mode === 'deadline' ? 'deadline' : 'recurring',
-        mode === 'deadline' ? deadline.trim() || preview.deadline : undefined,
-        { scope: 'root', answers, basePlan: preview }
+        { scope: 'root', answers, basePlan: preview, period, deadline: deadline.trim() || preview.deadline }
       );
       await waitForThinking(startedAt);
-      const fallbackMetric = defaultMetricForMode(mode);
+      const fallbackMetric = planMetric;
       const nextMetrics: Record<string, CustomPlanMetric> = {};
       for (const skill of result.plan.skills) {
         nextMetrics[skill.name] =
@@ -258,12 +259,12 @@ export function RootCreatePanel({
         title: preview.title,
         icon: preview.icon || '📋',
         description: result.plan.description || preview.description,
-        mode,
+        period,
         metric: nextMetrics[result.plan.skills[0]?.name ?? ''] ?? fallbackMetric,
-        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined,
+        deadline: deadline.trim() || result.plan.deadline,
         skills: result.plan.skills.map((skill) => {
           const metric = nextMetrics[skill.name] ?? fallbackMetric;
-          return reshapeSkillForMetric({ ...skill, metric }, metric);
+          return { ...reshapeSkillForMetric({ ...skill, metric }, metric), period };
         })
       };
       setSkillMetrics(nextMetrics);
@@ -339,7 +340,8 @@ export function RootCreatePanel({
           <Surface tone="soft">
             <UIText variant="bodyStrong">{preview.title}</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
-              {preview.mode === 'deadline' ? `截止性 · ${preview.deadline ?? '未设置日期'}` : '重复性'}
+              周期 {customPeriodLabel(preview.period)}
+              {preview.deadline ? ` · 截止 ${preview.deadline}` : ' · 未设截止日期'}
             </UIText>
             <UIText variant="small" style={{ marginTop: 6 }}>{preview.description}</UIText>
           </Surface>
@@ -363,7 +365,7 @@ export function RootCreatePanel({
           </UIText>
           {preview.skills.map((skill) => {
             const series = skill.series[0];
-            const metricKey = skillMetrics[skill.name] ?? skill.metric ?? defaultMetricForMode(mode);
+            const metricKey = skillMetrics[skill.name] ?? skill.metric ?? planMetric;
             return (
               <View key={skill.name} style={styles.previewRow}>
                 <UIText variant="body" style={{ width: 24 }}>{skill.icon}</UIText>
@@ -408,16 +410,19 @@ export function RootCreatePanel({
             fullWidth
             accent={accent}
             onPress={() => {
-              const fallbackMetric = defaultMetricForMode(mode);
+              const fallbackMetric = planMetric;
               const metrics = preview.skills.map(
                 (skill) => skillMetrics[skill.name] ?? skill.metric ?? fallbackMetric
               );
               onCreate({
                 ...preview,
+                period,
+                deadline: deadline.trim() || preview.deadline,
                 metric: metrics[0] ?? preview.metric ?? fallbackMetric,
                 skills: preview.skills.map((skill, index) => ({
                   ...skill,
-                  metric: metrics[index] ?? fallbackMetric
+                  metric: metrics[index] ?? fallbackMetric,
+                  period
                 }))
               });
             }}
@@ -441,9 +446,9 @@ export function RootCreatePanel({
       <Surface>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <UIText variant="h2">{mode === 'deadline' ? '新建截止性一级清单' : '新建重复性一级清单'}</UIText>
+            <UIText variant="h2">新建清单</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
-              一级只负责分组，不区分类型；二级清单再选择超过 / 限额 / 完成 / 多形式。
+              所有清单统一模板；二级清单再选择超过 / 限额 / 单一完成 / 多形式。
             </UIText>
           </View>
           <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={8}>
@@ -460,17 +465,50 @@ export function RootCreatePanel({
           style={styles.input}
         />
 
-        {mode === 'deadline' ? (
-          <>
-            <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>截止日期</UIText>
-            <DateField
-              value={deadline}
-              onChange={setDeadline}
-              accent={accent}
-              placeholder="选择截止日期"
-            />
-          </>
-        ) : null}
+        <View style={[styles.labelRow, { marginTop: 14 }]}>
+          <UIText variant="caption" tone="muted" style={styles.label}>检查周期</UIText>
+          <UIText variant="caption" tone="faint">按天 / 按周 / 按月</UIText>
+        </View>
+        <View style={styles.metricChips}>
+          {CUSTOM_PERIODS.map((item) => {
+            const active = period === item.key;
+            return (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setPeriod(item.key)}
+                style={[
+                  styles.metricChip,
+                  active && { borderColor: accent, backgroundColor: `${accent}14` }
+                ]}
+              >
+                <UIText
+                  variant="caption"
+                  color={active ? accent : palette.muted}
+                  style={{ fontWeight: active ? '700' : '500' }}
+                >
+                  {item.label}
+                </UIText>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={[styles.labelRow, { marginTop: 14 }]}>
+          <UIText variant="caption" tone="muted" style={styles.label}>截止日期（可选）</UIText>
+          {deadline ? (
+            <Pressable accessibilityRole="button" onPress={() => setDeadline('')} hitSlop={6}>
+              <UIText variant="caption" tone="muted">清除</UIText>
+            </Pressable>
+          ) : null}
+        </View>
+        <DateField
+          value={deadline}
+          onChange={setDeadline}
+          accent={accent}
+          placeholder="不设截止日期也可以"
+        />
 
         <View style={[styles.labelRow, { marginTop: 14 }]}>
           <UIText variant="caption" tone="muted" style={styles.label}>按什么类型规划</UIText>
@@ -540,7 +578,7 @@ export function RootCreatePanel({
         {error ? <UIText variant="caption" color={palette.danger} style={{ marginTop: 8 }}>{error}</UIText> : null}
 
         <AppButton
-          label={busy ? '正在规划…' : mode === 'deadline' ? 'AI 生成截止性一级清单' : 'AI 生成一级清单'}
+          label={busy ? '正在规划…' : 'AI 生成清单'}
           fullWidth
           accent={accent}
           disabled={busy || !title.trim()}
@@ -548,7 +586,7 @@ export function RootCreatePanel({
           style={{ marginTop: 14 }}
         />
         <AppButton
-          label="不用 AI，先建空的一级清单"
+          label="不用 AI，先建空清单"
           variant="ghost"
           fullWidth
           accent={accent}

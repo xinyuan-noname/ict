@@ -10,11 +10,15 @@ import type {
   CustomPlan,
   CustomPlanMetric,
   CustomPlanState,
-  CustomSkill
+  CustomSkill,
+  CustomTargetPeriod
 } from '../../model/customPlan';
-import { CUSTOM_PLAN_METRICS } from '../../model/customPlan';
+import {
+  CUSTOM_PERIODS,
+  CUSTOM_PLAN_METRICS,
+  customPeriodLabel
+} from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
-import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
 import { PlanQa } from './PlanQa';
 import { PlanThinking } from './PlanThinking';
@@ -68,9 +72,6 @@ async function waitForThinking(startedAt: number): Promise<void> {
 export interface ChildCreatePanelProps {
   plans: CustomPlanState[];
   parentId: string;
-  mode: 'recurring' | 'deadline';
-  parentDeadline?: string;
-  onChangeParentDeadline?: (value: string) => void;
   authToken?: string;
   isGuest: boolean;
   onSelectParent: (id: string) => void;
@@ -83,6 +84,7 @@ function buildSkill(
   name: string,
   unit: string,
   metric: CustomPlanMetric,
+  period: CustomTargetPeriod,
   seriesSeed?: CustomSkill['series']
 ): CustomSkill {
   const targetCount = metric === 'limit' ? 28 : metric === 'exceed' ? 10 : 1;
@@ -106,6 +108,7 @@ function buildSkill(
     icon: metric === 'limit' ? '🧾' : metric === 'multi' ? '🔀' : metric === 'exceed' ? '📈' : '✅',
     unit,
     metric,
+    period,
     series: baseSeries.map((series, index) => ({
       ...series,
       id: series.id || `series_${Date.now().toString(36)}_${index}`,
@@ -117,9 +120,6 @@ function buildSkill(
 export function ChildCreatePanel({
   plans,
   parentId,
-  mode,
-  parentDeadline,
-  onChangeParentDeadline,
   authToken,
   isGuest,
   onSelectParent,
@@ -129,10 +129,12 @@ export function ChildCreatePanel({
 }: ChildCreatePanelProps): React.JSX.Element {
   const { feature } = useTheme();
   const accent = feature.custom.main;
-  const parentTitle = plans.find((plan) => plan.plan.id === parentId)?.plan.title ?? '一级清单';
+  const parentPlan = plans.find((plan) => plan.plan.id === parentId)?.plan;
+  const parentTitle = parentPlan?.title ?? '一级清单';
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('次');
   const [metric, setMetric] = useState<CustomPlanMetric>('exceed');
+  const [period, setPeriod] = useState<CustomTargetPeriod>(parentPlan?.period ?? 'day');
   const [need, setNeed] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -145,6 +147,10 @@ export function ChildCreatePanel({
   const [qaBusy, setQaBusy] = useState(false);
   const [qaError, setQaError] = useState('');
   const [thinkingIndex, setThinkingIndex] = useState(0);
+
+  useEffect(() => {
+    setPeriod(parentPlan?.period ?? 'day');
+  }, [parentId, parentPlan?.period]);
 
   useEffect(() => {
     if (!busy && !qaBusy) {
@@ -162,7 +168,7 @@ export function ChildCreatePanel({
     if (!title || !parentId) {
       return;
     }
-    onCreate(parentId, buildSkill(title, unit.trim() || '次', metric));
+    onCreate(parentId, buildSkill(title, unit.trim() || '次', metric, period));
   };
 
   const generate = async (): Promise<void> => {
@@ -186,13 +192,12 @@ export function ChildCreatePanel({
       const result = await API.generate(
         authToken ?? '',
         description,
-        mode,
-        mode === 'deadline' ? parentDeadline : undefined,
         {
           scope: 'skill',
           skillName: title,
           unit: unit.trim() || '次',
-          metric
+          metric,
+          period
         }
       );
       await waitForThinking(startedAt);
@@ -201,6 +206,7 @@ export function ChildCreatePanel({
         title,
         unit.trim() || generated?.unit || '次',
         metric,
+        period,
         generated?.series
       );
       const nextPlan: CustomPlan = {
@@ -208,7 +214,7 @@ export function ChildCreatePanel({
         title: parentTitle,
         icon: '📋',
         description,
-        mode,
+        period,
         skills: [nextSkill]
       };
       setPreview(nextSkill);
@@ -256,13 +262,12 @@ export function ChildCreatePanel({
       const result = await API.generate(
         authToken,
         description,
-        mode,
-        mode === 'deadline' ? parentDeadline : undefined,
         {
           scope: 'skill',
           skillName: preview.name,
           unit: preview.unit,
           metric: preview.metric ?? metric,
+          period,
           answers,
           basePlan: sourcePlan
         }
@@ -273,9 +278,10 @@ export function ChildCreatePanel({
         preview.name,
         preview.unit,
         preview.metric ?? metric,
+        period,
         generated?.series
       );
-      const nextPlan: CustomPlan = { ...sourcePlan, skills: [nextSkill] };
+      const nextPlan: CustomPlan = { ...sourcePlan, period, skills: [nextSkill] };
       setPreview(nextSkill);
       setSourcePlan(nextPlan);
       setReasoning(
@@ -368,7 +374,7 @@ export function ChildCreatePanel({
                   : preview.metric === 'multi'
                     ? '多形式完成型'
                     : '单一完成型'}
-              {' · '}单位 {preview.unit}
+              {' · '}单位 {preview.unit} · 周期 {customPeriodLabel(preview.period)}
             </UIText>
           </Surface>
           <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
@@ -414,9 +420,9 @@ export function ChildCreatePanel({
       <Surface>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <UIText variant="h2">{mode === 'deadline' ? '新建截止性二级清单' : '新建重复性二级清单'}</UIText>
+            <UIText variant="h2">新建二级清单</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
-              先选一级清单，再选择类型并让 AI 规划条目。
+              先选一级清单，再选择类型、周期并让 AI 规划条目。
             </UIText>
           </View>
           <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={8}>
@@ -451,19 +457,28 @@ export function ChildCreatePanel({
           </UIText>
         ) : null}
 
-        {mode === 'deadline' ? (
-          <>
-            <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
-              截止日期（与一级清单同步）
-            </UIText>
-            <DateField
-              value={parentDeadline ?? ''}
-              onChange={(value) => onChangeParentDeadline?.(value)}
-              accent={feature.custom.main}
-              placeholder="选择截止日期"
-            />
-          </>
-        ) : null}
+        <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>周期</UIText>
+        <View style={styles.chips}>
+          {CUSTOM_PERIODS.map((item) => {
+            const active = period === item.key;
+            return (
+              <Pressable
+                key={item.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setPeriod(item.key)}
+                style={[
+                  styles.chip,
+                  active && { borderColor: feature.custom.main, backgroundColor: feature.custom.tint }
+                ]}
+              >
+                <UIText variant="caption" color={active ? feature.custom.deep : palette.muted}>
+                  {item.label}
+                </UIText>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>二级标题</UIText>
         <TextInput

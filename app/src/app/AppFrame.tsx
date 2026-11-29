@@ -1,11 +1,14 @@
 import React from 'react';
 import { Platform, SafeAreaView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { CHECKLISTS } from '../check/checklistRegistry';
-import type { ListKey } from '../navigation/shellState';
 import { BrandMark } from '../ui/primitives';
-import { palette, radius, shadow, useTheme } from '../ui/theme';
+import { palette, radius, shadow } from '../ui/theme';
 
-const FEATURE_ORDER: ListKey[] = ['water', 'medication', 'sport', 'english', 'custom'];
+const FEATURES = [
+  { icon: '📈', name: '超过型', desc: '目标越高越好，按阶段累计推进', tag: '可累计', color: '#1F9D63' },
+  { icon: '🧾', name: '限额型', desc: '在额度内使用，接近上限就停', tag: '有上限', color: '#B7791F' },
+  { icon: '✅', name: '单一完成型', desc: '把事项逐条列出，完成打勾', tag: '一次性', color: '#3B6FD4' },
+  { icon: '🔀', name: '多形式完成型', desc: '同一目标拆成多种形式分别完成', tag: '多路径', color: '#0F8B8D' }
+] as const;
 
 /**
  * 应用外壳：
@@ -34,7 +37,6 @@ export function AppFrame({ children }: { children: React.ReactNode }): React.JSX
 }
 
 function DesktopStage({ children, height }: { children: React.ReactNode; height: number }): React.JSX.Element {
-  const { feature } = useTheme();
   const deviceHeight = Math.max(620, Math.min(842, height - 64));
   return (
     <View style={styles.stage}>
@@ -52,27 +54,26 @@ function DesktopStage({ children, height }: { children: React.ReactNode; height:
           </View>
         </View>
 
-        <Text style={styles.headline}>把健康，{'\n'}变成每天都能{'\n'}完成的小事。</Text>
+        <Text style={styles.headline}>把目标，{'\n'}变成每天都能{'\n'}完成的小事。</Text>
         <Text style={styles.lead}>
-          饮水、服药、运动、英语 —— 一份真正能坚持的每日清单。记录、洞察、成就，在一个安静的应用里完成。
+          超过、限额、单一完成、多形式 —— 四种清单模板，一套管理模式。周期可按天 / 周 / 月，截止日期可选。
         </Text>
 
         <View style={styles.featureList}>
-          {FEATURE_ORDER.map((key) => {
-            const item = CHECKLISTS[key];
-            const color = feature[key];
+          {FEATURES.map((item) => {
+            const color = item.color;
             return (
-              <View key={key} style={styles.featureRow}>
-                <View style={[styles.featureIcon, { backgroundColor: `${color.main}1F`, borderColor: `${color.main}38` }]}>
+              <View key={item.name} style={styles.featureRow}>
+                <View style={[styles.featureIcon, { backgroundColor: `${color}1F`, borderColor: `${color}38` }]}>
                   <Text style={{ fontSize: 18 }}>{item.icon}</Text>
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.featureName}>{item.name}</Text>
                   <Text style={styles.featureDesc} numberOfLines={1}>
-                    {item.description}
+                    {item.desc}
                   </Text>
                 </View>
-                <Text style={[styles.featureTag, { color: color.main }]}>{item.tagline}</Text>
+                <Text style={[styles.featureTag, { color }]}>{item.tag}</Text>
               </View>
             );
           })}

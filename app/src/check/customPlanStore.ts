@@ -6,15 +6,24 @@ const LEGACY_KEY = 'local.customPlan.v1';
 
 function withId(state: CustomPlanState): CustomPlanState {
   const nextTitle = customPlanTitle(state.plan);
-  if (state.plan.id && nextTitle === state.plan.title) {
-    return state;
+  const period = state.plan.period ?? 'day';
+  const periodsBySkill: CustomPlanState['periodsBySkill'] = {
+    ...(state.periodsBySkill ?? {})
+  };
+  for (const skill of state.plan.skills) {
+    periodsBySkill[skill.name] = periodsBySkill[skill.name] ?? skill.period ?? period;
+  }
+  if (state.plan.id && nextTitle === state.plan.title && state.plan.period) {
+    return { ...state, periodsBySkill };
   }
   return {
     ...state,
+    periodsBySkill,
     plan: {
       ...state.plan,
       id: state.plan.id ?? `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      title: nextTitle
+      title: nextTitle,
+      period
     }
   };
 }

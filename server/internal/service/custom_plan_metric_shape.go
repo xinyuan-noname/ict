@@ -136,6 +136,17 @@ func metricPromptRule(metric string) string {
 	}
 }
 
+func periodLabel(period string) string {
+	switch strings.ToLower(strings.TrimSpace(period)) {
+	case "week":
+		return "按周"
+	case "month":
+		return "按月"
+	default:
+		return "按天"
+	}
+}
+
 func metricLabel(metric string) string {
 	switch strings.ToLower(strings.TrimSpace(metric)) {
 	case "exceed":

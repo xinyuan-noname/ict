@@ -7,7 +7,11 @@ import com.facebook.react.uimanager.ViewManager
 
 class ICTAppPackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-        listOf(SecureVaultModule(reactContext), HmsAccountModule(reactContext))
+        listOf(
+            SecureVaultModule(reactContext),
+            HmsAccountModule(reactContext),
+            CalendarModule(reactContext)
+        )
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
         emptyList()

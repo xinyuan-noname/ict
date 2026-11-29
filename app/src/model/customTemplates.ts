@@ -91,7 +91,7 @@ export function buildTemplatePlan(template: ChecklistTemplate): CustomPlan {
     icon: template.icon,
     description: template.description,
     metric: template.metric,
-    mode: 'recurring',
+    period: 'day',
     skills
   };
 }

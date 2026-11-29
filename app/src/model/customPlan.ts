@@ -2,9 +2,28 @@ import { logInterpolate } from './englishChecklist';
 
 export type CustomTargetPeriod = 'day' | 'week' | 'month';
 
+/** 兼容旧数据：新 UI 不再使用重复/截止模式，统一用可选截止日期。 */
 export type CustomPlanMode = 'recurring' | 'deadline';
 
 export type CustomPlanMetric = 'exceed' | 'limit' | 'completion' | 'multi';
+
+export const CUSTOM_PERIODS: readonly {
+  key: CustomTargetPeriod;
+  label: string;
+  hint: string;
+}[] = [
+  { key: 'day', label: '按天', hint: '每天检查一次' },
+  { key: 'week', label: '按周', hint: '每周汇总一次' },
+  { key: 'month', label: '按月', hint: '每月汇总一次' }
+];
+
+export function customPeriodLabel(period?: CustomTargetPeriod): string {
+  return period === 'week' ? '本周' : period === 'month' ? '本月' : '今日';
+}
+
+export function customPeriodUnit(period?: CustomTargetPeriod): string {
+  return period === 'week' ? '周' : period === 'month' ? '月' : '天';
+}
 
 export const CUSTOM_PLAN_METRICS: readonly {
   key: CustomPlanMetric;
@@ -57,6 +76,7 @@ export interface CustomSkill {
   icon: string;
   unit: string;
   metric?: CustomPlanMetric;
+  period?: CustomTargetPeriod;
   series: CustomSeries[];
 }
 
@@ -66,8 +86,12 @@ export interface CustomPlan {
   icon: string;
   description: string;
   skills: CustomSkill[];
+  /** 新模型不再区分重复/截止；保留字段仅用于读取旧数据。 */
   mode?: CustomPlanMode;
   metric?: CustomPlanMetric;
+  /** 清单的检查周期，默认按天。 */
+  period?: CustomTargetPeriod;
+  /** 可选截止日期；不再要求清单必须是“截止型”。 */
   deadline?: string;
   archivedAt?: string;
   completedAt?: string;
@@ -103,6 +127,7 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
   const planWithId: CustomPlan = {
     ...plan,
     title: customPlanTitle(plan),
+    period: plan.period ?? 'day',
     id: plan.id ?? `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
   };
   const itemProgress: Record<string, number> = {};
@@ -113,7 +138,7 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
   for (const skill of planWithId.skills) {
     dailyBySkill[skill.name] = {};
     targetsBySkill[skill.name] = 1;
-    periodsBySkill[skill.name] = 'day';
+    periodsBySkill[skill.name] = skill.period ?? planWithId.period ?? 'day';
     for (const series of skill.series) {
       const needs = customSeriesNeeds(series);
       needs.forEach((need, index) => {
@@ -124,6 +149,46 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
     }
   }
   return { plan: planWithId, itemProgress, itemTargets, dailyBySkill, targetsBySkill, periodsBySkill };
+}
+
+function dateDay(value: string): Date {
+  return new Date(`${value}T00:00:00Z`);
+}
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function startOfWeek(day: string): string {
+  const date = dateDay(day);
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() - weekday + 1);
+  return isoDay(date);
+}
+
+/**
+ * 按清单周期汇总记录：按天=今天，按周=本周一至今天，按月=本月 1 号至今天。
+ * 只读 dailyBySkill，不写入任何额外状态。
+ */
+export function customPeriodCount(
+  daily: Record<string, number> | undefined,
+  period: CustomTargetPeriod | undefined,
+  today: string
+): number {
+  const source = daily ?? {};
+  const normalized = period ?? 'day';
+  if (normalized === 'day') {
+    return source[today] ?? 0;
+  }
+  let cursor = normalized === 'week' ? startOfWeek(today) : `${today.slice(0, 7)}-01`;
+  let total = 0;
+  while (cursor <= today) {
+    total += source[cursor] ?? 0;
+    const date = dateDay(cursor);
+    date.setUTCDate(date.getUTCDate() + 1);
+    cursor = isoDay(date);
+  }
+  return total;
 }
 
 export function customSkillItems(state: CustomPlanState, skillName: string): CustomAchievementItem[] {

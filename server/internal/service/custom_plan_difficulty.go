@@ -75,7 +75,7 @@ func benchmarkForSkill(skill domain.GeneratedSkill) (difficultyBenchmark, bool) 
 }
 
 func planDays(req PlanRequest) int {
-	if req.Mode == "deadline" && strings.TrimSpace(req.Deadline) != "" {
+	if strings.TrimSpace(req.Deadline) != "" {
 		if deadline, err := time.Parse("2006-01-02", strings.TrimSpace(req.Deadline)); err == nil {
 			now := time.Now().In(time.FixedZone("CST", 8*3600))
 			today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())

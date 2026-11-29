@@ -1,6 +1,6 @@
 import { ApiClient } from './client';
 import { clientAllowInsecure, clientBaseUrl } from '../shared/config';
-import type { CustomPlan } from '../model/customPlan';
+import type { CustomPlan, CustomTargetPeriod } from '../model/customPlan';
 
 export interface PlanReasoningStep {
   key: string;
@@ -32,6 +32,8 @@ export interface GenerateCustomPlanOptions {
   skillName?: string;
   unit?: string;
   metric?: string;
+  period?: CustomTargetPeriod;
+  deadline?: string;
   answers?: PlanAnswer[];
   basePlan?: CustomPlan;
 }
@@ -88,14 +90,12 @@ export class CustomPlanApi {
   async generate(
     token: string,
     need: string,
-    mode: 'recurring' | 'deadline' = 'recurring',
-    deadline?: string,
     options: GenerateCustomPlanOptions = {}
   ): Promise<GenerateCustomPlanResult> {
     const body: Record<string, unknown> = {
       need,
-      mode,
-      deadline: deadline ?? ''
+      period: options.period ?? 'day',
+      deadline: options.deadline ?? ''
     };
     if (options.scope) {
       body.scope = options.scope;

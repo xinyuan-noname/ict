@@ -1,7 +1,7 @@
 // 导航状态机：纯内存、纯函数、零 I/O（NAV-13 禁止跨会话持久化）。
-// 语义约定：tab 只有 check / data / profile 三项，统计与成就属于 data 的二级。
+// 新信息架构：清单 / 今日 / 洞察 / 我的；不再区分重复与截止。
 
-export type Tab = 'check' | 'deadline' | 'daily' | 'data' | 'profile';
+export type Tab = 'lists' | 'daily' | 'data' | 'profile';
 export type Category = 'health' | 'learning' | 'custom';
 export type ListKey = 'water' | 'medication' | 'sport' | 'expense' | 'english' | 'custom';
 export type DataSubTab = 'stats' | 'achievements';
@@ -29,7 +29,7 @@ export const CATEGORY_NAMES: Readonly<Record<Category, string>> = {
 };
 
 export const INITIAL_NAV: NavState = {
-  tab: 'check',
+  tab: 'lists',
   category: 'health',
   list: 'water',
   subTabByList: {}

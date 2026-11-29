@@ -1,70 +1,41 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { CheckSnapshot, CheckStore } from '../check/checkStore';
-import type { ListKey } from '../navigation/shellState';
-import type { SportStore } from '../sport/sportStore';
-import type { EnglishSkill } from '../model/englishChecklist';
-import type { CustomPlanMode, CustomPlanState } from '../model/customPlan';
-import { panelsOf } from '../features/registry';
+import type { CustomPlanState } from '../model/customPlan';
+import { CustomPanel } from '../features/custom/CustomPanel';
 import { palette } from '../ui/theme';
 
 export interface DataPageProps {
-  checklist: ListKey;
-  isGuest: boolean;
-  englishSkill: EnglishSkill;
-  enabledEnglishSkills: EnglishSkill[];
-  onChangeEnglishSkill: (skill: EnglishSkill) => void;
-  customPlanState: CustomPlanState | null;
-  onChangeCustomPlanState: (state: CustomPlanState) => void;
-  customMode: CustomPlanMode;
-  customSkill: string;
-  onChangeCustomSkill: (skill: string) => void;
+  state: CustomPlanState | null;
+  onChangeState: (state: CustomPlanState) => void;
+  skill: string;
+  onChangeSkill: (skill: string) => void;
   authToken?: string;
-  waterSnapshot: CheckSnapshot;
-  waterStore: CheckStore;
-  sportStore?: SportStore;
+  isGuest: boolean;
   onGoRecord: () => void;
 }
 
-// 「洞察」页只保留统计；成就系统已移除。
+// 「洞察」页只展示当前清单的统计。
 export function DataPage({
-  checklist,
-  isGuest,
-  englishSkill,
-  enabledEnglishSkills,
-  onChangeEnglishSkill,
-  customPlanState,
-  onChangeCustomPlanState,
-  customMode,
-  customSkill,
-  onChangeCustomSkill,
+  state,
+  onChangeState,
+  skill,
+  onChangeSkill,
   authToken,
-  waterSnapshot,
-  waterStore,
-  sportStore
+  isGuest
 }: DataPageProps): React.JSX.Element {
-  const panels = panelsOf(checklist);
-  const context = {
-    snapshot: waterSnapshot,
-    store: waterStore,
-    sportStore,
-    isGuest,
-    englishSkill,
-    enabledEnglishSkills,
-    onChangeEnglishSkill,
-    customPlanState,
-    onChangeCustomPlanState,
-    customMode,
-    customSkill,
-    onChangeCustomSkill,
-    authToken,
-    onOpenProfile: () => undefined,
-    onGoRecord: () => undefined
-  };
-
   return (
     <View style={styles.root}>
-      <View style={styles.body}>{panels.Stats(context)}</View>
+      <View style={styles.body}>
+        <CustomPanel
+          tab="stats"
+          state={state}
+          onChangeState={onChangeState}
+          skill={skill}
+          onChangeSkill={onChangeSkill}
+          authToken={authToken}
+          isGuest={isGuest}
+        />
+      </View>
     </View>
   );
 }

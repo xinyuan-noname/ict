@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { showDialog } from '../../components/AppDialog';
 import { AvatarFrameView } from '../../components/AvatarFrameView';
 import type { CheckSnapshot, CheckStore } from '../../check/checkStore';
 import { ageFromBirthDate, businessToday, formatML, type Gender } from '../../model/waterGoal';
-import { AppAvatar, AppButton, Divider, ListRow, PageScroll, Pill, SectionHeader, Surface, UIText } from '../../ui/primitives';
+import { AppAvatar, AppButton, Divider, IconBadge, ListRow, PageScroll, Pill, SectionHeader, Surface, UIText } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
 import { palette, radius, useTheme } from '../../ui/theme';
 
@@ -27,7 +27,11 @@ export function ProfilePanel({
   avatarFrameUrl,
   onUpgrade,
   onExit,
-  onOpenRewards
+  onOpenRewards,
+  calendar,
+  onToggleCalendar,
+  onSyncCalendar,
+  onClearCalendar
 }: {
   snapshot: CheckSnapshot;
   store: CheckStore;
@@ -40,6 +44,10 @@ export function ProfilePanel({
   onOpenRewards?: () => void;
   onSync?: () => void;
   onOpenSystem?: () => void;
+  calendar: { enabled: boolean; supported: boolean; lastSyncLabel: string };
+  onToggleCalendar: (next: boolean) => void;
+  onSyncCalendar: () => void;
+  onClearCalendar: () => void;
 }): React.JSX.Element {
   const { feature } = useTheme();
   const [height, setHeight] = useState(snapshot.profile ? String(snapshot.profile.heightCm) : '');
@@ -217,6 +225,64 @@ export function ProfilePanel({
           </Surface>
         )}
 
+        <SectionHeader
+          title="日历"
+          caption="把待办写进系统日历，到期自动提醒"
+          style={{ marginTop: 22 }}
+        />
+        <Surface>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <IconBadge icon="📅" accent={palette.brand} size={36} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <UIText variant="bodyStrong">华为日历</UIText>
+                {calendar.enabled ? (
+                  <Pill label="已开启" accent={palette.brand} tone="outline" />
+                ) : null}
+              </View>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 2, lineHeight: 17 }}>
+                {!calendar.supported
+                  ? '当前平台不支持写入系统日历，请在 Android 手机上使用'
+                  : calendar.enabled
+                    ? calendar.lastSyncLabel || '已开启，等待首次同步'
+                    : '开启后把有截止日期的清单与今日临时项写进「checkism 待办」'}
+              </UIText>
+            </View>
+            <Switch
+              value={calendar.enabled}
+              disabled={!calendar.supported}
+              onValueChange={onToggleCalendar}
+              trackColor={{ false: palette.line, true: `${palette.brand}66` }}
+              thumbColor={calendar.enabled ? palette.brand : palette.faint}
+            />
+          </View>
+          {calendar.enabled ? (
+            <>
+              <Divider style={{ marginVertical: 12 }} />
+              <View style={styles.calendarActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onSyncCalendar}
+                  style={styles.calendarAction}
+                >
+                  <UIText variant="caption" color={palette.brand} style={{ fontWeight: '700' }}>
+                    立即同步
+                  </UIText>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onClearCalendar}
+                  style={styles.calendarAction}
+                >
+                  <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>
+                    清除日历
+                  </UIText>
+                </Pressable>
+              </View>
+            </>
+          ) : null}
+        </Surface>
+
         {!isGuest && onOpenRewards ? (
           <>
             <SectionHeader title="积分与奖励" style={{ marginTop: 22 }} />
@@ -384,6 +450,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     paddingVertical: 9,
     alignItems: 'center'
+  },
+  calendarActions: {
+    flexDirection: 'row',
+    gap: 8
+  },
+  calendarAction: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surfaceAlt
   },
   input: {
     borderWidth: 1,

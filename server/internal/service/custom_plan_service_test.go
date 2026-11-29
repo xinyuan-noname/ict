@@ -643,3 +643,20 @@ func TestCompletionSkipsDifficultyCalibration(t *testing.T) {
 		}
 	}
 }
+
+func TestPromptIncludesPeriodAndOptionalDeadline(t *testing.T) {
+	gen := &fakePlanGenerator{outputs: []string{validPlanJSON}}
+	svc := &CustomPlanService{Generator: gen, Fallback: true}
+	if _, err := svc.Plan(context.Background(), PlanRequest{
+		Need:     "每天阅读",
+		Period:   "week",
+		Deadline: "2026-12-31",
+	}); err != nil {
+		t.Fatalf("Plan: %v", err)
+	}
+	for _, want := range []string{"按周", "截止日期：2026-12-31"} {
+		if !strings.Contains(gen.prompts[0], want) {
+			t.Fatalf("prompt missing %q:\n%s", want, gen.prompts[0])
+		}
+	}
+}

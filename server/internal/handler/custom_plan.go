@@ -15,6 +15,7 @@ import (
 type generatePlanBody struct {
 	Need      string                `json:"need"`
 	Mode      string                `json:"mode"`
+	Period    string                `json:"period"`
 	Deadline  string                `json:"deadline"`
 	Scope     string                `json:"scope"`
 	SkillName string                `json:"skillName"`
@@ -52,6 +53,10 @@ func (s *Server) customPlanGenerate(w http.ResponseWriter, r *http.Request) {
 
 	body.Need = strings.TrimSpace(body.Need)
 	body.Mode = strings.TrimSpace(body.Mode)
+	body.Period = strings.ToLower(strings.TrimSpace(body.Period))
+	if body.Period != "week" && body.Period != "month" {
+		body.Period = "day"
+	}
 	body.Deadline = strings.TrimSpace(body.Deadline)
 	body.Scope = strings.TrimSpace(body.Scope)
 	body.SkillName = strings.TrimSpace(body.SkillName)
@@ -85,6 +90,7 @@ func (s *Server) customPlanGenerate(w http.ResponseWriter, r *http.Request) {
 	result, err := s.CustomPlans.Plan(r.Context(), service.PlanRequest{
 		Need:      body.Need,
 		Mode:      body.Mode,
+		Period:    body.Period,
 		Deadline:  body.Deadline,
 		Scope:     body.Scope,
 		SkillName: body.SkillName,

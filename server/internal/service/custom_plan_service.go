@@ -30,8 +30,10 @@ const (
 // PlanRequest 是一次「生成 / 修订」的完整上下文。
 // BasePlan 非空表示在已有草稿上按问答校准，而不是从零生成。
 type PlanRequest struct {
-	Need     string
+	Need string
+	// Mode 仅用于兼容旧客户端；新模型不再区分重复/截止。
 	Mode     string
+	Period   string
 	Deadline string
 	Scope    string
 	// Scope=skill 时使用：目标二级清单名称、单位与类型。
@@ -254,8 +256,11 @@ func buildPlanUserPrompt(req PlanRequest) string {
 		}
 		b.WriteString("\nskills 数组必须恰好 1 项，所有 series 都服务于这个二级清单。")
 	}
-	if req.Mode == "deadline" && req.Deadline != "" {
-		b.WriteString("\n- 这是截止性清单，截止日期：" + req.Deadline)
+	if strings.TrimSpace(req.Period) != "" {
+		b.WriteString("\n- 清单检查周期：" + periodLabel(req.Period))
+	}
+	if strings.TrimSpace(req.Deadline) != "" {
+		b.WriteString("\n- 这份清单有可选截止日期：" + req.Deadline)
 	}
 	if strings.TrimSpace(req.Metric) != "" {
 		b.WriteString("\n\n当前二级清单类型：" + metricLabel(req.Metric))

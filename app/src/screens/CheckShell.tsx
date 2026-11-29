@@ -1,23 +1,33 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { checklistOf, checklistsOf, CHECKLIST_METRICS } from '../check/checklistRegistry';
-import { ENGLISH_SKILLS, type EnglishSkill } from '../model/englishChecklist';
+import { Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { loadCustomPlanStates, saveCustomPlanStates } from '../check/customPlanStore';
-import { loadEnabledLists, saveEnabledLists, type EnabledLists } from '../check/checkSettingsStore';
 import {
   loadEnabledCategories,
   saveEnabledCategories,
   type EnabledCategories
 } from '../check/categorySettingsStore';
 import { CheckSettingsPanel } from '../features/settings/CheckSettingsPanel';
-import type { CustomPlan, CustomPlanMode, CustomPlanState } from '../model/customPlan';
+import {
+  loadCalendarSyncState,
+  saveCalendarSyncState,
+  type CalendarSyncState
+} from '../calendar/calendarSyncStore';
+import { runCalendarSync, type CalendarSyncOutcome } from '../calendar/runCalendarSync';
+import { clearCalendarEvents, isCalendarSyncSupported } from '../native/CalendarModule';
+import {
+  customPeriodLabel,
+  customPlanMetricLabel,
+  createCustomPlanState,
+  customSeriesNeeds,
+  type CustomPlan,
+  type CustomPlanState,
+  type CustomSkill
+} from '../model/customPlan';
 import { ChildCreatePanel } from '../features/custom/ChildCreatePanel';
+import { CustomPanel } from '../features/custom/CustomPanel';
 import { RootCreatePanel } from '../features/custom/RootCreatePanel';
-import { createCustomPlanState, customSeriesNeeds, type CustomSkill } from '../model/customPlan';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
-import type { Category, ListKey, Tab } from '../navigation/shellState';
-import { panelsOf } from '../features/registry';
+import type { Tab } from '../navigation/shellState';
 import { ProfilePanel } from '../features/profile/ProfilePanel';
 import { AvatarFrameView } from '../components/AvatarFrameView';
 import { DataPage } from './DataPage';
@@ -25,13 +35,8 @@ import { DailyPage } from './DailyPage';
 import type { SportStore } from '../sport/sportStore';
 import { formatMonthDay } from '../shared/format';
 import { businessToday } from '../model/waterGoal';
-import { AppAvatar, AppButton, IconBadge, Pill, Segmented, Surface, UIText } from '../ui/primitives';
+import { AppAvatar, AppButton, IconBadge, Pill, Surface, UIText } from '../ui/primitives';
 import { palette, radius, shadow, space, useTheme } from '../ui/theme';
-
-const CATEGORY_OPTIONS: { key: Category; label: string; icon: string }[] = [
-  { key: 'health', label: '生活', icon: '🏡' },
-  { key: 'learning', label: '英语', icon: '📖' }
-];
 
 export interface CheckShellProps {
   store: CheckStore;
@@ -49,6 +54,8 @@ export interface CheckShellProps {
   authToken?: string;
 }
 
+type CreateState = { level: 'root' | 'child'; parentId: string };
+
 export function CheckShell({
   store,
   isGuest,
@@ -59,26 +66,25 @@ export function CheckShell({
   onExit,
   onOpenRewards,
   pointsBalance,
-  sportStore,
   onSync,
   onOpenSystem,
   authToken
 }: CheckShellProps): React.JSX.Element {
   const { feature } = useTheme();
   const [snapshot, setSnapshot] = useState<CheckSnapshot>(store.getSnapshot());
-  const [tab, setTab] = useState<Tab>('check');
-  const [category, setCategory] = useState<Category>('health');
-  const [list, setList] = useState<ListKey>('water');
-  const [englishSkill, setEnglishSkill] = useState<EnglishSkill>('reading');
+  const [tab, setTab] = useState<Tab>('lists');
   const [customPlans, setCustomPlans] = useState<CustomPlanState[]>([]);
   const [activeCustomId, setActiveCustomId] = useState('');
-  const [creatingCustomMode, setCreatingCustomMode] = useState<CustomPlanMode | null>(null);
-  const [creatingCustomLevel, setCreatingCustomLevel] = useState<'root' | 'child'>('root');
-  const [creatingChildParentId, setCreatingChildParentId] = useState('');
+  const [creating, setCreating] = useState<CreateState | null>(null);
   const [customSkill, setCustomSkill] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [enabledLists, setEnabledLists] = useState<EnabledLists>({});
   const [enabledCategories, setEnabledCategories] = useState<EnabledCategories>({});
+  const [calendarState, setCalendarState] = useState<CalendarSyncState>({ enabled: false });
+  const calendarSupported = isCalendarSyncSupported();
+
+  useEffect(() => {
+    void loadCalendarSyncState().then(setCalendarState);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = store.subscribe(setSnapshot);
@@ -94,75 +100,203 @@ export function CheckShell({
         setCustomSkill(states[0].plan.skills[0]?.name ?? '');
       }
     });
-
-    // 一次性迁移：此前版本默认全部开启，升级后统一回到「全部关闭」。
-    // 用户后续在清单管理中开启的选择会正常保留。
-    const initMenus = async (): Promise<void> => {
-      const marker = await AsyncStorage.getItem('local.menusClosedDefault.v1');
-      if (!marker) {
-        await saveEnabledLists({});
-        await saveEnabledCategories({});
-        await AsyncStorage.setItem('local.menusClosedDefault.v1', '1');
-        setEnabledLists({});
-        setEnabledCategories({});
-        return;
-      }
-      const [lists, categories] = await Promise.all([loadEnabledLists(), loadEnabledCategories()]);
-      setEnabledLists(lists);
-      setEnabledCategories(categories);
-    };
-    void initMenus();
+    void loadEnabledCategories().then(setEnabledCategories);
   }, []);
 
-  const isListEnabled = (key: ListKey): boolean => enabledLists[key] === true;
-  const isCategoryEnabled = (key: string): boolean => enabledCategories[key] === true;
-  const enabledEnglishSkills: EnglishSkill[] = ENGLISH_SKILLS.filter((item) =>
-    isCategoryEnabled(`english:${item.key}`)
-  ).map((item) => item.key);
-  const toggleCategory = (key: string, next: boolean): void => {
-    const merged = { ...enabledCategories, [key]: next };
+  const applyCalendarOutcome = (outcome: CalendarSyncOutcome): void => {
+    if (outcome.status === 'ok') {
+      setCalendarState((prev) => ({
+        ...prev,
+        lastSyncAt: outcome.at,
+        lastSummary: {
+          created: outcome.created,
+          updated: outcome.updated,
+          deleted: outcome.deleted,
+          total: outcome.total
+        },
+        lastError: undefined
+      }));
+      return;
+    }
+    if (outcome.status === 'failed') {
+      setCalendarState((prev) => ({ ...prev, lastError: outcome.message }));
+    }
+  };
+
+  const syncCalendarNow = async (): Promise<void> => {
+    applyCalendarOutcome(await runCalendarSync());
+  };
+
+  const toggleCalendarSync = (next: boolean): void => {
+    if (!calendarSupported) {
+      Alert.alert('华为日历', '当前平台不支持写入系统日历，请在 Android 手机上使用。');
+      return;
+    }
+    void (async () => {
+      if (!next) {
+        await saveCalendarSyncState({ ...calendarState, enabled: false });
+        setCalendarState((prev) => ({ ...prev, enabled: false }));
+        const deleted = await clearCalendarEvents().catch(() => 0);
+        Alert.alert('已关闭日历同步', `已清理 ${deleted} 条「checkism 待办」事件。`);
+        return;
+      }
+      await saveCalendarSyncState({ ...calendarState, enabled: true });
+      setCalendarState((prev) => ({ ...prev, enabled: true }));
+      const outcome = await runCalendarSync({ force: true });
+      if (outcome.status === 'denied') {
+        await saveCalendarSyncState({ ...calendarState, enabled: false });
+        setCalendarState((prev) => ({ ...prev, enabled: false }));
+        Alert.alert('需要日历权限', '请在系统设置的权限里允许 checkism 读写日历，再重新开启。');
+        return;
+      }
+      applyCalendarOutcome(outcome);
+      if (outcome.status === 'ok') {
+        Alert.alert('已开启', `已把 ${outcome.total} 条待办写入系统日历的「checkism 待办」。`);
+        return;
+      }
+      Alert.alert('同步失败', outcome.status === 'failed' ? outcome.message : '请稍后重试。');
+    })();
+  };
+
+  const syncCalendarManually = (): void => {
+    void (async () => {
+      const outcome = await runCalendarSync();
+      applyCalendarOutcome(outcome);
+      if (outcome.status === 'ok') {
+        Alert.alert(
+          '同步完成',
+          `当前 ${outcome.total} 条待办（新增 ${outcome.created}、更新 ${outcome.updated}、删除 ${outcome.deleted}）。`
+        );
+        return;
+      }
+      if (outcome.status === 'denied') {
+        Alert.alert('需要日历权限', '请在系统设置里允许 checkism 读写日历。');
+        return;
+      }
+      if (outcome.status === 'failed') {
+        Alert.alert('同步失败', outcome.message);
+      }
+    })();
+  };
+
+  const clearCalendarManually = (): void => {
+    Alert.alert('清除日历事件', '将删除「checkism 待办」日历里的全部事件。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '清除',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            const deleted = await clearCalendarEvents().catch(() => 0);
+            await saveCalendarSyncState({ enabled: calendarState.enabled });
+            setCalendarState((prev) => ({ ...prev, lastSyncAt: undefined, lastSummary: undefined }));
+            Alert.alert('已清除', `删除了 ${deleted} 条事件。`);
+          })();
+        }
+      }
+    ]);
+  };
+
+  const calendarLastSyncLabel = ((): string => {
+    const summary = calendarState.lastSummary;
+    if (!summary) {
+      return calendarState.lastError ? `上次失败：${calendarState.lastError}` : '';
+    }
+    const at = calendarState.lastSyncAt ? new Date(calendarState.lastSyncAt) : null;
+    const valid = at !== null && !Number.isNaN(at.getTime());
+    const time = valid
+      ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+      : '';
+    const base = `已同步 ${summary.total} 条${time ? ` · ${time}` : ''}`;
+    return calendarState.lastError ? `${base}（上次失败：${calendarState.lastError}）` : base;
+  })();
+
+  useEffect(() => {
+    if (!calendarState.enabled || !calendarSupported) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      void syncCalendarNow();
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customPlans, calendarState.enabled, calendarSupported]);
+
+  useEffect(() => {
+    if (!calendarSupported) {
+      return;
+    }
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        void runCalendarSync();
+      }
+    });
+    return () => subscription.remove();
+  }, [calendarSupported]);
+
+  const isPlanEnabled = (id: string): boolean => enabledCategories[id] !== false;
+  const enabledPlans = customPlans.filter((item) => isPlanEnabled(item.plan.id ?? ''));
+  const activePlan =
+    enabledPlans.find((item) => item.plan.id === activeCustomId) ?? enabledPlans[0] ?? null;
+  const activeSkillDef = activePlan?.plan.skills.find((item) => item.name === customSkill);
+  const activePeriod =
+    activePlan?.periodsBySkill[activeSkillDef?.name ?? ''] ??
+    activeSkillDef?.period ??
+    activePlan?.plan.period ??
+    'day';
+
+  useEffect(() => {
+    if (activePlan && activeCustomId !== activePlan.plan.id) {
+      setActiveCustomId(activePlan.plan.id ?? '');
+    }
+    if (!activePlan) {
+      return;
+    }
+    const names = activePlan.plan.skills.map((item) => item.name);
+    setCustomSkill((prev) => (names.includes(prev) ? prev : names[0] ?? ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePlan?.plan.id, activeCustomId]);
+
+  const togglePlan = (id: string, next: boolean): void => {
+    const merged = { ...enabledCategories, [id]: next };
     setEnabledCategories(merged);
     void saveEnabledCategories(merged);
+    if (!next && activeCustomId === id) {
+      const fallback = customPlans.find(
+        (item) => item.plan.id !== id && (merged[item.plan.id ?? ''] !== false)
+      );
+      setActiveCustomId(fallback?.plan.id ?? '');
+    }
   };
-  const enableCustomCategory = (id: string): void => {
-    if (!id || enabledCategories[id] === true) {
+
+  const enablePlan = (id: string): void => {
+    if (!id || enabledCategories[id] !== false) {
       return;
     }
     const merged = { ...enabledCategories, [id]: true };
     setEnabledCategories(merged);
     void saveEnabledCategories(merged);
   };
-  const enabledChecklists = (next: Category): ListKey[] =>
-    checklistsOf(next)
-      .filter((item) =>
-        item.key === 'english'
-          ? enabledEnglishSkills.length > 0
-          : isListEnabled(item.key)
-      )
-      .map((item) => item.key);
 
-  useEffect(() => {
-    if (enabledEnglishSkills.length > 0 && !enabledEnglishSkills.some((item) => item === englishSkill)) {
-      const first = enabledEnglishSkills[0];
-      if (first) {
-        setEnglishSkill(first);
-      }
-    }
-    // enabledCategories 是二级开关的持久化来源。
-  }, [enabledCategories, englishSkill]);
+  const updateCustomPlanState = (next: CustomPlanState): void => {
+    setCustomPlans((prev) => {
+      const exists = prev.some((item) => item.plan.id === next.plan.id);
+      const merged = exists
+        ? prev.map((item) => (item.plan.id === next.plan.id ? next : item))
+        : [...prev, next];
+      void saveCustomPlanStates(merged);
+      return merged;
+    });
+    setActiveCustomId(next.plan.id ?? '');
+    enablePlan(next.plan.id ?? '');
+  };
 
-  useEffect(() => {
-    const available = enabledChecklists(category);
-    if (available.length > 0 && !available.includes(list)) {
-      setList(available[0] ?? list);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, enabledLists, list]);
-
-  const toggleList = (key: ListKey, next: boolean): void => {
-    const merged = { ...enabledLists, [key]: next };
-    setEnabledLists(merged);
-    void saveEnabledLists(merged);
+  const patchCustomPlanState = (next: CustomPlanState): void => {
+    setCustomPlans((prev) => {
+      const merged = prev.map((item) => (item.plan.id === next.plan.id ? next : item));
+      void saveCustomPlanStates(merged);
+      return merged;
+    });
   };
 
   const deleteCustomPlan = (id: string): void => {
@@ -174,54 +308,6 @@ export function CheckShell({
       setCustomSkill(next[0]?.plan.skills[0]?.name ?? '');
     }
     setSettingsOpen(false);
-    if (category === 'custom' && next.length === 0) {
-      setCategory('health');
-      setList(enabledChecklists('health')[0] ?? 'water');
-    }
-  };
-
-  const updateCustomPlanState = (next: CustomPlanState): void => {
-    setCreatingCustomMode(null);
-    setCustomPlans((prev) => {
-      const exists = prev.some((item) => item.plan.id === next.plan.id);
-      const merged = exists
-        ? prev.map((item) => (item.plan.id === next.plan.id ? next : item))
-        : [...prev, next];
-      void saveCustomPlanStates(merged);
-      return merged;
-    });
-    setActiveCustomId(next.plan.id ?? '');
-    setCustomSkill(next.plan.skills[0]?.name ?? '');
-    enableCustomCategory(next.plan.id ?? '');
-    if (next.plan.mode === 'deadline') {
-      setTab('deadline');
-      setCategory('custom');
-      setList('custom');
-    } else {
-      setTab('check');
-      setCategory('custom');
-      setList('custom');
-    }
-  };
-
-  const patchCustomPlanState = (next: CustomPlanState): void => {
-    setCustomPlans((prev) => {
-      const merged = prev.map((item) => (item.plan.id === next.plan.id ? next : item));
-      void saveCustomPlanStates(merged);
-      return merged;
-    });
-  };
-
-  const startCreateCustom = (mode: CustomPlanMode, level: 'root' | 'child' = 'root'): void => {
-    const candidates = customPlans.filter((item) => (item.plan.mode ?? 'recurring') === mode);
-    setSettingsOpen(false);
-    setCreatingCustomMode(mode);
-    setCreatingCustomLevel(level);
-    setCreatingChildParentId(candidates[0]?.plan.id ?? '');
-    setActiveCustomId(level === 'child' ? candidates[0]?.plan.id ?? '' : '');
-    setCategory('custom');
-    setList('custom');
-    setTab(mode === 'deadline' ? 'deadline' : 'check');
   };
 
   const openCustomPlan = (id: string): void => {
@@ -230,71 +316,33 @@ export function CheckShell({
       return;
     }
     setSettingsOpen(false);
-    setCreatingCustomMode(null);
+    setCreating(null);
     setActiveCustomId(id);
     setCustomSkill(target.plan.skills[0]?.name ?? '');
-    setCategory('custom');
-    setList('custom');
-    setTab(target.plan.mode === 'deadline' ? 'deadline' : 'check');
+    setTab('lists');
   };
 
-  const addCustomSkill = (planId: string, rawName: string): void => {    const name = rawName.trim();
-    const target = customPlans.find((item) => item.plan.id === planId);
-    if (!name || !target || target.plan.skills.some((item) => item.name === name)) {
-      return;
-    }
-    const seriesId = `skill_${Date.now().toString(36)}`;
-    const skill: CustomSkill = {
-      name,
-      icon: '🎯',
-      unit: '次',
-      series: [
-        {
-          id: seriesId,
-          name: name,
-          desc: `完成「${name}」累计达到 {need} 次`,
-          icon: '🎯',
-          start: 1,
-          end: 5,
-          steps: 5,
-          pointsStart: 10,
-          pointsEnd: 50
-        }
-      ]
-    };
-    const rebuilt = createCustomPlanState({
-      ...target.plan,
-      skills: [...target.plan.skills, skill]
-    });
-    updateCustomPlanState({
-      ...rebuilt,
-      itemProgress: { ...rebuilt.itemProgress, ...target.itemProgress },
-      itemTargets: { ...rebuilt.itemTargets, ...target.itemTargets },
-      dailyBySkill: { ...rebuilt.dailyBySkill, ...target.dailyBySkill },
-      targetsBySkill: { ...rebuilt.targetsBySkill, ...target.targetsBySkill },
-      periodsBySkill: { ...rebuilt.periodsBySkill, ...target.periodsBySkill }
-    });
+  const startCreate = (level: 'root' | 'child', parentId?: string): void => {
+    setSettingsOpen(false);
+    setCreating({ level, parentId: parentId ?? customPlans[0]?.plan.id ?? '' });
+    setTab('lists');
   };
 
   const createCustomRootPlan = (plan: CustomPlan): void => {
     const state = createCustomPlanState(plan);
-    updateCustomPlanState(state);
-    enableCustomCategory(state.plan.id ?? '');
-    setCreatingCustomMode(null);
-    setCreatingCustomLevel('root');
-    setSettingsOpen(false);
+    setCustomPlans((prev) => {
+      const merged = [...prev, state];
+      void saveCustomPlanStates(merged);
+      return merged;
+    });
     setActiveCustomId(state.plan.id ?? '');
     setCustomSkill(state.plan.skills[0]?.name ?? '');
-    setCategory('custom');
-    setList('custom');
-    setTab(state.plan.mode === 'deadline' ? 'deadline' : 'check');
+    enablePlan(state.plan.id ?? '');
+    setCreating(null);
+    setTab('lists');
   };
 
-  const createCustomChildSkill = (planId: string, skill: CustomSkill): void => {
-    const target = customPlans.find((item) => item.plan.id === planId);
-    if (!target) {
-      return;
-    }
+  const buildSkillState = (target: CustomPlanState, skill: CustomSkill): CustomPlanState => {
     const itemProgress = { ...target.itemProgress };
     const itemTargets = { ...target.itemTargets };
     for (const series of skill.series) {
@@ -304,184 +352,165 @@ export function CheckShell({
         itemTargets[key] = itemTargets[key] ?? need;
       });
     }
-    updateCustomPlanState({
+    return {
       ...target,
       plan: { ...target.plan, skills: [...target.plan.skills, skill] },
       itemProgress,
       itemTargets
-    });
-    setCreatingCustomMode(null);
-    setCreatingCustomLevel('root');
-    setSettingsOpen(false);
-    setActiveCustomId(planId);
+    };
+  };
+
+  const createCustomChildSkill = (planId: string, skill: CustomSkill): void => {
+    const target = customPlans.find((item) => item.plan.id === planId);
+    if (!target) {
+      return;
+    }
+    const next = buildSkillState(target, skill);
+    updateCustomPlanState(next);
     setCustomSkill(skill.name);
-    setCategory('custom');
-    setList('custom');
-    setTab(target.plan.mode === 'deadline' ? 'deadline' : 'check');
+    setCreating(null);
+    setTab('lists');
   };
 
-  // 切分类只回落清单，不劫持当前页签，也不丢二级记忆（NAV-03/07）。
-  const switchCategory = (next: Category): void => {
-    setCategory(next);
-    setList(enabledChecklists(next)[0] ?? checklistsOf(next)[0]?.key ?? 'water');
+  const addCustomSkill = (planId: string, rawName: string): void => {
+    const name = rawName.trim();
+    const target = customPlans.find((item) => item.plan.id === planId);
+    if (!name || !target || target.plan.skills.some((item) => item.name === name)) {
+      return;
+    }
+    const seriesId = `skill_${Date.now().toString(36)}`;
+    const skill: CustomSkill = {
+      name,
+      icon: '🎯',
+      unit: '次',
+      metric: 'exceed',
+      period: target.plan.period ?? 'day',
+      series: [
+        {
+          id: seriesId,
+          name,
+          desc: `完成「${name}」累计达到 {need} 次`,
+          icon: '🎯',
+          start: 1,
+          end: 5,
+          steps: 5,
+          pointsStart: 10,
+          pointsEnd: 50,
+          object: name,
+          method: '先完成一次，再记录并复盘',
+          actions: ['完成 1 次', '记录完成情况', '复盘 1 个问题'],
+          verify: '完成 1 次并留下记录'
+        }
+      ]
+    };
+    const next = buildSkillState(target, skill);
+    updateCustomPlanState(next);
+    setActiveCustomId(planId);
+    setCustomSkill(name);
+    setSettingsOpen(false);
+    setTab('lists');
   };
-  const today = businessToday();
-  const activeCustomMode: CustomPlanMode = tab === 'deadline' ? 'deadline' : 'recurring';
-  const enabledCustomPlans = customPlans.filter((item) => isCategoryEnabled(item.plan.id ?? 'custom'));
-  const enabledDeadlinePlans = enabledCustomPlans.filter((item) => item.plan.mode === 'deadline');
-  const customPlanState =
-    creatingCustomMode === activeCustomMode
-      ? null
-      : enabledCustomPlans.find(
-          (item) => item.plan.id === activeCustomId && (item.plan.mode ?? 'recurring') === activeCustomMode
-        ) ??
-        enabledCustomPlans.find((item) => (item.plan.mode ?? 'recurring') === activeCustomMode) ??
-        null;
-  const checkPanelVisible =
-    creatingCustomMode === 'recurring' ||
-    (category === 'custom'
-      ? customPlanState !== null
-      : isCategoryEnabled(category) && enabledChecklists(category).length > 0);
-  const closedMenus = (
-    <View style={styles.menuEmpty}>
-      <IconBadge icon="☰" accent={palette.brand} size={52} />
-      <UIText variant="h2" style={{ marginTop: 14 }}>
-        所有清单已关闭
-      </UIText>
-      <UIText variant="body" tone="muted" style={{ marginTop: 6, textAlign: 'center' }}>
-        打开「清单管理」，按需开启一级分类和二级清单。
-      </UIText>
-      <AppButton
-        label="打开清单管理"
-        accent={palette.brand}
-        onPress={() => setSettingsOpen(true)}
-        style={{ marginTop: 18, alignSelf: 'stretch' }}
-      />
-    </View>
-  );
-  const isDeadlinePlan = customPlanState?.plan.mode === 'deadline';
-  const customCategoryOption = {
-    key: 'custom' as Category,
-    label: customPlanState?.plan.title ?? '新建清单',
-    icon: customPlanState?.plan.icon ?? '✨'
-  };
-  const categoryOptions: { key: Category; label: string; icon: string }[] = [
-    ...CATEGORY_OPTIONS.filter((item) => isCategoryEnabled(item.key)),
-    ...(isDeadlinePlan || !isCategoryEnabled(customPlanState?.plan.id ?? 'custom') ? [] : [customCategoryOption])
-  ];
 
-  useEffect(() => {
-    if (creatingCustomMode) {
-      return;
-    }
-    const categoryKey = category === 'custom' ? customPlanState?.plan.id ?? 'custom' : category;
-    if (isCategoryEnabled(categoryKey)) {
-      return;
-    }
-    const next: Category = isCategoryEnabled('health')
-      ? 'health'
-      : isCategoryEnabled('learning')
-        ? 'learning'
-        : 'custom';
-    setCategory(next);
-    setList(enabledChecklists(next)[0] ?? checklistsOf(next)[0]?.key ?? 'water');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabledCategories, category, customPlanState?.plan.id, creatingCustomMode]);
-  const activeChecklist = checklistOf(list);
-  const activeMetric = CHECKLIST_METRICS[activeChecklist.metric];
-  const activeSkill = ENGLISH_SKILLS.find((item) => item.key === englishSkill);
-  const customSkillDef = customPlanState?.plan.skills.find((item) => item.name === customSkill);
-  useEffect(() => {
-    if (!customPlanState) {
-      return;
-    }
-    const names = customPlanState.plan.skills.map((item) => item.name);
-    setCustomSkill((prev) => (names.includes(prev) ? prev : names[0] ?? ''));
-  }, [customPlanState?.plan.id]);
-  const headerIcon =
-    tab === 'daily'
-      ? '☀'
-      : tab === 'deadline' && !isDeadlinePlan
-        ? '⏳'
-        : list === 'english'
-          ? activeSkill?.icon ?? activeChecklist.icon
-          : list === 'custom'
-            ? customSkillDef?.icon ?? customPlanState?.plan.icon ?? activeChecklist.icon
-            : activeChecklist.icon;
-  const headerName =
-    tab === 'daily'
-      ? '今日'
-      : tab === 'deadline' && !isDeadlinePlan
-        ? '截止清单'
-        : list === 'english'
-          ? activeSkill?.label ?? activeChecklist.name
-          : list === 'custom'
-            ? customSkillDef?.name ?? customPlanState?.plan.title ?? activeChecklist.name
-            : activeChecklist.name;
-  const activeColor =
-    tab === 'daily' ? feature.custom : tab === 'deadline' && !isDeadlinePlan ? feature.custom : feature[list];
-  const isCheckTab = tab === 'check' || tab === 'deadline';
-  const goRecord = (): void => {
-    if (isDeadlinePlan) {
-      setCategory('custom');
-      setList('custom');
-      setTab('deadline');
-      return;
-    }
-    setTab('check');
-  };
   const switchTab = (next: Tab): void => {
-    if (next === 'daily') {
-      setCreatingCustomMode(null);
-      setTab('daily');
-      return;
-    }
-    if (next === 'deadline') {
-      setCreatingCustomMode(null);
-      setCategory('custom');
-      setList('custom');
-      setTab('deadline');
-      return;
-    }
-    if (next === 'check') {
-      setCreatingCustomMode(null);
-      if (list === 'custom' && isDeadlinePlan) {
-        setCategory('health');
-        setList(enabledChecklists('health')[0] ?? 'water');
-      }
+    if (next === 'lists') {
+      setCreating(null);
     }
     setTab(next);
   };
-  const panels = panelsOf(list);
-  useEffect(() => {
-    if (tab === 'check' && category === 'custom' && isDeadlinePlan) {
-      setTab('deadline');
-    }
-  }, [tab, category, isDeadlinePlan]);
-  const context = {
-    snapshot,
-    store,
-    sportStore,
-    isGuest,
-    englishSkill,
-    enabledEnglishSkills,
-    onChangeEnglishSkill: setEnglishSkill,
-    customPlanState,
-    onChangeCustomPlanState: updateCustomPlanState,
-    customMode: activeCustomMode,
-    customSkill,
-    onChangeCustomSkill: setCustomSkill,
-    authToken,
-    onOpenProfile: () => setTab('profile'),
-    onGoRecord: goRecord
-  };
+  const goRecord = (): void => setTab('lists');
+
+  const today = businessToday();
+  const openPlan = activePlan;
+  const headerIcon =
+    tab === 'daily'
+      ? '☀'
+      : tab === 'data'
+        ? '▤'
+        : tab === 'profile'
+          ? '◉'
+          : creating
+            ? '✨'
+            : openPlan?.plan.icon ?? '✨';
+  const headerName =
+    tab === 'daily'
+      ? '今日'
+      : tab === 'data'
+        ? '洞察'
+        : tab === 'profile'
+          ? '我的'
+          : creating
+            ? creating.level === 'root'
+              ? '新建清单'
+              : '新建二级清单'
+            : openPlan?.plan.title ?? '清单';
+  const headerSubtitle =
+    tab === 'daily'
+      ? '按清单汇总今日事项'
+      : tab === 'lists'
+        ? creating
+          ? '统一模板 · 四种类型 · 可选截止日期'
+          : openPlan
+            ? `${customPlanMetricLabel(openPlan.plan.metric)} · ${customPeriodLabel(activePeriod)}`
+            : '统一清单'
+        : '';
+  const listsEmpty = customPlans.length === 0;
+  const allClosed = !listsEmpty && enabledPlans.length === 0;
+
+  const emptyState = listsEmpty ? (
+    <PageLikeScroll>
+      <Surface tone="soft" style={styles.emptyCard}>
+        <IconBadge icon="✨" accent={feature.custom.main} size={52} />
+        <UIText variant="h2" style={{ marginTop: 14 }}>
+          还没有清单
+        </UIText>
+        <UIText variant="body" tone="muted" align="center" style={{ marginTop: 6, lineHeight: 21 }}>
+          所有清单使用同一套模板：{'\n'}超过 / 限额 / 单一完成 / 多形式，{'\n'}可设按天/周/月周期与可选截止日期。
+        </UIText>
+        <AppButton
+          label="＋ 新建清单"
+          accent={feature.custom.main}
+          onPress={() => startCreate('root')}
+          fullWidth
+          style={{ marginTop: 18 }}
+        />
+        <AppButton
+          label="打开清单管理"
+          variant="ghost"
+          accent={feature.custom.main}
+          onPress={() => setSettingsOpen(true)}
+          fullWidth
+          style={{ marginTop: 8 }}
+        />
+      </Surface>
+    </PageLikeScroll>
+  ) : null;
+
+  const closedState = allClosed ? (
+    <PageLikeScroll>
+      <Surface tone="soft" style={styles.emptyCard}>
+        <IconBadge icon="☰" accent={palette.brand} size={52} />
+        <UIText variant="h2" style={{ marginTop: 14 }}>
+          所有清单已关闭
+        </UIText>
+        <UIText variant="body" tone="muted" align="center" style={{ marginTop: 6 }}>
+          打开「清单管理」，开启需要的清单。
+        </UIText>
+        <AppButton
+          label="打开清单管理"
+          accent={palette.brand}
+          onPress={() => setSettingsOpen(true)}
+          style={{ marginTop: 18, alignSelf: 'stretch' }}
+        />
+      </Surface>
+    </PageLikeScroll>
+  ) : null;
 
   return (
     <View style={styles.root}>
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <IconBadge icon={headerIcon} accent={activeColor.main} size={28} />
-          <UIText variant="h2" style={{ fontSize: 18, lineHeight: 22 }}>
+          <IconBadge icon={headerIcon} accent={feature.custom.main} size={28} />
+          <UIText variant="h2" style={{ fontSize: 18, lineHeight: 22 }} numberOfLines={1}>
             {headerName}
           </UIText>
         </View>
@@ -516,71 +545,18 @@ export function CheckShell({
         </View>
       </View>
 
-      {isCheckTab || tab === 'daily' ? (
+      {tab === 'lists' || tab === 'daily' ? (
         <View style={styles.dateRow}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <UIText variant="h1" numberOfLines={1}>
               {formatMonthDay(today)}
             </UIText>
-            <UIText
-              variant="caption"
-              color={tab === 'daily' ? feature.custom.main : activeMetric.color}
-              style={{ marginTop: 3, fontWeight: '700' }}
-            >
-              {tab === 'daily'
-                ? '按二级清单汇总今日事项'
-                : creatingCustomMode
-                  ? creatingCustomMode === 'deadline'
-                    ? '新建截止性清单'
-                    : '新建重复性清单'
-                  : `${activeMetric.label} · ${activeMetric.hint}`}
+            <UIText variant="caption" color={feature.custom.main} style={{ marginTop: 3, fontWeight: '700' }}>
+              {headerSubtitle}
             </UIText>
           </View>
           <Pill label={isGuest ? '游客' : '已登录'} accent={isGuest ? palette.muted : palette.success} dot />
         </View>
-      ) : null}
-
-      {tab === 'check' && !creatingCustomMode ? (
-        <>
-          <Segmented
-            options={categoryOptions}
-            value={category}
-            onChange={switchCategory}
-            accent={palette.brand}
-            style={styles.category}
-          />
-          {category === 'health' ? (
-          <View style={styles.listRow}>
-            {checklistsOf(category).filter((item) => isListEnabled(item.key)).map((item) => {
-              const color = feature[item.key];
-              const active = item.key === list;
-              return (
-                <Pressable
-                  key={item.key}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.name}
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setList(item.key)}
-                  style={[
-                    styles.listCard,
-                    active && { backgroundColor: color.wash, borderColor: `${color.main}70` }
-                  ]}
-                >
-                  <IconBadge icon={item.icon} accent={color.main} size={28} />
-                  <UIText
-                    variant="bodyStrong"
-                    color={active ? color.deep : palette.ink}
-                    style={{ fontSize: 14 }}
-                  >
-                    {item.name}
-                  </UIText>
-                  {active ? <View style={[styles.activeDot, { backgroundColor: color.main }]} /> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-          ) : null}
-        </>
       ) : null}
 
       {snapshot.errorMessage ? (
@@ -589,9 +565,7 @@ export function CheckShell({
             tone="soft"
             style={[styles.banner, { borderColor: `${palette.danger}33`, backgroundColor: palette.dangerTint }]}
           >
-            <UIText variant="small" color={palette.danger}>
-              {snapshot.errorMessage}
-            </UIText>
+            <UIText variant="small" color={palette.danger}>{snapshot.errorMessage}</UIText>
           </Surface>
         </View>
       ) : null}
@@ -601,203 +575,126 @@ export function CheckShell({
             tone="soft"
             style={[styles.banner, { borderColor: `${palette.success}33`, backgroundColor: palette.successTint }]}
           >
-            <UIText variant="small" color={palette.success}>
-              {snapshot.notice}
-            </UIText>
+            <UIText variant="small" color={palette.success}>{snapshot.notice}</UIText>
           </Surface>
         </View>
       ) : null}
 
       <View style={styles.body}>
-        {tab === 'deadline' && enabledDeadlinePlans.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.deadlinePlanRow}
-            style={styles.deadlinePlanScroll}
-          >
-            {customPlans
-              .filter((item) => item.plan.mode === 'deadline' && isCategoryEnabled(item.plan.id ?? 'custom'))
-              .map((item) => {
-                const active = item.plan.id === customPlanState?.plan.id;
-                const archived = Boolean(item.plan.archivedAt);
-                return (
+        {tab === 'lists' ? (
+          creating?.level === 'root' ? (
+            <RootCreatePanel
+              authToken={authToken}
+              isGuest={isGuest}
+              onNeedLogin={() => setTab('profile')}
+              onCreate={createCustomRootPlan}
+              onCancel={() => setCreating(null)}
+            />
+          ) : creating?.level === 'child' ? (
+            <ChildCreatePanel
+              plans={customPlans}
+              parentId={creating.parentId}
+              authToken={authToken}
+              isGuest={isGuest}
+              onNeedLogin={() => setTab('profile')}
+              onSelectParent={(id) => setCreating((prev) => (prev ? { ...prev, parentId: id } : prev))}
+              onCreate={createCustomChildSkill}
+              onCancel={() => setCreating(null)}
+            />
+          ) : (
+            <>
+              {enabledPlans.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.planScroll}
+                  contentContainerStyle={styles.planRow}
+                >
+                  {enabledPlans.map((item) => {
+                    const active = item.plan.id === openPlan?.plan.id;
+                    return (
+                      <Pressable
+                        key={item.plan.id ?? item.plan.title}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => {
+                          setActiveCustomId(item.plan.id ?? '');
+                          setCustomSkill(item.plan.skills[0]?.name ?? '');
+                        }}
+                        style={[
+                          styles.planChip,
+                          active && { borderColor: palette.brand, backgroundColor: palette.brandTint }
+                        ]}
+                      >
+                        <UIText variant="caption">{item.plan.icon}</UIText>
+                        <View style={{ minWidth: 0 }}>
+                          <UIText
+                            variant="caption"
+                            numberOfLines={1}
+                            style={{ maxWidth: 136, fontWeight: active ? '700' : '500' }}
+                          >
+                            {item.plan.title}
+                          </UIText>
+                          <UIText variant="caption" tone="faint" style={{ fontSize: 10 }}>
+                            {customPlanMetricLabel(item.plan.metric)}
+                            {item.plan.deadline ? ` · 截止 ${item.plan.deadline}` : ''}
+                          </UIText>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
                   <Pressable
-                    key={item.plan.id ?? item.plan.title}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => {
-                      setCreatingCustomMode(null);
-                      setActiveCustomId(item.plan.id ?? '');
-                      setCategory('custom');
-                      setList('custom');
-                    }}
-                    style={[
-                      styles.deadlinePlanChip,
-                      active && { borderColor: palette.brand, backgroundColor: palette.brandTint },
-                      archived && { opacity: 0.58 }
-                    ]}
+                    accessibilityLabel="新建清单"
+                    onPress={() => startCreate('root')}
+                    style={styles.planAddChip}
                   >
-                    <UIText variant="caption">{archived ? '◷' : '↻'}</UIText>
-                    <View style={{ minWidth: 0 }}>
-                      <UIText variant="caption" numberOfLines={1} style={{ maxWidth: 130, fontWeight: active ? '700' : '500' }}>
-                        {item.plan.title}
-                      </UIText>
-                      <UIText variant="caption" tone="faint" style={{ fontSize: 10 }}>
-                        {item.plan.deadline ? `截止 ${item.plan.deadline}` : '未设截止日期'}
-                      </UIText>
-                    </View>
-                    {archived ? (
-                      <UIText variant="caption" tone="faint">已归档</UIText>
-                    ) : null}
+                    <UIText variant="caption" color={palette.brand} style={{ fontWeight: '800' }}>＋ 新清单</UIText>
                   </Pressable>
-                );
-              })}
-          </ScrollView>
-        ) : null}
-        {tab === 'check' ? (
-          creatingCustomMode && creatingCustomLevel === 'root' ? (
-            <RootCreatePanel
-              mode={creatingCustomMode}
-              authToken={authToken}
-              isGuest={isGuest}
-              onCreate={createCustomRootPlan}
-              onCancel={() => {
-                setCreatingCustomMode(null);
-                setCreatingCustomLevel('root');
-              }}
-            />
-          ) : creatingCustomMode && creatingCustomLevel === 'child' ? (
-            <ChildCreatePanel
-              plans={customPlans.filter((item) => (item.plan.mode ?? 'recurring') === creatingCustomMode)}
-              parentId={creatingChildParentId}
-              mode={creatingCustomMode}
-              parentDeadline={customPlans.find((item) => item.plan.id === creatingChildParentId)?.plan.deadline}
-              onChangeParentDeadline={(value) => {
-                const parent = customPlans.find((item) => item.plan.id === creatingChildParentId);
-                if (parent) {
-                  patchCustomPlanState({ ...parent, plan: { ...parent.plan, deadline: value } });
-                }
-              }}
-              authToken={authToken}
-              isGuest={isGuest}
-              onSelectParent={setCreatingChildParentId}
-              onCreate={createCustomChildSkill}
-              onCancel={() => {
-                setCreatingCustomMode(null);
-                setCreatingCustomLevel('root');
-                setActiveCustomId(creatingChildParentId);
-              }}
-            />
-          ) : checkPanelVisible ? (
-            panels.Today(context)
-          ) : (
-            closedMenus
+                </ScrollView>
+              ) : null}
+              {openPlan ? (
+                <CustomPanel
+                  tab="today"
+                  state={openPlan}
+                  onChangeState={updateCustomPlanState}
+                  skill={customSkill}
+                  onChangeSkill={setCustomSkill}
+                  authToken={authToken}
+                  isGuest={isGuest}
+                  onNeedLogin={() => setTab('profile')}
+                />
+              ) : (
+                emptyState ?? closedState
+              )}
+            </>
           )
         ) : null}
-        {tab === 'deadline' ? (
-          creatingCustomMode === 'deadline' && creatingCustomLevel === 'root' ? (
-            <RootCreatePanel
-              mode="deadline"
-              authToken={authToken}
-              isGuest={isGuest}
-              onCreate={createCustomRootPlan}
-              onCancel={() => {
-                setCreatingCustomMode(null);
-                setCreatingCustomLevel('root');
-              }}
-            />
-          ) : creatingCustomMode === 'deadline' && creatingCustomLevel === 'child' ? (
-            <ChildCreatePanel
-              plans={customPlans.filter((item) => (item.plan.mode ?? 'recurring') === 'deadline')}
-              parentId={creatingChildParentId}
-              mode="deadline"
-              parentDeadline={customPlans.find((item) => item.plan.id === creatingChildParentId)?.plan.deadline}
-              onChangeParentDeadline={(value) => {
-                const parent = customPlans.find((item) => item.plan.id === creatingChildParentId);
-                if (parent) {
-                  patchCustomPlanState({ ...parent, plan: { ...parent.plan, deadline: value } });
-                }
-              }}
-              authToken={authToken}
-              isGuest={isGuest}
-              onSelectParent={setCreatingChildParentId}
-              onCreate={createCustomChildSkill}
-              onCancel={() => {
-                setCreatingCustomMode(null);
-                setCreatingCustomLevel('root');
-                setActiveCustomId(creatingChildParentId);
-              }}
-            />
-          ) : creatingCustomMode === 'deadline' || enabledDeadlinePlans.length > 0 ? (
-            panels.Today(context)
-          ) : (
-            <View style={styles.deadlineEmpty}>
-              <IconBadge icon="◷" accent={palette.brand} size={52} />
-              <UIText variant="h2" style={{ marginTop: 14 }}>
-                当前没有启用的截止清单
-              </UIText>
-              <UIText variant="body" tone="muted" style={{ marginTop: 6, textAlign: 'center' }}>
-                截止清单的开关、创建和删除都在「清单管理」中完成。
-              </UIText>
-              <AppButton
-                label="打开清单管理"
-                accent={palette.brand}
-                onPress={() => setSettingsOpen(true)}
-                style={{ marginTop: 18, alignSelf: 'stretch' }}
-              />
-            </View>
-          )
-        ) : null}
+
         {tab === 'daily' ? (
           <DailyPage
-            plans={enabledCustomPlans}
-            water={snapshot}
-            enabledLists={[
-              ...(isCategoryEnabled('health') ? enabledChecklists('health') : []),
-              ...(isCategoryEnabled('learning') ? enabledChecklists('learning') : [])
-            ]}
-            enabledEnglishSkills={enabledEnglishSkills}
+            plans={enabledPlans}
             onChangePlan={updateCustomPlanState}
-            onOpenList={(key) => {
-              setCreatingCustomMode(null);
-              if (key === 'english') {
-                setCategory('learning');
-                setList('english');
-              } else {
-                setCategory('health');
-                setList(key);
-              }
-              setTab('check');
-            }}
-            onOpenRepeat={() => switchTab('check')}
-            onOpenDeadline={() => switchTab('deadline')}
             onOpenSettings={() => setSettingsOpen(true)}
           />
         ) : null}
+
         {tab === 'data' ? (
-          checkPanelVisible ? (
+          openPlan ? (
             <DataPage
-              checklist={list}
-              isGuest={isGuest}
-              englishSkill={englishSkill}
-              enabledEnglishSkills={enabledEnglishSkills}
-              onChangeEnglishSkill={setEnglishSkill}
-              customPlanState={customPlanState}
-              onChangeCustomPlanState={updateCustomPlanState}
-              customMode={activeCustomMode}
-              customSkill={customSkill}
-              onChangeCustomSkill={setCustomSkill}
+              state={openPlan}
+              onChangeState={patchCustomPlanState}
+              skill={customSkill}
+              onChangeSkill={setCustomSkill}
               authToken={authToken}
-              waterSnapshot={snapshot}
-              waterStore={store}
-              sportStore={sportStore}
+              isGuest={isGuest}
               onGoRecord={goRecord}
             />
           ) : (
-            closedMenus
+            emptyState ?? closedState
           )
         ) : null}
+
         {tab === 'profile' ? (
           <ProfilePanel
             snapshot={snapshot}
@@ -811,6 +708,14 @@ export function CheckShell({
             onOpenRewards={onOpenRewards}
             onSync={onSync}
             onOpenSystem={onOpenSystem}
+            calendar={{
+              enabled: calendarState.enabled,
+              supported: calendarSupported,
+              lastSyncLabel: calendarLastSyncLabel
+            }}
+            onToggleCalendar={toggleCalendarSync}
+            onSyncCalendar={syncCalendarManually}
+            onClearCalendar={clearCalendarManually}
           />
         ) : null}
       </View>
@@ -818,8 +723,7 @@ export function CheckShell({
       <View style={styles.tabs} testID="bottom-tabs">
         {(
           [
-            ['check', '重复', '↻'],
-            ['deadline', '截止', '◷'],
+            ['lists', '清单', '☰'],
             ['daily', '今日', '☀'],
             ['data', '洞察', '▤'],
             ['profile', '我的', '◉']
@@ -839,7 +743,11 @@ export function CheckShell({
                   {glyph}
                 </UIText>
               </View>
-              <UIText variant="caption" color={active ? palette.brand : palette.muted} style={{ fontWeight: active ? '700' : '500' }}>
+              <UIText
+                variant="caption"
+                color={active ? palette.brand : palette.muted}
+                style={{ fontWeight: active ? '700' : '500' }}
+              >
                 {label}
               </UIText>
             </Pressable>
@@ -849,21 +757,22 @@ export function CheckShell({
 
       {settingsOpen ? (
         <CheckSettingsPanel
-          enabled={enabledLists}
-          enabledCategories={enabledCategories}
-          customPlans={customPlans}
-          mode={activeCustomMode}
-          onToggle={toggleList}
-          onToggleCategory={toggleCategory}
-          onOpenCustom={openCustomPlan}
-          onDeleteCustom={deleteCustomPlan}
-          onCreateCustom={startCreateCustom}
-          onAddCustomSkill={addCustomSkill}
+          plans={customPlans}
+          enabled={enabledCategories}
+          onToggle={togglePlan}
+          onOpen={openCustomPlan}
+          onDelete={deleteCustomPlan}
+          onCreate={startCreate}
+          onAddSkill={addCustomSkill}
           onClose={() => setSettingsOpen(false)}
         />
       ) : null}
     </View>
   );
+}
+
+function PageLikeScroll({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.emptyScroll}>{children}</ScrollView>;
 }
 
 const styles = StyleSheet.create({
@@ -876,7 +785,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 4
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1, minWidth: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   settingsButton: {
     width: 30,
@@ -905,47 +814,12 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 2
   },
-  category: { marginHorizontal: space.xl, marginTop: 12 },
-  listRow: {
-    marginTop: 12,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8
-  },
-  listCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 20,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
-    ...shadow.card
-  },
-  activeDot: { width: 7, height: 7, borderRadius: 4 },
   bannerWrap: { paddingHorizontal: space.xl, paddingTop: 10 },
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
   body: { flex: 1, minHeight: 0, marginTop: 6 },
-  deadlineEmpty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.xl,
-    paddingVertical: 32
-  },
-  menuEmpty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.xl,
-    paddingVertical: 32
-  },
-  deadlinePlanScroll: { flexGrow: 0, marginBottom: 6 },
-  deadlinePlanRow: { paddingHorizontal: space.xl, gap: 7, paddingVertical: 2 },
-  deadlinePlanChip: {
+  planScroll: { flexGrow: 0, marginBottom: 6 },
+  planRow: { paddingHorizontal: space.xl, gap: 7, paddingVertical: 2 },
+  planChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -956,6 +830,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6
   },
+  planAddChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: `${palette.brand}66`,
+    backgroundColor: `${palette.brand}0D`,
+    borderRadius: radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 6
+  },
+  emptyScroll: { paddingHorizontal: space.xl, paddingTop: 30, paddingBottom: 30 },
+  emptyCard: { alignItems: 'center', paddingVertical: 30 },
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',
