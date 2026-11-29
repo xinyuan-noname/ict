@@ -23,7 +23,26 @@ import {
 } from '../../ui/primitives';
 import { palette, radius, useTheme } from '../../ui/theme';
 
-const QUICK_AMOUNTS = [5, 10, 20, 28];
+function formatQuickAmount(cents: number): string {
+  const yuan = cents / 100;
+  return Number.isInteger(yuan) ? String(yuan) : yuan.toFixed(2);
+}
+
+function recentAmounts(records: ExpenseRecord[]): number[] {
+  const seen = new Set<number>();
+  const result: number[] = [];
+  for (const record of records) {
+    if (record.amountCents <= 0 || seen.has(record.amountCents)) {
+      continue;
+    }
+    seen.add(record.amountCents);
+    result.push(record.amountCents);
+    if (result.length === 5) {
+      break;
+    }
+  }
+  return result;
+}
 
 function amountFromInput(value: string): number {
   const number = Number(value);
@@ -52,6 +71,10 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
     void loadExpenseData().then((next) => {
       setData(next);
       setBudgetDraft(formatYuan(next.budgetCents));
+      const latest = next.records[0];
+      if (latest) {
+        setAmount(formatQuickAmount(latest.amountCents));
+      }
       setLoaded(true);
     });
   }, []);
@@ -61,6 +84,8 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
   const todaySpent = todayRecords.reduce((sum, record) => sum + record.amountCents, 0);
   const remaining = data.budgetCents - todaySpent;
   const ratio = Math.min(1, todaySpent / Math.max(1, data.budgetCents));
+  const recent = recentAmounts(data.records);
+  const quickChips = recent.length > 0 ? recent : [DEFAULT_EXPENSE_BUDGET_CENTS];
 
   const persist = (next: ExpenseData): void => {
     setData(next);
@@ -221,7 +246,11 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
         ) : null}
       </Surface>
 
-      <SectionHeader title="记一笔" caption="默认金额 28 元，可按实际修改" style={{ marginTop: 22 }} />
+      <SectionHeader
+        title="记一笔"
+        caption={recent.length > 0 ? '快速选择最近 5 次金额，也可手动输入' : '输入金额，首次默认 28 元'}
+        style={{ marginTop: 22 }}
+      />
       <Surface>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
@@ -247,18 +276,22 @@ export function ExpensePanel({ tab }: { tab: 'today' | 'stats' }): React.JSX.Ele
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 7, marginTop: 10 }}>
-          {QUICK_AMOUNTS.map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="button"
-              onPress={() => setAmount(String(value))}
-              style={[styles.quick, amount === String(value) && { borderColor: expense.main, backgroundColor: expense.tint }]}
-            >
-              <UIText variant="caption" color={amount === String(value) ? expense.deep : palette.muted}>
-                ¥{value}
-              </UIText>
-            </Pressable>
-          ))}
+          {quickChips.map((cents) => {
+            const value = formatQuickAmount(cents);
+            const active = amount === value;
+            return (
+              <Pressable
+                key={cents}
+                accessibilityRole="button"
+                onPress={() => setAmount(value)}
+                style={[styles.quick, active && { borderColor: expense.main, backgroundColor: expense.tint }]}
+              >
+                <UIText variant="caption" color={active ? expense.deep : palette.muted}>
+                  ¥{value}
+                </UIText>
+              </Pressable>
+            );
+          })}
         </View>
         {error ? (
           <UIText variant="caption" color={palette.danger} style={{ marginTop: 8 }}>{error}</UIText>
