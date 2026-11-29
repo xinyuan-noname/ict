@@ -11,6 +11,7 @@ const API = new CustomPlanApi();
 export interface ChildCreatePanelProps {
   plans: CustomPlanState[];
   parentId: string;
+  mode: 'recurring' | 'deadline';
   authToken?: string;
   isGuest: boolean;
   onSelectParent: (id: string) => void;
@@ -57,6 +58,7 @@ function buildSkill(
 export function ChildCreatePanel({
   plans,
   parentId,
+  mode,
   authToken,
   isGuest,
   onSelectParent,
@@ -95,7 +97,7 @@ export function ChildCreatePanel({
       const result = await API.generate(
         authToken ?? '',
         need.trim() || `为「${title}」规划一个${metric === 'limit' ? '限额' : metric === 'exceed' ? '超过' : '完成'}型清单，单位是${unit.trim() || '次'}。`,
-        'recurring'
+        mode
       );
       const generated = result.plan.skills[0];
       onCreate(
@@ -114,7 +116,7 @@ export function ChildCreatePanel({
       <Surface>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <UIText variant="h2">新建二级清单</UIText>
+            <UIText variant="h2">{mode === 'deadline' ? '新建截止性二级清单' : '新建重复性二级清单'}</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
               先选一级清单，再选择类型并让 AI 规划条目。
             </UIText>

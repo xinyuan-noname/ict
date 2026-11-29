@@ -205,11 +205,12 @@ export function CheckShell({
   };
 
   const startCreateCustom = (mode: CustomPlanMode, level: 'root' | 'child' = 'root'): void => {
+    const candidates = customPlans.filter((item) => (item.plan.mode ?? 'recurring') === mode);
     setSettingsOpen(false);
     setCreatingCustomMode(mode);
     setCreatingCustomLevel(level);
-    setCreatingChildParentId(customPlans[0]?.plan.id ?? '');
-    setActiveCustomId(level === 'child' ? customPlans[0]?.plan.id ?? '' : '');
+    setCreatingChildParentId(candidates[0]?.plan.id ?? '');
+    setActiveCustomId(level === 'child' ? candidates[0]?.plan.id ?? '' : '');
     setCategory('custom');
     setList('custom');
     setTab(mode === 'deadline' ? 'deadline' : 'check');
@@ -278,7 +279,7 @@ export function CheckShell({
     setCustomSkill(state.plan.skills[0]?.name ?? '');
     setCategory('custom');
     setList('custom');
-    setTab('check');
+    setTab(state.plan.mode === 'deadline' ? 'deadline' : 'check');
   };
 
   const createCustomChildSkill = (planId: string, skill: CustomSkill): void => {
@@ -308,7 +309,7 @@ export function CheckShell({
     setCustomSkill(skill.name);
     setCategory('custom');
     setList('custom');
-    setTab('check');
+    setTab(target.plan.mode === 'deadline' ? 'deadline' : 'check');
   };
 
   // 切分类只回落清单，不劫持当前页签，也不丢二级记忆（NAV-03/07）。
@@ -644,6 +645,7 @@ export function CheckShell({
         {tab === 'check' ? (
           creatingCustomMode && creatingCustomLevel === 'root' ? (
             <RootCreatePanel
+              mode={creatingCustomMode}
               authToken={authToken}
               isGuest={isGuest}
               onCreate={createCustomRootPlan}
@@ -654,8 +656,9 @@ export function CheckShell({
             />
           ) : creatingCustomMode && creatingCustomLevel === 'child' ? (
             <ChildCreatePanel
-              plans={customPlans}
+              plans={customPlans.filter((item) => (item.plan.mode ?? 'recurring') === creatingCustomMode)}
               parentId={creatingChildParentId}
+              mode={creatingCustomMode}
               authToken={authToken}
               isGuest={isGuest}
               onSelectParent={setCreatingChildParentId}
@@ -673,7 +676,33 @@ export function CheckShell({
           )
         ) : null}
         {tab === 'deadline' ? (
-          creatingCustomMode === 'deadline' || enabledDeadlinePlans.length > 0 ? (
+          creatingCustomMode === 'deadline' && creatingCustomLevel === 'root' ? (
+            <RootCreatePanel
+              mode="deadline"
+              authToken={authToken}
+              isGuest={isGuest}
+              onCreate={createCustomRootPlan}
+              onCancel={() => {
+                setCreatingCustomMode(null);
+                setCreatingCustomLevel('root');
+              }}
+            />
+          ) : creatingCustomMode === 'deadline' && creatingCustomLevel === 'child' ? (
+            <ChildCreatePanel
+              plans={customPlans.filter((item) => (item.plan.mode ?? 'recurring') === 'deadline')}
+              parentId={creatingChildParentId}
+              mode="deadline"
+              authToken={authToken}
+              isGuest={isGuest}
+              onSelectParent={setCreatingChildParentId}
+              onCreate={createCustomChildSkill}
+              onCancel={() => {
+                setCreatingCustomMode(null);
+                setCreatingCustomLevel('root');
+                setActiveCustomId(creatingChildParentId);
+              }}
+            />
+          ) : creatingCustomMode === 'deadline' || enabledDeadlinePlans.length > 0 ? (
             panels.Today(context)
           ) : (
             <View style={styles.deadlineEmpty}>

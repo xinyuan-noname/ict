@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { CustomPlanApi } from '../../api/customPlanApi';
-import type { CustomPlan } from '../../model/customPlan';
+import type { CustomPlan, CustomPlanMode } from '../../model/customPlan';
 import { AppButton, PageScroll, Surface, UIText } from '../../ui/primitives';
 import { palette, radius, useTheme } from '../../ui/theme';
 
 const API = new CustomPlanApi();
 
 export interface RootCreatePanelProps {
+  mode: CustomPlanMode;
   authToken?: string;
   isGuest: boolean;
   onNeedLogin?: () => void;
@@ -16,6 +17,7 @@ export interface RootCreatePanelProps {
 }
 
 export function RootCreatePanel({
+  mode,
   authToken,
   isGuest,
   onNeedLogin,
@@ -25,6 +27,7 @@ export function RootCreatePanel({
   const { feature } = useTheme();
   const [title, setTitle] = useState('');
   const [need, setNeed] = useState('');
+  const [deadline, setDeadline] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -37,7 +40,8 @@ export function RootCreatePanel({
       title: name,
       icon: '📋',
       description: '一级清单',
-      mode: 'recurring',
+      mode,
+      deadline: mode === 'deadline' ? deadline.trim() || undefined : undefined,
       skills: []
     });
   };
@@ -57,14 +61,16 @@ export function RootCreatePanel({
       const result = await API.generate(
         authToken ?? '',
         need.trim() || `围绕「${name}」制定一份可执行的清单规划。`,
-        'recurring'
+        mode === 'deadline' ? 'deadline' : 'recurring',
+        mode === 'deadline' ? deadline.trim() || undefined : undefined
       );
       onCreate({
         ...result.plan,
         title: name,
         icon: '📋',
         description: need.trim() || result.plan.description,
-        mode: 'recurring'
+        mode,
+        deadline: mode === 'deadline' ? deadline.trim() || result.plan.deadline : undefined
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : '生成失败，请稍后重试');
@@ -78,7 +84,7 @@ export function RootCreatePanel({
       <Surface>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <UIText variant="h2">新建一级清单</UIText>
+            <UIText variant="h2">{mode === 'deadline' ? '新建截止性一级清单' : '新建重复性一级清单'}</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
               一级只负责分组，不区分类型；二级清单再选择超过 / 限额 / 完成 / 多形式。
             </UIText>
@@ -97,6 +103,19 @@ export function RootCreatePanel({
           style={styles.input}
         />
 
+        {mode === 'deadline' ? (
+          <>
+            <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>截止日期</UIText>
+            <TextInput
+              value={deadline}
+              onChangeText={setDeadline}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={palette.faint}
+              style={styles.input}
+            />
+          </>
+        ) : null}
+
         <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>AI 规划描述</UIText>
         <TextInput
           value={need}
@@ -112,7 +131,7 @@ export function RootCreatePanel({
         {error ? <UIText variant="caption" color={palette.danger} style={{ marginTop: 8 }}>{error}</UIText> : null}
 
         <AppButton
-          label={busy ? '正在规划…' : 'AI 生成一级清单'}
+          label={busy ? '正在规划…' : mode === 'deadline' ? 'AI 生成截止性一级清单' : 'AI 生成一级清单'}
           fullWidth
           accent={feature.custom.main}
           disabled={busy || !title.trim()}
