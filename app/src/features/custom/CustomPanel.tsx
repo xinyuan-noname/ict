@@ -236,7 +236,13 @@ export function CustomPanel({
     if (!previewPlan) {
       return;
     }
-    const next = createCustomPlanState(previewPlan);
+    const next = createCustomPlanState({
+      ...previewPlan,
+      skills: previewPlan.skills.map((skill) => ({
+        ...skill,
+        unit: skill.unit.trim() || '次'
+      }))
+    });
     update(next);
     const first = previewPlan.skills[0]?.name;
     if (first) {
@@ -306,6 +312,14 @@ export function CustomPanel({
     setPreviewPlan((prev) =>
       prev
         ? { ...prev, skills: prev.skills.map((skill, i) => (i === index ? { ...skill, icon } : skill)) }
+        : prev
+    );
+  };
+
+  const editPreviewSkillUnit = (index: number, unit: string): void => {
+    setPreviewPlan((prev) =>
+      prev
+        ? { ...prev, skills: prev.skills.map((skill, i) => (i === index ? { ...skill, unit } : skill)) }
         : prev
     );
   };
@@ -515,6 +529,15 @@ export function CustomPanel({
                 placeholder="二级清单标题"
                 placeholderTextColor={palette.faint}
               />
+              {previewPlan.metric !== 'completion' ? (
+                <TextInput
+                  value={previewSkill.unit}
+                  onChangeText={(unit) => editPreviewSkillUnit(skillIndex, unit)}
+                  style={[styles.dateInput, styles.previewUnitInput]}
+                  placeholder="单位"
+                  placeholderTextColor={palette.faint}
+                />
+              ) : null}
               {previewPlan.skills.length > 1 ? (
                 <Pressable accessibilityRole="button" onPress={() => removePreviewSkill(skillIndex)} style={styles.previewDelete}>
                   <UIText variant="caption" color={palette.danger}>删除</UIText>
@@ -1280,6 +1303,11 @@ const styles = StyleSheet.create({
   previewIconInput: {
     width: 46,
     paddingHorizontal: 4,
+    textAlign: 'center'
+  },
+  previewUnitInput: {
+    width: 62,
+    paddingHorizontal: 6,
     textAlign: 'center'
   },
   previewDelete: {
