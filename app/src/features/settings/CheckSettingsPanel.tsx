@@ -43,6 +43,7 @@ export function CheckSettingsPanel({
   const { feature } = useTheme();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [skillDrafts, setSkillDrafts] = useState<Record<string, string>>({});
+  const [editingPlanId, setEditingPlanId] = useState<string>('');
 
   const isEnabled = (id: string): boolean => enabled[id] !== false;
 
@@ -61,7 +62,7 @@ export function CheckSettingsPanel({
           <View style={{ flex: 1 }}>
             <UIText variant="h2">清单管理</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
-              所有清单统一模板；一级可折叠 / 可关闭
+              默认只管理开关；点「编辑」后显示编辑、删除和添加二级
             </UIText>
           </View>
           <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} style={styles.close}>
@@ -87,6 +88,7 @@ export function CheckSettingsPanel({
               const enabledPlan = isEnabled(planId);
               const draft = skillDrafts[planId] ?? '';
               const planPalette = metricPalette(plan.plan.skills[0]?.metric ?? plan.plan.metric);
+              const editingPlan = editingPlanId === planId;
               return (
                 <View
                   key={planId}
@@ -101,8 +103,8 @@ export function CheckSettingsPanel({
                       <IconBadge icon={plan.plan.icon} accent={planPalette.main} size={30} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <UIText variant="bodyStrong" numberOfLines={1}>{plan.plan.title}</UIText>
-                        <UIText variant="caption" tone="muted">
-                          {customPlanMetricLabel(plan.plan.metric)} · 周期 {customPeriodLabel(plan.plan.period)}
+                        <UIText variant="caption" tone="muted" numberOfLines={1}>
+                          {customPlanMetricLabel(plan.plan.metric)} · {customPeriodLabel(plan.plan.period)}
                           {plan.plan.deadline ? ` · 截止 ${plan.plan.deadline}` : ''}
                         </UIText>
                       </View>
@@ -115,6 +117,18 @@ export function CheckSettingsPanel({
                       style={{ paddingHorizontal: 4, paddingVertical: 8 }}
                     >
                       <UIText variant="caption" tone="muted">{open ? '▾' : '▸'}</UIText>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setEditingPlanId(editingPlan ? '' : planId);
+                        setExpanded((prev) => ({ ...prev, [planId]: true }));
+                      }}
+                      style={styles.editModeButton}
+                    >
+                      <UIText variant="caption" color={editingPlan ? palette.danger : feature.custom.deep} style={{ fontWeight: '700' }}>
+                        {editingPlan ? '完成' : '编辑'}
+                      </UIText>
                     </Pressable>
                     <Switch
                       value={enabledPlan}
@@ -141,25 +155,29 @@ export function CheckSettingsPanel({
                               </UIText>
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                              <Pressable
-                                accessibilityRole="button"
-                                onPress={() => onEditSkill(planId, skill.name)}
-                                hitSlop={6}
-                              >
-                                <UIText variant="caption" color={skillPalette.main} style={{ fontWeight: '700' }}>编辑</UIText>
-                              </Pressable>
-                              <Pressable
-                                accessibilityRole="button"
-                                onPress={() =>
-                                  Alert.alert('删除二级清单', `删除「${skill.name}」后，它的记录也会一并清除。`, [
-                                    { text: '取消', style: 'cancel' },
-                                    { text: '删除', style: 'destructive', onPress: () => onDeleteSkill(planId, skill.name) }
-                                  ])
-                                }
-                                hitSlop={6}
-                              >
-                                <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>删除</UIText>
-                              </Pressable>
+                              {editingPlan ? (
+                                <>
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() => onEditSkill(planId, skill.name)}
+                                    hitSlop={6}
+                                  >
+                                    <UIText variant="caption" color={skillPalette.main} style={{ fontWeight: '700' }}>编辑</UIText>
+                                  </Pressable>
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() =>
+                                      Alert.alert('删除二级清单', `删除「${skill.name}」后，它的记录也会一并清除。`, [
+                                        { text: '取消', style: 'cancel' },
+                                        { text: '删除', style: 'destructive', onPress: () => onDeleteSkill(planId, skill.name) }
+                                      ])
+                                    }
+                                    hitSlop={6}
+                                  >
+                                    <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>删除</UIText>
+                                  </Pressable>
+                                </>
+                              ) : null}
                               <Switch
                                 value={skillEnabled}
                                 onValueChange={(next) => onToggleSkill(planId, skill.name, next)}
@@ -170,59 +188,63 @@ export function CheckSettingsPanel({
                           </View>
                         );
                       })}
-                      <View style={styles.addSkillRow}>
-                        <TextInput
-                          value={draft}
-                          onChangeText={(value) => setSkillDrafts((prev) => ({ ...prev, [planId]: value }))}
-                          placeholder="新增二级清单，例如：复盘"
-                          placeholderTextColor={palette.faint}
-                          style={styles.skillInput}
-                        />
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => {
-                            if (!draft.trim()) {
-                              return;
-                            }
-                            onAddSkill(planId, draft);
-                            setSkillDrafts((prev) => ({ ...prev, [planId]: '' }));
-                          }}
-                          style={styles.addSkillButton}
-                        >
-                          <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
-                            添加
-                          </UIText>
-                        </Pressable>
-                      </View>
-                      <View style={styles.planActions}>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => onEditPlan(planId)}
-                          style={styles.smallAction}
-                        >
-                          <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
-                            编辑
-                          </UIText>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => onOpen(planId)}
-                          style={styles.smallAction}
-                        >
-                          <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
-                            打开
-                          </UIText>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => confirmDelete(plan)}
-                          style={[styles.smallAction, { backgroundColor: palette.dangerTint }]}
-                        >
-                          <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>
-                            删除
-                          </UIText>
-                        </Pressable>
-                      </View>
+                      {editingPlan ? (
+                        <>
+                          <View style={styles.addSkillRow}>
+                            <TextInput
+                              value={draft}
+                              onChangeText={(value) => setSkillDrafts((prev) => ({ ...prev, [planId]: value }))}
+                              placeholder="新增二级清单，例如：复盘"
+                              placeholderTextColor={palette.faint}
+                              style={styles.skillInput}
+                            />
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => {
+                                if (!draft.trim()) {
+                                  return;
+                                }
+                                onAddSkill(planId, draft);
+                                setSkillDrafts((prev) => ({ ...prev, [planId]: '' }));
+                              }}
+                              style={styles.addSkillButton}
+                            >
+                              <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
+                                添加
+                              </UIText>
+                            </Pressable>
+                          </View>
+                          <View style={styles.planActions}>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => onEditPlan(planId)}
+                              style={styles.smallAction}
+                            >
+                              <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
+                                编辑清单
+                              </UIText>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => onOpen(planId)}
+                              style={styles.smallAction}
+                            >
+                              <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
+                                打开
+                              </UIText>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => confirmDelete(plan)}
+                              style={[styles.smallAction, { backgroundColor: palette.dangerTint }]}
+                            >
+                              <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>
+                                删除
+                              </UIText>
+                            </Pressable>
+                          </View>
+                        </>
+                      ) : null}
                     </View>
                   ) : null}
                 </View>
@@ -232,32 +254,15 @@ export function CheckSettingsPanel({
         </ScrollView>
 
         <View style={styles.footer}>
-          <View style={{ flexDirection: 'row', gap: 7 }}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onCreate('root')}
-              style={[styles.createButton, styles.footerButton, { borderColor: `${feature.custom.main}55` }]}
-            >
-              <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
-                ＋ 新建清单
-              </UIText>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onCreate('child', plans[0]?.plan.id)}
-              disabled={plans.length === 0}
-              style={[
-                styles.createButton,
-                styles.footerButton,
-                { borderColor: `${feature.custom.main}55` },
-                plans.length === 0 && { opacity: 0.4 }
-              ]}
-            >
-              <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
-                ＋ 二级清单
-              </UIText>
-            </Pressable>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onCreate('root')}
+            style={[styles.createButton, { borderColor: `${feature.custom.main}55`, paddingVertical: 11 }]}
+          >
+            <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
+              ＋ 新建清单
+            </UIText>
+          </Pressable>
         </View>
       </Surface>
     </View>
@@ -292,6 +297,12 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleButton: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  editModeButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: palette.surfaceAlt
+  },
   skillTree: { marginTop: 8, paddingLeft: 8 },
   skillRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3 },
   treeLine: {

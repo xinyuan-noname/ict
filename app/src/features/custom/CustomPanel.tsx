@@ -12,6 +12,7 @@ import {
   customPeriodCount,
   customPeriodLabel,
   customPeriodTrend,
+  customPeriodUnit,
   customSkillQuota,
   customSkillItems,
   customSeriesNeeds,
@@ -235,6 +236,7 @@ export function CustomPanel({
     (selectedMetric === 'exceed' ? customSkillQuota(selectedSkill, periodKey) : undefined) ??
     (state && selectedSkill ? state.targetsBySkill[selectedSkill.name] ?? 1 : 1);
   const total = items.length ? Math.max(...items.map((item) => item.progress)) : 0;
+  const totalTarget = selectedSkill ? Math.max(0, ...selectedSkill.series.map((series) => series.end)) : 0;
   const unlocked = items.filter((item) => item.progress >= item.need).length;
   const unit = selectedSkill?.unit ?? '次';
   const isCompletion = selectedMetric === 'completion';
@@ -1564,6 +1566,10 @@ export function CustomPanel({
             <UIText variant="caption" tone="muted">有记录段数</UIText>
             <UIText variant="bodyStrong" color={color.deep}>{activeBuckets}/{trend.values.length}</UIText>
           </View>
+          <View style={styles.statRow}>
+            <UIText variant="caption" tone="muted">累计总量</UIText>
+            <UIText variant="bodyStrong" color={color.deep}>{total}/{totalTarget} {unit}</UIText>
+          </View>
           <View style={[styles.statRow, { borderBottomWidth: 0 }]}>
             <UIText variant="caption" tone="muted">剩余份额</UIText>
             <UIText variant="bodyStrong" color={periodTotal > quota ? palette.danger : color.deep}>
@@ -1585,7 +1591,14 @@ export function CustomPanel({
         <Pill label={customPlanMetricLabel(selectedMetric)} accent={color.main} />
         <Pill label={customPeriodLabel(periodKey)} accent={color.main} tone="outline" />
         {selectedMetric === 'exceed' ? (
-          <Pill label={`份额 ${target} ${unit}`} accent={color.main} tone="outline" />
+          <>
+            <Pill
+              label={`份额 ${target} ${unit}/${customPeriodUnit(periodKey)}`}
+              accent={color.main}
+              tone="outline"
+            />
+            <Pill label={`总量 ${totalTarget} ${unit}`} accent={color.main} tone="outline" />
+          </>
         ) : null}
         {plan.deadline ? (
           <Pill label={`截止 ${plan.deadline}`} accent={color.main} tone="outline" />
@@ -1659,7 +1672,7 @@ export function CustomPanel({
           {selectedMetric === 'exceed' ? (
             <>
               <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 10 }]}>
-                份额（按天 / 周 / 月 / 季）
+                周期份额（按天 / 周 / 月 / 季）
               </UIText>
               <View style={styles.quotaGrid}>
                 {CUSTOM_PERIODS.map((item) => (
@@ -1677,7 +1690,10 @@ export function CustomPanel({
                 ))}
               </View>
               <UIText variant="caption" tone="faint" style={{ marginTop: 5, lineHeight: 16 }}>
-                留空则按「按天」份额自动折算；改完点保存，当前周期目标立即生效。
+                留空则按「按天」份额自动折算；周期份额决定本周/本月目标，和下面的总量目标是两回事。
+              </UIText>
+              <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 8 }]}>
+                总量目标：{selectedSkill?.series[0]?.start ?? 1} → {totalTarget} {unit}
               </UIText>
             </>
           ) : null}
@@ -1782,7 +1798,7 @@ export function CustomPanel({
           extra={
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pill label={`${selectedSkill?.name ?? ''} · ${unlocked}/${items.length}`} accent={color.main} />
-              <Pill label={`最高 ${total} ${unit}`} accent={color.main} tone="outline" />
+              <Pill label={`累计 ${total}/${totalTarget} ${unit}`} accent={color.main} tone="outline" />
             </View>
           }
         />
@@ -1848,12 +1864,12 @@ export function CustomPanel({
               ? Math.max(0, target - todayCount)
               : isCompletion
                 ? Math.max(0, items.length - unlocked)
-                : items.length
+                : `${total}/${totalTarget}`
           }
-          unit={isLimit ? unit : '项'}
-          label={isLimit ? '剩余额度' : isCompletion ? '待完成' : '总条目'}
+          unit={isLimit ? unit : isCompletion ? '项' : unit}
+          label={isLimit ? '剩余额度' : isCompletion ? '待完成' : '累计总量'}
           accent={color.deep}
-          icon={isLimit ? '📉' : isCompletion ? '✅' : '🗂'}
+          icon={isLimit ? '📉' : isCompletion ? '✅' : '📈'}
         />
       </View>
 

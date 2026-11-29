@@ -228,17 +228,48 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
     period: plan.period ?? 'day',
     id: plan.id ?? `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
   };
+  // 有截止日期的超过型：把「总量」折算成周期份额，避免总量和周期量混在一起。
+  const deadlineDays = ((): number => {
+    if (!planWithId.deadline) {
+      return 0;
+    }
+    const end = dateDay(planWithId.deadline);
+    const now = new Date();
+    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    if (Number.isNaN(end.getTime()) || end < today) {
+      return 0;
+    }
+    return Math.floor((end.getTime() - today.getTime()) / 86400000) + 1;
+  })();
+  const normalizedPlan: CustomPlan = {
+    ...planWithId,
+    skills: planWithId.skills.map((skill) => {
+      const metric = skill.metric ?? planWithId.metric;
+      if (metric !== 'exceed' || skill.quotas || deadlineDays <= 0 || skill.series.length === 0) {
+        return skill;
+      }
+      const total = Math.max(0, ...skill.series.map((series) => series.end));
+      if (total <= 0) {
+        return skill;
+      }
+      const daily = Math.max(1, Math.ceil(total / deadlineDays));
+      return {
+        ...skill,
+        quotas: { day: daily, week: daily * 7, month: daily * 30, quarter: daily * 90 }
+      };
+    })
+  };
   const itemProgress: Record<string, number> = {};
   const itemTargets: Record<string, number> = {};
   const dailyBySkill: Record<string, Record<string, number>> = {};
   const targetsBySkill: Record<string, number> = {};
   const periodsBySkill: Record<string, CustomTargetPeriod> = {};
-  for (const skill of planWithId.skills) {
+  for (const skill of normalizedPlan.skills) {
     dailyBySkill[skill.name] = {};
-    const metric = skill.metric ?? planWithId.metric;
+    const metric = skill.metric ?? normalizedPlan.metric;
     const firstNeed = skill.series[0] ? customSeriesNeeds(skill.series[0])[0] ?? 1 : 1;
     targetsBySkill[skill.name] = metric === 'limit' ? Math.max(1, firstNeed) : 1;
-    periodsBySkill[skill.name] = skill.period ?? planWithId.period ?? 'day';
+    periodsBySkill[skill.name] = skill.period ?? normalizedPlan.period ?? 'day';
     for (const series of skill.series) {
       const needs = customSeriesNeeds(series);
       needs.forEach((need, index) => {
@@ -248,7 +279,7 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
       });
     }
   }
-  return { plan: planWithId, itemProgress, itemTargets, dailyBySkill, targetsBySkill, periodsBySkill };
+  return { plan: normalizedPlan, itemProgress, itemTargets, dailyBySkill, targetsBySkill, periodsBySkill };
 }
 
 function dateDay(value: string): Date {

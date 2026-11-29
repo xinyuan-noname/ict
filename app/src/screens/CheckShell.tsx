@@ -700,62 +700,57 @@ export function CheckShell({
           ) : (
             <>
               {enabledPlans.length > 0 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.planScroll}
-                  contentContainerStyle={styles.planRow}
-                >
-                  {enabledPlans.map((item) => {
-                    const active = item.plan.id === openPlan?.plan.id;
-                    const planMetric = active
-                      ? activeSkillDef?.metric ?? item.plan.metric
-                      : item.plan.skills[0]?.metric ?? item.plan.metric;
-                    const planPalette = metricPalette(planMetric);
-                    return (
-                      <Pressable
-                        key={item.plan.id ?? item.plan.title}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => {
-                          setActiveCustomId(item.plan.id ?? '');
-                          setCustomSkill(item.plan.skills[0]?.name ?? '');
-                        }}
-                        style={[
-                          styles.planCard,
-                          {
-                            borderColor: active ? planPalette.main : palette.line,
-                            backgroundColor: active ? planPalette.wash : palette.surface
-                          }
-                        ]}
-                      >
-                        <IconBadge icon={item.plan.icon} accent={planPalette.main} size={34} />
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <UIText variant="bodyStrong" numberOfLines={1}>{item.plan.title}</UIText>
-                          <UIText variant="caption" color={planPalette.main} numberOfLines={1} style={{ marginTop: 2 }}>
-                            {customPlanMetricLabel(planMetric)} · {customPeriodLabel(item.plan.period)}
-                          </UIText>
-                          <UIText variant="caption" tone="faint" numberOfLines={1} style={{ marginTop: 1 }}>
-                            {item.plan.deadline ? `截止 ${item.plan.deadline}` : '未设截止日期'}
-                          </UIText>
-                        </View>
-                        {active ? <View style={[styles.planActiveDot, { backgroundColor: planPalette.main }]} /> : null}
-                      </Pressable>
-                    );
-                  })}
+                <>
+                  <View style={styles.planGrid}>
+                    {enabledPlans.map((item) => {
+                      const active = item.plan.id === openPlan?.plan.id;
+                      const planMetric = active
+                        ? activeSkillDef?.metric ?? item.plan.metric
+                        : item.plan.skills[0]?.metric ?? item.plan.metric;
+                      const planPalette = metricPalette(planMetric);
+                      return (
+                        <Pressable
+                          key={item.plan.id ?? item.plan.title}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          onPress={() => {
+                            setActiveCustomId(item.plan.id ?? '');
+                            setCustomSkill(item.plan.skills[0]?.name ?? '');
+                          }}
+                          style={[
+                            styles.planCard,
+                            {
+                              borderColor: active ? planPalette.main : palette.line,
+                              backgroundColor: active ? planPalette.wash : palette.surface
+                            }
+                          ]}
+                        >
+                          <IconBadge icon={item.plan.icon} accent={planPalette.main} size={32} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <UIText variant="bodyStrong" numberOfLines={1}>{item.plan.title}</UIText>
+                            <UIText variant="caption" color={planPalette.main} numberOfLines={1} style={{ marginTop: 2 }}>
+                              {customPlanMetricLabel(planMetric)}
+                            </UIText>
+                            <UIText variant="caption" tone="faint" numberOfLines={1} style={{ marginTop: 1 }}>
+                              {item.plan.deadline ? `截止 ${item.plan.deadline.slice(5)}` : '未设截止日期'}
+                            </UIText>
+                          </View>
+                          {active ? <View style={[styles.planActiveDot, { backgroundColor: planPalette.main }]} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="新建清单"
                     onPress={() => startCreate('root')}
-                    style={[styles.planCard, styles.planAddCard]}
+                    style={styles.addPlanRow}
                   >
-                    <IconBadge icon="＋" accent={palette.brand} size={34} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <UIText variant="bodyStrong" color={palette.brand} numberOfLines={1}>新建清单</UIText>
-                      <UIText variant="caption" tone="muted" numberOfLines={1}>统一模板</UIText>
-                    </View>
+                    <UIText variant="caption" color={palette.brand} style={{ fontWeight: '800' }}>
+                      ＋ 新建清单
+                    </UIText>
                   </Pressable>
-                </ScrollView>
+                </>
               ) : null}
               {openPlan ? (
                 <CustomPanel
@@ -927,10 +922,18 @@ const styles = StyleSheet.create({
   bannerWrap: { paddingHorizontal: space.xl, paddingTop: 10 },
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
   body: { flex: 1, minHeight: 0, marginTop: 6 },
-  planScroll: { flexGrow: 0, marginBottom: 6 },
-  planRow: { paddingHorizontal: space.xl, gap: 9, paddingVertical: 4 },
+  planGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 9,
+    paddingHorizontal: space.xl,
+    paddingTop: 4,
+    paddingBottom: 2
+  },
   planCard: {
-    width: 214,
+    flexBasis: '48%',
+    flexGrow: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
@@ -941,10 +944,16 @@ const styles = StyleSheet.create({
     padding: 10,
     ...shadow.card
   },
-  planAddCard: {
+  addPlanRow: {
+    marginHorizontal: space.xl,
+    marginTop: 6,
+    borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: `${palette.brand}55`,
-    backgroundColor: `${palette.brand}0A`
+    backgroundColor: `${palette.brand}0A`,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    paddingVertical: 8
   },
   planActiveDot: { width: 7, height: 7, borderRadius: 4 },
   emptyScroll: { paddingHorizontal: space.xl, paddingTop: 30, paddingBottom: 30 },

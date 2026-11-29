@@ -73,6 +73,131 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function createLifeDemoPlan(): CustomPlan {
+  const deadline = new Date();
+  deadline.setDate(deadline.getDate() + 30);
+  const deadlineText = deadline.toISOString().slice(0, 10);
+  const guide = (object: string, method: string, actions: string[], verify: string) => ({
+    object,
+    method,
+    actions,
+    verify
+  });
+  return {
+    title: '生活',
+    icon: '🏡',
+    description: '复刻旧版生活清单：喝水 / 服药 / 运动 / 花销 / 英语',
+    period: 'day',
+    metric: 'exceed',
+    deadline: deadlineText,
+    skills: [
+      {
+        name: '喝水',
+        icon: '💧',
+        unit: 'ml',
+        metric: 'exceed',
+        period: 'day',
+        quotas: { day: 2700, week: 18900, month: 81000, quarter: 243000 },
+        series: [
+          {
+            id: 'life_water',
+            name: '喝水',
+            desc: '累计喝到 {need} ml',
+            icon: '💧',
+            start: 1,
+            end: 81000,
+            steps: 5,
+            pointsStart: 10,
+            pointsEnd: 50,
+            ...guide('白水 / 淡茶', '少量多次，不要一次灌完', ['倒一杯水', '记录毫升数', '睡前补足差额'], '当天达到 2700 ml')
+          }
+        ]
+      },
+      {
+        name: '服药',
+        icon: '💊',
+        unit: '次',
+        metric: 'completion',
+        period: 'day',
+        series: ['早', '中', '晚'].map((slot, index) => ({
+          id: `life_med_${index}`,
+          name: `${slot}间服药`,
+          desc: `完成 {need} 次${slot}间服药`,
+          icon: '💊',
+          start: 1,
+          end: 1,
+          steps: 1,
+          pointsStart: 10,
+          pointsEnd: 10,
+          ...guide(`${slot}间药物`, '按医嘱剂量服用并打卡', ['核对药名和剂量', '服药', '记录完成时间'], '按时完成本次服药')
+        }))
+      },
+      {
+        name: '运动',
+        icon: '🏃',
+        unit: '次',
+        metric: 'multi',
+        period: 'day',
+        series: ['步行', '骑行', '跑步'].map((form, index) => ({
+          id: `life_sport_${index}`,
+          name: form,
+          desc: `完成 {need} 次${form}`,
+          icon: index === 0 ? '🚶' : index === 1 ? '🚴' : '🏃',
+          start: 1,
+          end: 30,
+          steps: 5,
+          pointsStart: 10,
+          pointsEnd: 50,
+          ...guide(form, '先热身，再按计划完成运动量', ['热身 5 分钟', `完成 1 次${form}`, '拉伸并记录'], '完成本次运动并记录')
+        }))
+      },
+      {
+        name: '花销',
+        icon: '💰',
+        unit: '元',
+        metric: 'limit',
+        period: 'day',
+        series: [
+          {
+            id: 'life_expense',
+            name: '花销',
+            desc: '控制在 {need} 元以内',
+            icon: '💰',
+            start: 1,
+            end: 28,
+            steps: 1,
+            pointsStart: 10,
+            pointsEnd: 10,
+            ...guide('今天的日常开销', '每笔支出后记录，接近上限就停止', ['记录本次支出', '累计对比上限', '接近 28 元时停止'], '当天累计不超过 28 元')
+          }
+        ]
+      },
+      {
+        name: '英语',
+        icon: '📖',
+        unit: '词',
+        metric: 'exceed',
+        period: 'day',
+        quotas: { day: 300, week: 2100, month: 9000, quarter: 27000 },
+        series: [
+          {
+            id: 'life_english',
+            name: '英语',
+            desc: '累计学习 {need} 词',
+            icon: '📖',
+            start: 1,
+            end: 9000,
+            steps: 5,
+            pointsStart: 10,
+            pointsEnd: 50,
+            ...guide('考研英语词汇', '先过新词，再复习旧词，最后做阅读', ['背 60 个新词', '复习 120 个旧词', '做 1 篇阅读'], '当天完成 300 词')
+          }
+        ]
+      }
+    ]
+  };
+}
+
 async function waitForThinking(startedAt: number): Promise<void> {
   const remaining = MIN_THINKING_MS - (Date.now() - startedAt);
   if (remaining > 0) {
@@ -592,6 +717,14 @@ export function RootCreatePanel({
           accent={accent}
           disabled={!title.trim()}
           onPress={createEmpty}
+          style={{ marginTop: 8 }}
+        />
+        <AppButton
+          label="复刻生活清单模板（喝水 / 服药 / 运动 / 花销 / 英语）"
+          variant="ghost"
+          fullWidth
+          accent={accent}
+          onPress={() => onCreate(createLifeDemoPlan())}
           style={{ marginTop: 8 }}
         />
       </Surface>
