@@ -12,7 +12,8 @@ import {
 } from '../check/categorySettingsStore';
 import { CheckSettingsPanel } from '../features/settings/CheckSettingsPanel';
 import type { CustomPlanMode, CustomPlanState } from '../model/customPlan';
-import { createCustomPlanState, type CustomSkill } from '../model/customPlan';
+import { ChildCreatePanel } from '../features/custom/ChildCreatePanel';
+import { createCustomPlanState, customSeriesNeeds, type CustomSkill } from '../model/customPlan';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
 import type { Category, ListKey, Tab } from '../navigation/shellState';
 import { panelsOf } from '../features/registry';
@@ -71,6 +72,8 @@ export function CheckShell({
   const [customPlans, setCustomPlans] = useState<CustomPlanState[]>([]);
   const [activeCustomId, setActiveCustomId] = useState('');
   const [creatingCustomMode, setCreatingCustomMode] = useState<CustomPlanMode | null>(null);
+  const [creatingCustomLevel, setCreatingCustomLevel] = useState<'root' | 'child'>('root');
+  const [creatingChildParentId, setCreatingChildParentId] = useState('');
   const [customSkill, setCustomSkill] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [enabledLists, setEnabledLists] = useState<EnabledLists>({});
@@ -200,10 +203,12 @@ export function CheckShell({
     }
   };
 
-  const startCreateCustom = (mode: CustomPlanMode): void => {
+  const startCreateCustom = (mode: CustomPlanMode, level: 'root' | 'child' = 'root'): void => {
     setSettingsOpen(false);
     setCreatingCustomMode(mode);
-    setActiveCustomId('');
+    setCreatingCustomLevel(level);
+    setCreatingChildParentId(customPlans[0]?.plan.id ?? '');
+    setActiveCustomId(level === 'child' ? customPlans[0]?.plan.id ?? '' : '');
     setCategory('custom');
     setList('custom');
     setTab(mode === 'deadline' ? 'deadline' : 'check');
@@ -259,6 +264,36 @@ export function CheckShell({
       targetsBySkill: { ...rebuilt.targetsBySkill, ...target.targetsBySkill },
       periodsBySkill: { ...rebuilt.periodsBySkill, ...target.periodsBySkill }
     });
+  };
+
+  const createCustomChildSkill = (planId: string, skill: CustomSkill): void => {
+    const target = customPlans.find((item) => item.plan.id === planId);
+    if (!target) {
+      return;
+    }
+    const itemProgress = { ...target.itemProgress };
+    const itemTargets = { ...target.itemTargets };
+    for (const series of skill.series) {
+      customSeriesNeeds(series).forEach((need, index) => {
+        const key = `${series.id}_${index + 1}`;
+        itemProgress[key] = itemProgress[key] ?? 0;
+        itemTargets[key] = itemTargets[key] ?? need;
+      });
+    }
+    updateCustomPlanState({
+      ...target,
+      plan: { ...target.plan, skills: [...target.plan.skills, skill] },
+      itemProgress,
+      itemTargets
+    });
+    setCreatingCustomMode(null);
+    setCreatingCustomLevel('root');
+    setSettingsOpen(false);
+    setActiveCustomId(planId);
+    setCustomSkill(skill.name);
+    setCategory('custom');
+    setList('custom');
+    setTab('check');
   };
 
   // 切分类只回落清单，不劫持当前页签，也不丢二级记忆（NAV-03/07）。
@@ -591,7 +626,27 @@ export function CheckShell({
               })}
           </ScrollView>
         ) : null}
-        {tab === 'check' ? (checkPanelVisible ? panels.Today(context) : closedMenus) : null}
+        {tab === 'check' ? (
+          creatingCustomMode && creatingCustomLevel === 'child' ? (
+            <ChildCreatePanel
+              plans={customPlans}
+              parentId={creatingChildParentId}
+              authToken={authToken}
+              isGuest={isGuest}
+              onSelectParent={setCreatingChildParentId}
+              onCreate={createCustomChildSkill}
+              onCancel={() => {
+                setCreatingCustomMode(null);
+                setCreatingCustomLevel('root');
+                setActiveCustomId(creatingChildParentId);
+              }}
+            />
+          ) : checkPanelVisible ? (
+            panels.Today(context)
+          ) : (
+            closedMenus
+          )
+        ) : null}
         {tab === 'deadline' ? (
           creatingCustomMode === 'deadline' || enabledDeadlinePlans.length > 0 ? (
             panels.Today(context)

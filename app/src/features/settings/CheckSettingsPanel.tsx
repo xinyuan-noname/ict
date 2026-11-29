@@ -19,7 +19,7 @@ export interface CheckSettingsPanelProps {
   onToggleCategory: (key: string, enabled: boolean) => void;
   onOpenCustom: (id: string) => void;
   onDeleteCustom: (id: string) => void;
-  onCreateCustom: (mode: CustomPlanMode) => void;
+  onCreateCustom: (mode: CustomPlanMode, level?: 'root' | 'child') => void;
   onAddCustomSkill: (id: string, name: string) => void;
   onClose: () => void;
 }
@@ -292,7 +292,7 @@ export function CheckSettingsPanel({
           <View style={{ flexDirection: 'row', gap: 7 }}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => onCreateCustom(mode)}
+              onPress={() => onCreateCustom(mode, 'root')}
               style={[styles.createButton, styles.footerButton, { borderColor: `${feature.custom.main}55` }]}
             >
               <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
@@ -301,7 +301,7 @@ export function CheckSettingsPanel({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              onPress={() => onCreateCustom(mode)}
+              onPress={() => onCreateCustom(mode, 'child')}
               style={[styles.createButton, styles.footerButton, { borderColor: `${feature.custom.main}55` }]}
             >
               <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
