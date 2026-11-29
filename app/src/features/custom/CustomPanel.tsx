@@ -14,6 +14,7 @@ import {
   customPlanMetricLabel
 } from '../../model/customPlan';
 import { businessToday } from '../../model/waterGoal';
+import { buildTemplatePlan, CHECKLIST_TEMPLATES } from '../../model/customTemplates';
 import { AchievementGrid, type AchievementItem } from '../../ui/AchievementGrid';
 import { MetricHero } from '../../ui/MetricHero';
 import { ProgressRing } from '../../ui/ProgressRing';
@@ -654,6 +655,22 @@ export function CustomPanel({
             value={metric}
             accent={color.main}
             onChange={setMetric}
+          />
+          <AppButton
+            label="使用当前类型模板"
+            variant="soft"
+            accent={color.main}
+            size="sm"
+            fullWidth
+            onPress={() => {
+              const template = CHECKLIST_TEMPLATES.find((item) => item.metric === metric);
+              if (!template) {
+                return;
+              }
+              setPreviewPlan(buildTemplatePlan(template));
+              setPreviewNeed(template.description);
+            }}
+            style={{ marginTop: 9 }}
           />
           <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
             你想坚持什么？
