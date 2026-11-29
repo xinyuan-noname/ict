@@ -24,9 +24,7 @@ export function ProfilePanel({
   displayName,
   onUpgrade,
   onExit,
-  onOpenRewards,
-  onSync,
-  onOpenSystem
+  onOpenRewards
 }: {
   snapshot: CheckSnapshot;
   store: CheckStore;
@@ -75,19 +73,41 @@ export function ProfilePanel({
     <>
       <PageScroll>
         <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden' }}>
-          <View style={{ backgroundColor: palette.brandTint, padding: 18 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 13 }}>
-              <AppAvatar name={displayName} size={58} accent={palette.brand} ring />
+          <View style={styles.hero}>
+            <View style={styles.heroOrbA} />
+            <View style={styles.heroOrbB} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <AppAvatar name={displayName} size={64} accent={palette.brand} ring />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <UIText variant="h2" numberOfLines={1}>
+                <UIText variant="h1" numberOfLines={1} style={{ fontSize: 22 }}>
                   {displayName}
                 </UIText>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7 }}>
                   <Pill label={isGuest ? '游客模式' : '华为账号'} accent={isGuest ? palette.muted : palette.brand} />
-                  <Pill label={isGuest ? '本地保存' : '云端同步'} accent={isGuest ? palette.muted : palette.success} tone="outline" />
+                  <Pill
+                    label={isGuest ? '本地保存' : '云端同步'}
+                    accent={isGuest ? palette.muted : palette.success}
+                    tone="outline"
+                  />
                 </View>
               </View>
-            </View></View>
+            </View>
+            <View style={styles.heroStats}>
+              <View style={{ flex: 1 }}>
+                <UIText variant="caption" tone="muted">每日目标</UIText>
+                <UIText variant="bodyStrong" color={feature.water.deep} style={{ marginTop: 3 }}>
+                  {snapshot.targetMl > 0 ? formatML(snapshot.targetMl) : '待完善档案'}
+                </UIText>
+              </View>
+              <View style={styles.heroDivider} />
+              <View style={{ flex: 1, paddingLeft: 14 }}>
+                <UIText variant="caption" tone="muted">账号状态</UIText>
+                <UIText variant="bodyStrong" color={isGuest ? palette.muted : palette.success} style={{ marginTop: 3 }}>
+                  {isGuest ? '未登录' : '已连接'}
+                </UIText>
+              </View>
+            </View>
+          </View>
         </Surface>
 
         <SectionHeader
@@ -193,46 +213,14 @@ export function ProfilePanel({
           </Surface>
         )}
 
-        <SectionHeader title="数据与同步" style={{ marginTop: 22 }} />
-        <Surface padding={4}>
-          <ListRow
-            icon={isGuest ? '📱' : '☁️'}
-            title={isGuest ? '本机存储' : '云端同步已开启'}
-            subtitle={isGuest ? '游客数据不会上传服务器' : '运动记录与积分以服务端为准'}
-            accent={isGuest ? palette.muted : palette.success}
-          />
-          {!isGuest && onSync ? (
-            <ListRow
-              icon="↻"
-              title="立即同步"
-              subtitle="把本地记录推送到云端并对账"
-              accent={feature.water.main}
-              onPress={onSync}
-              right={<UIText variant="bodyStrong" tone="faint">›</UIText>}
-              last
-            />
-          ) : null}
-          {isGuest && onUpgrade ? (
-            <ListRow
-              icon="🔐"
-              title="登录华为账号"
-              subtitle="开启云端同步与多端数据"
-              accent={palette.brand}
-              onPress={onUpgrade}
-              right={<UIText variant="bodyStrong" tone="faint">›</UIText>}
-              last
-            />
-          ) : null}
-        </Surface>
-
         {!isGuest && onOpenRewards ? (
           <>
             <SectionHeader title="积分与奖励" style={{ marginTop: 22 }} />
             <Surface padding={4}>
               <ListRow
                 icon="🎁"
-                title="签到与头像框"
-                subtitle="每日签到领积分，解锁像素头像框"
+                title="签到与积分商城"
+                subtitle="每日签到领积分，兑换头像框与清单奖品"
                 accent={palette.brand}
                 onPress={onOpenRewards}
                 right={<UIText variant="bodyStrong" tone="faint">›</UIText>}
@@ -242,31 +230,23 @@ export function ProfilePanel({
           </>
         ) : null}
 
-        {onOpenSystem ? (
-          <>
-            <SectionHeader title="演示与架构" style={{ marginTop: 22 }} />
-            <Surface padding={4}>
-              <ListRow
-                icon="☁️"
-                title="系统与云端"
-                subtitle="RDS / Redis / CodeArts 部署状态"
-                accent={feature.water.main}
-                onPress={onOpenSystem}
-                right={<UIText variant="bodyStrong" tone="faint">›</UIText>}
-                last
-              />
-            </Surface>
-          </>
-        ) : null}
-
         <SectionHeader title="账号" style={{ marginTop: 22 }} />
         <Surface padding={4}>
+          {isGuest && onUpgrade ? (
+            <ListRow
+              icon="🔐"
+              title="登录华为账号"
+              subtitle="登录后可同步数据并使用云端功能"
+              accent={palette.brand}
+              onPress={onUpgrade}
+              right={<UIText variant="bodyStrong" tone="faint">›</UIText>}
+            />
+          ) : null}
           <ListRow
             icon={isGuest ? '👤' : '🪪'}
             title={isGuest ? '游客身份' : '华为账号'}
             subtitle={isGuest ? '退出后本机游客数据仍会保留' : '会话失效后需要重新授权'}
             accent={isGuest ? palette.muted : palette.brand}
-            last
           />
           <ListRow
             icon="↩"
@@ -353,6 +333,42 @@ function ProfileField({
 }
 
 const styles = StyleSheet.create({
+  hero: {
+    backgroundColor: palette.brandTint,
+    padding: 20,
+    overflow: 'hidden'
+  },
+  heroOrbA: {
+    position: 'absolute',
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(199,0,11,0.08)',
+    top: -95,
+    right: -60
+  },
+  heroOrbB: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255,255,255,0.45)',
+    bottom: -70,
+    left: -35
+  },
+  heroStats: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(199,0,11,0.12)'
+  },
+  heroDivider: {
+    width: 1,
+    backgroundColor: 'rgba(199,0,11,0.14)',
+    marginHorizontal: 14
+  },
   field: { marginTop: 12 },
   fieldLabel: { marginBottom: 5, fontWeight: '700' },
   dateField: {
