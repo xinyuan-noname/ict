@@ -14,6 +14,12 @@ D:\ict_build\checkism-release.apk
 D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 ```
 
+SHA-256：
+
+```text
+4F803D9C715B3C4D675D49CA30A02AFA88265E86E7B666F65C1AA058A1D13F19
+```
+
 ### Web 演示
 
 ```text
@@ -36,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-75ae259 feat(daily): 增加每日汇总清单
+9dd8c8c docs: 交付说明与每日页打磨
 ```
 
 ## 2. 首次使用
