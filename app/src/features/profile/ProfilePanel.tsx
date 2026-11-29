@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { showDialog } from '../../components/AppDialog';
 import { DatePickerModal } from '../../components/DatePickerModal';
+import { AvatarFrameView } from '../../components/AvatarFrameView';
 import type { CheckSnapshot, CheckStore } from '../../check/checkStore';
 import { ageFromBirthDate, businessToday, formatML, type Gender } from '../../model/waterGoal';
 import { AppAvatar, AppButton, Divider, ListRow, PageScroll, Pill, SectionHeader, Surface, UIText } from '../../ui/primitives';
@@ -23,6 +24,7 @@ export function ProfilePanel({
   isGuest,
   displayName,
   avatarUrl,
+  avatarFrameUrl,
   onUpgrade,
   onExit,
   onOpenRewards
@@ -32,6 +34,7 @@ export function ProfilePanel({
   isGuest: boolean;
   displayName: string;
   avatarUrl?: string;
+  avatarFrameUrl?: string;
   onUpgrade?: () => void;
   onExit: () => void;
   onOpenRewards?: () => void;
@@ -79,7 +82,11 @@ export function ProfilePanel({
             <View style={styles.heroOrbA} />
             <View style={styles.heroOrbB} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <AppAvatar uri={avatarUrl} name={displayName} size={64} accent={palette.brand} ring />
+              {avatarFrameUrl ? (
+                <AvatarFrameView avatarUrl={avatarUrl} frameAssetUrl={avatarFrameUrl} size={70} />
+              ) : (
+                <AppAvatar uri={avatarUrl} name={displayName} size={64} accent={palette.brand} ring />
+              )}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <UIText variant="h1" numberOfLines={1} style={{ fontSize: 22 }}>
                   {displayName}

@@ -48,13 +48,23 @@ export function AppRoot({
   const [pointsBalance, setPointsBalance] = useState<number | undefined>(
     rewardsStore.getSnapshot().status?.pointsBalance
   );
+  const [equippedFrameUrl, setEquippedFrameUrl] = useState<string | undefined>(
+    rewardsStore.getSnapshot().catalog?.frames.find((frame) => frame.equipped)?.assetUrl
+  );
 
   useEffect(() => {
     const unsubscribe = rewardsStore.subscribe((next) => {
       setPointsBalance(next.status?.pointsBalance);
+      setEquippedFrameUrl(next.catalog?.frames.find((frame) => frame.equipped)?.assetUrl);
     });
     return unsubscribe;
   }, [rewardsStore]);
+
+  useEffect(() => {
+    if (snapshot.state === 'authenticated') {
+      void rewardsStore.load();
+    }
+  }, [snapshot.state, rewardsStore]);
 
   // Demo 直达：Web 演示链接可用 ?demo=guest 直接进入游客主页，方便评审与截图。
   // 仅在 Web 生效，且必须由用户此次访问显式携带；不改变默认真实登录流程。
@@ -181,6 +191,7 @@ export function AppRoot({
         isGuest={false}
         displayName={snapshot.user?.displayName ?? '华为用户'}
         avatarUrl={snapshot.user?.avatarUrl}
+        avatarFrameUrl={equippedFrameUrl}
         sportStore={sportStore}
         pointsBalance={pointsBalance}
         authToken={provider.currentToken() ?? undefined}

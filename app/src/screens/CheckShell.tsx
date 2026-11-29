@@ -16,6 +16,7 @@ import type { CheckSnapshot, CheckStore } from '../check/checkStore';
 import type { Category, ListKey, Tab } from '../navigation/shellState';
 import { panelsOf } from '../features/registry';
 import { ProfilePanel } from '../features/profile/ProfilePanel';
+import { AvatarFrameView } from '../components/AvatarFrameView';
 import { DataPage } from './DataPage';
 import type { SportStore } from '../sport/sportStore';
 import { formatMonthDay } from '../shared/format';
@@ -33,6 +34,7 @@ export interface CheckShellProps {
   isGuest: boolean;
   displayName: string;
   avatarUrl?: string;
+  avatarFrameUrl?: string;
   onUpgrade?: () => void;
   onExit: () => void;
   onOpenRewards?: () => void;
@@ -48,6 +50,7 @@ export function CheckShell({
   isGuest,
   displayName,
   avatarUrl,
+  avatarFrameUrl,
   onUpgrade,
   onExit,
   onOpenRewards,
@@ -365,7 +368,11 @@ export function CheckShell({
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" onPress={() => setTab('profile')} hitSlop={6}>
-            <AppAvatar uri={avatarUrl} name={displayName} size={36} accent={palette.brand} ring />
+            {avatarFrameUrl ? (
+              <AvatarFrameView avatarUrl={avatarUrl} frameAssetUrl={avatarFrameUrl} size={40} />
+            ) : (
+              <AppAvatar uri={avatarUrl} name={displayName} size={36} accent={palette.brand} ring />
+            )}
           </Pressable>
         </View>
       </View>
@@ -544,6 +551,7 @@ export function CheckShell({
             isGuest={isGuest}
             displayName={displayName}
             avatarUrl={avatarUrl}
+            avatarFrameUrl={avatarFrameUrl}
             onUpgrade={onUpgrade}
             onExit={onExit}
             onOpenRewards={onOpenRewards}
