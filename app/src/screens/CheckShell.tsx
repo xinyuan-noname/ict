@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { checklistOf, checklistsOf } from '../check/checklistRegistry';
@@ -88,12 +89,28 @@ export function CheckShell({
         setCustomSkill(states[0].plan.skills[0]?.name ?? '');
       }
     });
-    void loadEnabledLists().then(setEnabledLists);
-    void loadEnabledCategories().then(setEnabledCategories);
+
+    // 一次性迁移：此前版本默认全部开启，升级后统一回到「全部关闭」。
+    // 用户后续在清单管理中开启的选择会正常保留。
+    const initMenus = async (): Promise<void> => {
+      const marker = await AsyncStorage.getItem('local.menusClosedDefault.v1');
+      if (!marker) {
+        await saveEnabledLists({});
+        await saveEnabledCategories({});
+        await AsyncStorage.setItem('local.menusClosedDefault.v1', '1');
+        setEnabledLists({});
+        setEnabledCategories({});
+        return;
+      }
+      const [lists, categories] = await Promise.all([loadEnabledLists(), loadEnabledCategories()]);
+      setEnabledLists(lists);
+      setEnabledCategories(categories);
+    };
+    void initMenus();
   }, []);
 
-  const isListEnabled = (key: ListKey): boolean => enabledLists[key] !== false;
-  const isCategoryEnabled = (key: string): boolean => enabledCategories[key] !== false;
+  const isListEnabled = (key: ListKey): boolean => enabledLists[key] === true;
+  const isCategoryEnabled = (key: string): boolean => enabledCategories[key] === true;
   const toggleCategory = (key: string, next: boolean): void => {
     const merged = { ...enabledCategories, [key]: next };
     setEnabledCategories(merged);
@@ -235,6 +252,28 @@ export function CheckShell({
         ) ??
         enabledCustomPlans.find((item) => (item.plan.mode ?? 'recurring') === activeCustomMode) ??
         null;
+  const checkPanelVisible =
+    creatingCustomMode === 'recurring' ||
+    (category === 'custom'
+      ? customPlanState !== null
+      : isCategoryEnabled(category) && enabledChecklists(category).length > 0);
+  const closedMenus = (
+    <View style={styles.menuEmpty}>
+      <IconBadge icon="☰" accent={palette.brand} size={52} />
+      <UIText variant="h2" style={{ marginTop: 14 }}>
+        所有清单已关闭
+      </UIText>
+      <UIText variant="body" tone="muted" style={{ marginTop: 6, textAlign: 'center' }}>
+        打开「清单管理」，按需开启一级分类和二级清单。
+      </UIText>
+      <AppButton
+        label="打开清单管理"
+        accent={palette.brand}
+        onPress={() => setSettingsOpen(true)}
+        style={{ marginTop: 18, alignSelf: 'stretch' }}
+      />
+    </View>
+  );
   const isDeadlinePlan = customPlanState?.plan.mode === 'deadline';
   const customCategoryOption = {
     key: 'custom' as Category,
@@ -504,7 +543,7 @@ export function CheckShell({
               })}
           </ScrollView>
         ) : null}
-        {tab === 'check' ? panels.Today(context) : null}
+        {tab === 'check' ? (checkPanelVisible ? panels.Today(context) : closedMenus) : null}
         {tab === 'deadline' ? (
           creatingCustomMode === 'deadline' || enabledDeadlinePlans.length > 0 ? (
             panels.Today(context)
@@ -527,22 +566,26 @@ export function CheckShell({
           )
         ) : null}
         {tab === 'data' ? (
-          <DataPage
-            checklist={list}
-            isGuest={isGuest}
-            englishSkill={englishSkill}
-            onChangeEnglishSkill={setEnglishSkill}
-            customPlanState={customPlanState}
-            onChangeCustomPlanState={updateCustomPlanState}
-            customMode={activeCustomMode}
-            customSkill={customSkill}
-            onChangeCustomSkill={setCustomSkill}
-            authToken={authToken}
-            waterSnapshot={snapshot}
-            waterStore={store}
-            sportStore={sportStore}
-            onGoRecord={goRecord}
-          />
+          checkPanelVisible ? (
+            <DataPage
+              checklist={list}
+              isGuest={isGuest}
+              englishSkill={englishSkill}
+              onChangeEnglishSkill={setEnglishSkill}
+              customPlanState={customPlanState}
+              onChangeCustomPlanState={updateCustomPlanState}
+              customMode={activeCustomMode}
+              customSkill={customSkill}
+              onChangeCustomSkill={setCustomSkill}
+              authToken={authToken}
+              waterSnapshot={snapshot}
+              waterStore={store}
+              sportStore={sportStore}
+              onGoRecord={goRecord}
+            />
+          ) : (
+            closedMenus
+          )
         ) : null}
         {tab === 'profile' ? (
           <ProfilePanel
@@ -670,6 +713,13 @@ const styles = StyleSheet.create({
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
   body: { flex: 1, minHeight: 0, marginTop: 6 },
   deadlineEmpty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.xl,
+    paddingVertical: 32
+  },
+  menuEmpty: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',

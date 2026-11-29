@@ -61,7 +61,7 @@ export function CheckSettingsPanel({
     ]);
   };
 
-  const categoryEnabled = (key: string): boolean => enabledCategories[key] !== false;
+  const categoryEnabled = (key: string): boolean => enabledCategories[key] === true;
 
   const renderEnglishSkills = (): React.JSX.Element => (
     <View>
@@ -108,7 +108,7 @@ export function CheckSettingsPanel({
               .filter((item) => BUILTIN_LIST_KEYS.includes(item.key))
               .map((item) => {
                 const color = feature[item.key];
-                const value = enabled[item.key] !== false;
+                const value = enabled[item.key] === true;
                 return (
                   <View key={item.key} style={styles.row}>
                     <View style={styles.treeLine} />
