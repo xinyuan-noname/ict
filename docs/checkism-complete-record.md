@@ -255,6 +255,19 @@
 ![清单管理全部关闭](screenshots/android-menus-settings-off.png)
 
 ![英语二级开关](screenshots/android-english-switches.png)
+## 3.9 花销清单
+
+「生活」下新增「花销」清单：
+
+- 默认每日预算 28 元；
+- 新增记录默认金额 28 元，可修改；
+- 支持备注、快捷金额 5 / 10 / 20 / 28；
+- 今日花销、剩余预算、进度条；
+- 删除记录；
+- 统计页查看累计花销、笔数、记账天数；
+- 数据保存在本机 `local.expense.v1`。
+
+![花销清单](screenshots/android-expense.png)
 ## 4. 技术架构
 
 ```text

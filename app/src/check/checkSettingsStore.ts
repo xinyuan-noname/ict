@@ -5,7 +5,7 @@ const KEY = 'local.checkSettings.v1';
 
 export type EnabledLists = Partial<Record<ListKey, boolean>>;
 
-export const BUILTIN_LIST_KEYS: readonly ListKey[] = ['water', 'medication', 'sport', 'english'];
+export const BUILTIN_LIST_KEYS: readonly ListKey[] = ['water', 'medication', 'sport', 'expense', 'english'];
 
 export async function loadEnabledLists(): Promise<EnabledLists> {
   try {

@@ -3,7 +3,7 @@
 
 export type Tab = 'check' | 'deadline' | 'data' | 'profile';
 export type Category = 'health' | 'learning' | 'custom';
-export type ListKey = 'water' | 'medication' | 'sport' | 'english' | 'custom';
+export type ListKey = 'water' | 'medication' | 'sport' | 'expense' | 'english' | 'custom';
 export type DataSubTab = 'stats' | 'achievements';
 
 export interface NavState {
@@ -14,16 +14,16 @@ export interface NavState {
   subTabByList: Readonly<Partial<Record<ListKey, DataSubTab>>>;
 }
 
-export const LIST_KEYS: readonly ListKey[] = ['water', 'medication', 'sport', 'english', 'custom'];
+export const LIST_KEYS: readonly ListKey[] = ['water', 'medication', 'sport', 'expense', 'english', 'custom'];
 
 export const CATEGORY_LISTS: Readonly<Record<Category, readonly ListKey[]>> = {
-  health: ['water', 'medication', 'sport'],
+  health: ['water', 'medication', 'sport', 'expense'],
   learning: ['english'],
   custom: ['custom']
 };
 
 export const CATEGORY_NAMES: Readonly<Record<Category, string>> = {
-  health: '健康',
+  health: '生活',
   learning: '英语',
   custom: '自定义'
 };

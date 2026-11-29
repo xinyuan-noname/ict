@@ -47,6 +47,16 @@ export const CHECKLISTS: Readonly<Record<ListKey, ChecklistDef>> = Object.freeze
     tagline: '今天也动起来',
     description: '记录步行、骑行与跑步，累计运动成就。'
   },
+  expense: {
+    key: 'expense',
+    category: 'health',
+    name: '花销',
+    unit: '元',
+    supportsMetricSwitch: false,
+    icon: '💰',
+    tagline: '今天花了多少',
+    description: '记录每天的花销，默认预算 28 元。'
+  },
   english: {
     key: 'english',
     category: 'learning',
@@ -75,7 +85,7 @@ export function checklistOf(key: ListKey): ChecklistDef {
 
 export function checklistsOf(category: Category): readonly ChecklistDef[] {
   const order: readonly ListKey[] = category === 'health'
-    ? ['water', 'medication', 'sport']
+    ? ['water', 'medication', 'sport', 'expense']
     : category === 'learning'
       ? ['english']
       : ['custom'];

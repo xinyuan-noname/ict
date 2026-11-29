@@ -26,8 +26,8 @@ describe('导航状态机', () => {
       list: 'water',
       subTabByList: {}
     });
-    expect(LIST_KEYS).toEqual(['water', 'medication', 'sport', 'english', 'custom']);
-    expect(checklistsOf('health')).toEqual(['water', 'medication', 'sport']);
+    expect(LIST_KEYS).toEqual(['water', 'medication', 'sport', 'expense', 'english', 'custom']);
+    expect(checklistsOf('health')).toEqual(['water', 'medication', 'sport', 'expense']);
     expect(checklistsOf('learning')).toEqual(['english']);
     expect(checklistsOf('custom')).toEqual(['custom']);
   });

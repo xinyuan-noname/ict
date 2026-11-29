@@ -456,12 +456,7 @@ export function CheckShell({
             style={styles.category}
           />
           {category === 'health' ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.listRow}
-            style={styles.listScroll}
-          >
+          <View style={styles.listRow}>
             {checklistsOf(category).filter((item) => isListEnabled(item.key)).map((item) => {
               const color = feature[item.key];
               const active = item.key === list;
@@ -489,7 +484,7 @@ export function CheckShell({
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
           ) : null}
         </>
       ) : null}
@@ -713,8 +708,13 @@ const styles = StyleSheet.create({
     paddingBottom: 2
   },
   category: { marginHorizontal: space.xl, marginTop: 12 },
-  listScroll: { marginTop: 12, flexGrow: 0 },
-  listRow: { paddingHorizontal: 18, gap: 10, paddingBottom: 2 },
+  listRow: {
+    marginTop: 12,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8
+  },
   listCard: {
     flexDirection: 'row',
     alignItems: 'center',

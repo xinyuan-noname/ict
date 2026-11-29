@@ -7,6 +7,7 @@ import { WaterAchievementsPanel, WaterTodayPanel } from './water/WaterTodayPanel
 import { MedicationPanel } from './medication/MedicationPanel';
 import { SportPanel } from './sport/SportPanel';
 import { EnglishPanel } from './english/EnglishPanel';
+import { ExpensePanel } from './expense/ExpensePanel';
 import type { EnglishSkill } from '../model/englishChecklist';
 import type { CustomPlanMode, CustomPlanState } from '../model/customPlan';
 import { CustomPanel } from './custom/CustomPanel';
@@ -64,6 +65,11 @@ export const PANELS: Readonly<Record<ListKey, ChecklistPanels>> = Object.freeze(
     Today: ({ sportStore }) => <SportPanel tab="today" sportStore={sportStore} />,
     Stats: ({ sportStore }) => <SportPanel tab="stats" sportStore={sportStore} />,
     Achievements: ({ sportStore }) => <SportPanel tab="achievements" sportStore={sportStore} />
+  },
+  expense: {
+    Today: () => <ExpensePanel tab="today" />,
+    Stats: () => <ExpensePanel tab="stats" />,
+    Achievements: () => <ExpensePanel tab="stats" />
   },
   english: {
     Today: ({ englishSkill, enabledEnglishSkills, onChangeEnglishSkill }) => (
