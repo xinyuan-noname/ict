@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   customSeriesNeeds,
   customPlanMetricLabel,
@@ -17,6 +17,7 @@ import {
   medViews
 } from '../check/localData';
 import { loadExpenseData, formatYuan } from '../check/expenseStore';
+import { loadTempTasks, saveTempTasks, type TempTask } from '../check/tempTaskStore';
 import { CHECKLIST_METRICS } from '../check/checklistRegistry';
 import { ENGLISH_SKILLS } from '../model/englishChecklist';
 import {
@@ -26,6 +27,7 @@ import {
   Pill,
   ProgressBar,
   SectionHeader,
+  Segmented,
   Surface,
   UIText
 } from '../ui/primitives';
@@ -108,6 +110,60 @@ export function DailyPage({
   const [englishRows, setEnglishRows] = useState<
     { key: EnglishSkill; label: string; icon: string; count: number; target: number; periodLabel: string; done: boolean }[]
   >([]);
+  const [view, setView] = useState<'today' | 'temp'>('today');
+  const [tempTasks, setTempTasks] = useState<TempTask[]>([]);
+  const [tempTitle, setTempTitle] = useState('');
+
+  useEffect(() => {
+    void loadTempTasks().then(setTempTasks);
+  }, []);
+
+  const todayTempTasks = tempTasks.filter((task) => task.day === today);
+
+  const persistTemp = (next: TempTask[]): void => {
+    setTempTasks(next);
+    void saveTempTasks(next);
+  };
+
+  const addTempTask = (): void => {
+    const title = tempTitle.trim();
+    if (!title) {
+      return;
+    }
+    persistTemp([
+      {
+        id: `tmp_${Date.now()}`,
+        day: today,
+        title,
+        done: false,
+        createdAt: new Date().toISOString()
+      },
+      ...tempTasks
+    ]);
+    setTempTitle('');
+  };
+
+  const toggleTempTask = (id: string): void => {
+    persistTemp(tempTasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)));
+  };
+
+  const deleteTempTask = (id: string): void => {
+    persistTemp(tempTasks.filter((task) => task.id !== id));
+  };
+
+  const topTabs = (
+    <Segmented
+      options={[
+        { key: 'today', label: '今日' },
+        { key: 'temp', label: '临时项' }
+      ]}
+      value={view}
+      onChange={(next) => setView(next as 'today' | 'temp')}
+      accent={feature.custom.main}
+      compact
+      style={{ marginBottom: 12 }}
+    />
+  );
 
   useEffect(() => {
     void Promise.all([
@@ -264,12 +320,86 @@ export function DailyPage({
     onChangePlan({ ...row.state, itemProgress: nextProgress });
   };
 
+  if (view === 'temp') {
+    return (
+      <PageScroll>
+        {topTabs}
+        <Surface>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput
+              value={tempTitle}
+              onChangeText={setTempTitle}
+              placeholder="临时事项，例如：取快递"
+              placeholderTextColor={palette.faint}
+              style={styles.tempInput}
+              onSubmitEditing={addTempTask}
+              returnKeyType="done"
+            />
+            <AppButton label="添加" accent={feature.custom.main} onPress={addTempTask} />
+          </View>
+        </Surface>
+        <SectionHeader
+          title="今日临时项"
+          caption={`${todayTempTasks.filter((task) => task.done).length}/${todayTempTasks.length} 项完成`}
+          style={{ marginTop: 22 }}
+        />
+        {todayTempTasks.length === 0 ? (
+          <Surface tone="soft">
+            <UIText variant="small" tone="muted">还没有临时项，添加一件只属于今天的事。</UIText>
+          </Surface>
+        ) : (
+          <Surface padding={0} style={{ overflow: 'hidden' }}>
+            {todayTempTasks.map((task, index) => (
+              <Pressable
+                key={task.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: task.done }}
+                onPress={() => toggleTempTask(task.id)}
+                style={({ pressed }) => [
+                  styles.row,
+                  index < todayTempTasks.length - 1 && styles.rowBorder,
+                  pressed && { opacity: 0.72 }
+                ]}
+              >
+                <IconBadge icon="📌" accent={feature.custom.main} size={32} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <UIText
+                    variant="bodyStrong"
+                    numberOfLines={2}
+                    style={{ textDecorationLine: task.done ? 'line-through' : 'none' }}
+                  >
+                    {task.title}
+                  </UIText>
+                  <UIText variant="caption" tone="muted" style={{ marginTop: 2 }}>
+                    临时项 · 今日
+                  </UIText>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => deleteTempTask(task.id)}
+                  hitSlop={8}
+                  style={{ paddingHorizontal: 5, paddingVertical: 4 }}
+                >
+                  <UIText variant="caption" tone="muted">删除</UIText>
+                </Pressable>
+                <View style={[styles.checkbox, task.done && { backgroundColor: feature.custom.main, borderColor: feature.custom.main }]}>
+                  {task.done ? <UIText variant="caption" color={palette.white} style={{ fontWeight: '800' }}>✓</UIText> : null}
+                </View>
+              </Pressable>
+            ))}
+          </Surface>
+        )}
+      </PageScroll>
+    );
+  }
+
   if (totalCount === 0) {
     return (
       <PageScroll>
+        {topTabs}
         <Surface tone="soft" style={{ alignItems: 'center', paddingVertical: 30 }}>
           <IconBadge icon="☀" accent={feature.custom.main} size={52} />
-          <UIText variant="h2" style={{ marginTop: 14 }}>今天还没有每日事项</UIText>
+          <UIText variant="h2" style={{ marginTop: 14 }}>今天还没有今日事项</UIText>
           <UIText variant="body" tone="muted" style={{ marginTop: 6, textAlign: 'center' }}>
             已创建的截止清单和 AI 生成清单会汇总到这里。没有条目时，先创建一份清单。
           </UIText>
@@ -290,11 +420,12 @@ export function DailyPage({
 
   return (
     <PageScroll>
+      {topTabs}
       <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden' }}>
         <View style={styles.hero}>
           <View style={styles.heroTop}>
             <View>
-              <Pill label="每日汇总" accent={feature.custom.main} dot />
+              <Pill label="今日汇总" accent={feature.custom.main} dot />
               <UIText variant="h1" style={{ marginTop: 8 }}>今日待办</UIText>
             </View>
             <View style={styles.countCircle}>
@@ -392,7 +523,7 @@ export function DailyPage({
       ) : null}
 
       <UIText variant="caption" tone="faint" align="center" style={{ marginTop: 18, lineHeight: 17 }}>
-        每日汇总今日基础清单，以及已创建的截止清单和生成清单；勾选会在对应清单内同步进度。
+        今日汇总今日基础清单，以及已创建的截止清单和生成清单；勾选会在对应清单内同步进度。
       </UIText>
     </PageScroll>
   );
@@ -476,6 +607,17 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface
   },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: palette.line },
+  tempInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surfaceAlt,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: palette.ink
+  },
   checkbox: {
     width: 23,
     height: 23,

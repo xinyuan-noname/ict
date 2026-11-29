@@ -343,7 +343,7 @@ export function CheckShell({
             : activeChecklist.icon;
   const headerName =
     tab === 'daily'
-      ? '每日'
+      ? '今日'
       : tab === 'deadline' && !isDeadlinePlan
         ? '截止清单'
         : list === 'english'
@@ -607,9 +607,12 @@ export function CheckShell({
         ) : null}
         {tab === 'daily' ? (
           <DailyPage
-            plans={customPlans}
+            plans={enabledCustomPlans}
             water={snapshot}
-            enabledLists={[...enabledChecklists('health'), ...enabledChecklists('learning')]}
+            enabledLists={[
+              ...(isCategoryEnabled('health') ? enabledChecklists('health') : []),
+              ...(isCategoryEnabled('learning') ? enabledChecklists('learning') : [])
+            ]}
             enabledEnglishSkills={enabledEnglishSkills}
             onChangePlan={updateCustomPlanState}
             onOpenList={(key) => {
@@ -673,7 +676,7 @@ export function CheckShell({
           [
             ['check', '重复', '↻'],
             ['deadline', '截止', '◷'],
-            ['daily', '每日', '☀'],
+            ['daily', '今日', '☀'],
             ['data', '洞察', '▤'],
             ['profile', '我的', '◉']
           ] as [Tab, string, string][]
