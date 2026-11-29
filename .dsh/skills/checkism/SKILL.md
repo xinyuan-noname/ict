@@ -103,9 +103,9 @@ POST /v1/custom-plans/generate
 流程：
 
 1. 用户输入规划描述。
-2. 客户端先展示规划过程：理解目标 → 拆分清单 → 量化指标 → 设计阶段 → 可执行性检查。
-3. 服务端返回一级/二级草稿 + `reasoning` + 3 个 `questions`（时间 / 基础 / 节奏）。
-4. 预览页展示 reasoning 时间线和问答卡。
+2. 客户端先展示规划过程：理解目标 → 拆分清单 → 量化指标 → 设计阶段 → 难度校准 → 可执行性检查。
+3. 服务端返回一级/二级草稿 + `reasoning` + 4 个 `questions`（时间 / 基础 / 节奏 / 强度）。
+4. 预览页展示 reasoning 时间线和问答卡；一级预览还要为每个二级清单选定类型。
 5. 用户回答后携带 `basePlan` + `answers` 再次调用；服务端按答案调整 `start` / `end` / `steps`，返回新的 reasoning。
 6. 用户确认后才写入 `createCustomPlanState`。
 
@@ -113,6 +113,7 @@ POST /v1/custom-plans/generate
 
 - 一级 `scope=root`；二级 `scope=skill` + `skillName` / `unit` / `metric`，服务端只保留 1 个 skill。
 - `reasoning` 是可复核的规划步骤，不要描述成模型的隐藏思维链。
+- 服务端 `calibratePlanDifficulty` 用「周期 × 每日基准 × 强度」给阶段总目标兜底：明显偏低的计划会在「难度校准」步骤里被抬高并给出算式；限额型不强制抬高。
 - 云端无 Ollama 时开 `OLLAMA_FALLBACK=1`；回退路径也必须按 `answers` 调整目标，否则问答就是假的。
 - 预览页必须保留“确认后才保存”的路径，生成结果不能直接落库。
 
@@ -132,6 +133,8 @@ POST /v1/custom-plans/generate
 - 通用组件入口：`app/src/ui/primitives.tsx`。
 - 不要新增平行卡片语言；沿用 `Surface / SectionHeader / Pill / AppButton / StatTile / Segmented`。
 - 一级不显示四种类型卡片；类型只出现在二级创建页和二级详情。
+- 二级类型在创建时选定：一级 AI 预览要为每个二级清单选类型；二级创建页本身有类型选择。
+- 执行页的「二级类型」只读显示，点「编辑」后才出现四种类型；改完点「完成」，进度保留。
 - 不使用弹窗做一级/二级创建；直接进入页面。
 - 不把「每日」写回界面，统一叫「今日」。
 
@@ -224,7 +227,7 @@ http://119.3.209.2/
 
 ```text
 TypeScript 通过
-Jest 全绿（当前 24 suites / 132 tests）
+Jest 全绿（当前 25 suites / 136 tests）
 Release APK 构建成功
 真机安装成功
 云上 Web 可访问
@@ -251,5 +254,6 @@ UI 改动后至少验证：
 ## 13. 最近迭代
 
 - 2026-11-29：临时项支持 `target` / `doneCount` 按次打卡，加号弹窗设定今天次数。
-- 2026-11-29：AI 规划返回 `reasoning` / `questions`；一级/二级预览展示思考过程与 3 个问答，基于 `basePlan` 校准阶段目标；云端 fallback 同步按答案调整。
+- 2026-11-29：AI 规划返回 `reasoning` / `questions`；一级/二级预览展示思考过程与问答，基于 `basePlan` 校准阶段目标；云端 fallback 同步按答案调整。
+- 2026-11-29：二级类型改为创建时选定、执行页只读、编辑模式才可改；服务端增加「周期 × 每日基准 × 强度」难度校准和强度问答。
 
