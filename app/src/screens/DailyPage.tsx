@@ -13,9 +13,11 @@ import {
   loadEnglish,
   loadMedication,
   loadSport,
-  medTodayDone
+  medViews
 } from '../check/localData';
 import { loadExpenseData, formatYuan } from '../check/expenseStore';
+import { CHECKLIST_METRICS } from '../check/checklistRegistry';
+import { ENGLISH_SKILLS } from '../model/englishChecklist';
 import {
   AppButton,
   IconBadge,
@@ -42,6 +44,27 @@ const ENGLISH_PERIOD_LABELS: Record<string, string> = {
   week: '本周',
   month: '本月'
 };
+
+function addDays(day: string, delta: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+function countEnglishPeriod(
+  daily: Record<string, number>,
+  period: string,
+  today: string
+): number {
+  let cursor =
+    period === 'week' ? startOfWeek(today) : period === 'month' ? `${today.slice(0, 7)}-01` : today;
+  let total = 0;
+  while (cursor <= today) {
+    total += daily[cursor] ?? 0;
+    cursor = addDays(cursor, 1);
+  }
+  return total;
+}
 
 function startOfWeek(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
@@ -81,7 +104,16 @@ export function DailyPage({
   const { feature } = useTheme();
   const today = businessToday();
   const englishSkillsKey = enabledEnglishSkills.join(',');
-  const [localStatus, setLocalStatus] = useState<Record<string, { done: boolean; detail: string }>>({});
+  const [localStatus, setLocalStatus] = useState<
+    Record<'medication' | 'sport' | 'expense', { done: boolean; primary: string; secondary: string }>
+  >({
+    medication: { done: false, primary: '加载中', secondary: '今日' },
+    sport: { done: false, primary: '加载中', secondary: '周 / 月 / 季' },
+    expense: { done: false, primary: '加载中', secondary: '今日' }
+  });
+  const [englishRows, setEnglishRows] = useState<
+    { key: EnglishSkill; label: string; icon: string; count: number; target: number; periodLabel: string; done: boolean }[]
+  >([]);
 
   useEffect(() => {
     void Promise.all([
@@ -90,7 +122,9 @@ export function DailyPage({
       loadExpenseData().catch(() => ({ budgetCents: 0, records: [] })),
       loadEnglish().catch(() => null)
     ]).then(([med, sport, expense, english]) => {
-      const medDone = medTodayDone(med.items, med.doses, new Date().getHours());
+      const views = medViews(med.items, med.doses, today, new Date().getHours());
+      const taken = views.filter((view) => view.status === 'taken' || view.status === 'late').length;
+      const medDone = views.length > 0 && taken === views.length;
       const sportToday = sport.filter((item) => item.day === today);
       const weekStart = startOfWeek(today);
       const monthStart = `${today.slice(0, 7)}-01`;
@@ -101,70 +135,78 @@ export function DailyPage({
       const expenseToday = expense.records.filter((item) => item.day === today);
       const expenseSpent = expenseToday.reduce((sum, item) => sum + item.amountCents, 0);
       const expenseRemaining = expense.budgetCents - expenseSpent;
-      const enabledSkills = enabledEnglishSkills;
-      let englishCount = 0;
-      let englishTarget = 0;
-      let englishPeriod = 'day';
-      if (english) {
-        for (const skill of enabledSkills) {
-          const daily = skill === 'reading' ? english.wordsByDay : english.dailyBySkill?.[skill] ?? {};
-          const target =
-            skill === 'reading'
-              ? english.target
-              : english.targetsBySkill?.[skill] ?? 0;
-          englishCount += daily[today] ?? 0;
-          englishTarget += target;
-        }
-        const firstSkill = enabledSkills[0];
-        if (firstSkill) {
-          englishPeriod = firstSkill === 'reading'
-            ? english.targetPeriod ?? 'day'
-            : english.periodsBySkill?.[firstSkill] ?? 'day';
-        }
-      }
       setLocalStatus({
         medication: {
           done: medDone,
-          detail: `今日 · ${medDone ? '计划完成' : '待打卡'}`
+          primary: views.length > 0 ? `${taken}/${views.length} 次` : '未设置计划',
+          secondary: `今日 · ${CHECKLIST_METRICS.completion.label}`
         },
         sport: {
           done: sportToday.length > 0,
-          detail: `周 ${sportWeek} · 月 ${sportMonth} · 季 ${sportQuarter} 条`
+          primary: `周 ${sportWeek} · 月 ${sportMonth} · 季 ${sportQuarter}`,
+          secondary: `今日 ${sportToday.length} 条 · ${CHECKLIST_METRICS.exceed.label}`
         },
         expense: {
-          done: expenseToday.length > 0,
-          detail:
+          done: expenseToday.length > 0 && expenseRemaining >= 0,
+          primary:
             expenseRemaining >= 0
               ? `今日还能花 ¥${formatYuan(expenseRemaining)}`
-              : `今日已超支 ¥${formatYuan(-expenseRemaining)}`
-        },
-        english: {
-          done: englishTarget > 0 && englishCount >= englishTarget,
-          detail:
-            englishTarget > 0
-              ? `${ENGLISH_PERIOD_LABELS[englishPeriod] ?? '今日'} ${englishCount}/${englishTarget} 词`
-              : '待设置目标'
+              : `今日已超支 ¥${formatYuan(-expenseRemaining)}`,
+          secondary: `上限 ¥${formatYuan(expense.budgetCents)} · ${CHECKLIST_METRICS.limit.label}`
         }
       });
+
+      if (english) {
+        setEnglishRows(
+          enabledEnglishSkills.map((skill) => {
+            const meta = ENGLISH_SKILLS.find((item) => item.key === skill);
+            const period =
+              skill === 'reading'
+                ? english.targetPeriod ?? 'day'
+                : english.periodsBySkill?.[skill] ?? 'day';
+            const target =
+              skill === 'reading'
+                ? english.target
+                : english.targetsBySkill?.[skill] ?? 0;
+            const daily = skill === 'reading' ? english.wordsByDay : english.dailyBySkill?.[skill] ?? {};
+            const count = countEnglishPeriod(daily, period, today);
+            return {
+              key: skill,
+              label: meta?.label ?? skill,
+              icon: meta?.icon ?? '📖',
+              count,
+              target,
+              periodLabel: ENGLISH_PERIOD_LABELS[period] ?? '今日',
+              done: target > 0 && count >= target
+            };
+          })
+        );
+      } else {
+        setEnglishRows([]);
+      }
     });
   }, [today, englishSkillsKey]);
 
   const baseRows: {
-    key: ListKey;
+    key: string;
+    listKey: ListKey;
     name: string;
     icon: string;
     color: string;
     done: boolean;
-    detail: string;
+    primary: string;
+    secondary: string;
   }[] = [];
   if (enabledLists.includes('water')) {
     baseRows.push({
       key: 'water',
+      listKey: 'water',
       name: '喝水',
       icon: '💧',
       color: feature.water.main,
       done: water.achieved,
-      detail: `${water.totalMl}/${water.targetMl || 0} ml`
+      primary: `${water.totalMl}/${water.targetMl || 0} ml`,
+      secondary: `今日 · ${CHECKLIST_METRICS.exceed.label}`
     });
   }
   for (const key of ['medication', 'sport', 'expense'] as const) {
@@ -174,23 +216,28 @@ export function DailyPage({
     const status = localStatus[key];
     baseRows.push({
       key,
+      listKey: key,
       name: key === 'medication' ? '服药' : key === 'sport' ? '运动' : '花销',
       icon: key === 'medication' ? '💊' : key === 'sport' ? '🏃' : '💰',
       color: feature[key].main,
-      done: status?.done ?? false,
-      detail: status?.detail ?? '加载中'
+      done: status.done,
+      primary: status.primary,
+      secondary: status.secondary
     });
   }
   if (enabledEnglishSkills.length > 0 && enabledLists.includes('english')) {
-    const status = localStatus.english;
-    baseRows.push({
-      key: 'english',
-      name: '英语',
-      icon: '📖',
-      color: feature.english.main,
-      done: status?.done ?? false,
-      detail: status?.detail ?? '加载中'
-    });
+    for (const row of englishRows) {
+      baseRows.push({
+        key: `english:${row.key}`,
+        listKey: 'english',
+        name: `英语 · ${row.label}`,
+        icon: row.icon,
+        color: feature.english.main,
+        done: row.done,
+        primary: row.target > 0 ? `${row.count}/${row.target} 词` : '待设置目标',
+        secondary: `${row.periodLabel} · ${CHECKLIST_METRICS.exceed.label}`
+      });
+    }
   }
 
   const rows = plans.flatMap((state) =>
@@ -292,11 +339,12 @@ export function DailyPage({
                 icon={row.icon}
                 accent={row.color}
                 title={row.name}
-                detail={row.detail}
+                primary={row.primary}
+                secondary={row.secondary}
                 done={row.done}
                 role="button"
                 last={index === baseRows.length - 1}
-                onPress={() => onOpenList(row.key)}
+                onPress={() => onOpenList(row.listKey)}
               />
             ))}
           </Surface>
@@ -317,7 +365,8 @@ export function DailyPage({
                 icon={row.series.icon || '✓'}
                 accent={feature.custom.main}
                 title={row.series.name}
-                detail={`${row.state.plan.title} · ${row.skillName} · ${rowStageText(row)}`}
+                primary={`${row.state.plan.title} · ${row.skillName}`}
+                secondary={rowStageText(row)}
                 done={row.done}
                 role="checkbox"
                 last={index === deadlineRows.length - 1}
@@ -342,7 +391,8 @@ export function DailyPage({
                 icon={row.series.icon || '✓'}
                 accent={feature.custom.main}
                 title={row.series.name}
-                detail={`${row.state.plan.title} · ${row.skillName} · ${rowStageText(row)}`}
+                primary={`${row.state.plan.title} · ${row.skillName}`}
+                secondary={rowStageText(row)}
                 done={row.done}
                 role="checkbox"
                 last={index === recurringRows.length - 1}
@@ -368,7 +418,8 @@ function DailyItemRow({
   icon,
   accent,
   title,
-  detail,
+  primary,
+  secondary,
   done,
   role,
   last,
@@ -377,7 +428,8 @@ function DailyItemRow({
   icon: string;
   accent: string;
   title: string;
-  detail: string;
+  primary: string;
+  secondary: string;
   done: boolean;
   role: 'button' | 'checkbox';
   last: boolean;
@@ -399,8 +451,11 @@ function DailyItemRow({
         >
           {title}
         </UIText>
-        <UIText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
-          {detail}
+        <UIText variant="caption" color={accent} numberOfLines={1} style={{ marginTop: 2, fontWeight: '700' }}>
+          {primary}
+        </UIText>
+        <UIText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 1 }}>
+          {secondary}
         </UIText>
       </View>
       <View style={[styles.checkbox, done && { backgroundColor: accent, borderColor: accent }]}>
