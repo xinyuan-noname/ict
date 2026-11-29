@@ -8,6 +8,7 @@ import {
 } from '../../model/customPlan';
 import { IconBadge, Surface, UIText } from '../../ui/primitives';
 import { palette, radius, shadow, space, useTheme } from '../../ui/theme';
+import { metricPalette } from '../custom/metricStyle';
 
 export interface CheckSettingsPanelProps {
   plans: CustomPlanState[];
@@ -77,6 +78,7 @@ export function CheckSettingsPanel({
               const open = expanded[planId] ?? true;
               const enabledPlan = isEnabled(planId);
               const draft = skillDrafts[planId] ?? '';
+              const planPalette = metricPalette(plan.plan.skills[0]?.metric ?? plan.plan.metric);
               return (
                 <View
                   key={planId}
@@ -88,7 +90,7 @@ export function CheckSettingsPanel({
                       onPress={() => onOpen(planId)}
                       style={styles.titleButton}
                     >
-                      <IconBadge icon={plan.plan.icon} accent={feature.custom.main} size={30} />
+                      <IconBadge icon={plan.plan.icon} accent={planPalette.main} size={30} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <UIText variant="bodyStrong" numberOfLines={1}>{plan.plan.title}</UIText>
                         <UIText variant="caption" tone="muted">

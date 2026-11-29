@@ -17,7 +17,7 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-F62D90C25EAB58FDEE36599F4A658AE91A699BDF2E2A1D8B6AB9F9BAAC09FBCB
+C0335C820CEC2CCA9F58E216B77841E995E41E66F1934BF59E78F22DCCC8987C
 ```
 
 ### Web 演示
@@ -59,6 +59,7 @@ https://github.com/xinyuan-noname/ict
 ## 3. 功能清单
 
 - 统一清单：取消内置清单与重复/截止区分，所有清单使用同一套模板；
+- 样式对齐内置清单：清单切换使用大卡片；四种类型沿用旧配色（超过蓝 / 限额金 / 单一完成绿 / 多形式橙），详情使用类型色、统计卡与快速记录；
 - 四种二级类型：超过 / 限额 / 单一完成 / 多形式，创建时选定、预览可手动改，执行页只读；
 - 周期：按天 / 按周 / 按月；截止日期：可选，可设置与清空；
 - AI 规划：先展示规划思路，再通过问答校准阶段目标；每条带对象、方法、步骤与完成标准；

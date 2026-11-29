@@ -26,6 +26,7 @@ import {
 import { ChildCreatePanel } from '../features/custom/ChildCreatePanel';
 import { CustomPanel } from '../features/custom/CustomPanel';
 import { RootCreatePanel } from '../features/custom/RootCreatePanel';
+import { metricPalette } from '../features/custom/metricStyle';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
 import type { Tab } from '../navigation/shellState';
 import { ProfilePanel } from '../features/profile/ProfilePanel';
@@ -238,7 +239,8 @@ export function CheckShell({
   const enabledPlans = customPlans.filter((item) => isPlanEnabled(item.plan.id ?? ''));
   const activePlan =
     enabledPlans.find((item) => item.plan.id === activeCustomId) ?? enabledPlans[0] ?? null;
-  const activeSkillDef = activePlan?.plan.skills.find((item) => item.name === customSkill);
+  const activeSkillDef =
+    activePlan?.plan.skills.find((item) => item.name === customSkill) ?? activePlan?.plan.skills[0];
   const activePeriod =
     activePlan?.periodsBySkill[activeSkillDef?.name ?? ''] ??
     activeSkillDef?.period ??
@@ -356,7 +358,16 @@ export function CheckShell({
       ...target,
       plan: { ...target.plan, skills: [...target.plan.skills, skill] },
       itemProgress,
-      itemTargets
+      itemTargets,
+      targetsBySkill: {
+        ...target.targetsBySkill,
+        [skill.name]:
+          skill.metric === 'limit' ? Math.max(1, skill.series[0]?.end ?? 1) : 1
+      },
+      periodsBySkill: {
+        ...target.periodsBySkill,
+        [skill.name]: skill.period ?? target.plan.period ?? 'day'
+      }
     };
   };
 
@@ -450,9 +461,11 @@ export function CheckShell({
         ? creating
           ? '统一模板 · 四种类型 · 可选截止日期'
           : openPlan
-            ? `${customPlanMetricLabel(openPlan.plan.metric)} · ${customPeriodLabel(activePeriod)}`
+            ? `${activeSkillDef?.name ?? openPlan.plan.title} · ${customPeriodLabel(activePeriod)}`
             : '统一清单'
         : '';
+  const headerPalette = metricPalette(activeSkillDef?.metric ?? openPlan?.plan.metric);
+  const headerAccent = creating ? palette.brand : headerPalette.main;
   const listsEmpty = customPlans.length === 0;
   const allClosed = !listsEmpty && enabledPlans.length === 0;
 
@@ -509,7 +522,7 @@ export function CheckShell({
     <View style={styles.root}>
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <IconBadge icon={headerIcon} accent={feature.custom.main} size={28} />
+          <IconBadge icon={headerIcon} accent={headerAccent} size={28} />
           <UIText variant="h2" style={{ fontSize: 18, lineHeight: 22 }} numberOfLines={1}>
             {headerName}
           </UIText>
@@ -551,7 +564,7 @@ export function CheckShell({
             <UIText variant="h1" numberOfLines={1}>
               {formatMonthDay(today)}
             </UIText>
-            <UIText variant="caption" color={feature.custom.main} style={{ marginTop: 3, fontWeight: '700' }}>
+            <UIText variant="caption" color={headerAccent} style={{ marginTop: 3, fontWeight: '700' }}>
               {headerSubtitle}
             </UIText>
           </View>
@@ -612,6 +625,8 @@ export function CheckShell({
                 >
                   {enabledPlans.map((item) => {
                     const active = item.plan.id === openPlan?.plan.id;
+                    const planMetric = item.plan.skills[0]?.metric ?? item.plan.metric;
+                    const planPalette = metricPalette(planMetric);
                     return (
                       <Pressable
                         key={item.plan.id ?? item.plan.title}
@@ -622,24 +637,24 @@ export function CheckShell({
                           setCustomSkill(item.plan.skills[0]?.name ?? '');
                         }}
                         style={[
-                          styles.planChip,
-                          active && { borderColor: palette.brand, backgroundColor: palette.brandTint }
+                          styles.planCard,
+                          {
+                            borderColor: active ? planPalette.main : palette.line,
+                            backgroundColor: active ? planPalette.wash : palette.surface
+                          }
                         ]}
                       >
-                        <UIText variant="caption">{item.plan.icon}</UIText>
-                        <View style={{ minWidth: 0 }}>
-                          <UIText
-                            variant="caption"
-                            numberOfLines={1}
-                            style={{ maxWidth: 136, fontWeight: active ? '700' : '500' }}
-                          >
-                            {item.plan.title}
+                        <IconBadge icon={item.plan.icon} accent={planPalette.main} size={34} />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <UIText variant="bodyStrong" numberOfLines={1}>{item.plan.title}</UIText>
+                          <UIText variant="caption" color={planPalette.main} numberOfLines={1} style={{ marginTop: 2 }}>
+                            {customPlanMetricLabel(planMetric)} · {customPeriodLabel(item.plan.period)}
                           </UIText>
-                          <UIText variant="caption" tone="faint" style={{ fontSize: 10 }}>
-                            {customPlanMetricLabel(item.plan.metric)}
-                            {item.plan.deadline ? ` · 截止 ${item.plan.deadline}` : ''}
+                          <UIText variant="caption" tone="faint" numberOfLines={1} style={{ marginTop: 1 }}>
+                            {item.plan.deadline ? `截止 ${item.plan.deadline}` : '未设截止日期'}
                           </UIText>
                         </View>
+                        {active ? <View style={[styles.planActiveDot, { backgroundColor: planPalette.main }]} /> : null}
                       </Pressable>
                     );
                   })}
@@ -647,9 +662,13 @@ export function CheckShell({
                     accessibilityRole="button"
                     accessibilityLabel="新建清单"
                     onPress={() => startCreate('root')}
-                    style={styles.planAddChip}
+                    style={[styles.planCard, styles.planAddCard]}
                   >
-                    <UIText variant="caption" color={palette.brand} style={{ fontWeight: '800' }}>＋ 新清单</UIText>
+                    <IconBadge icon="＋" accent={palette.brand} size={34} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <UIText variant="bodyStrong" color={palette.brand}>新建清单</UIText>
+                      <UIText variant="caption" tone="muted">统一模板 · 可选截止日期</UIText>
+                    </View>
                   </Pressable>
                 </ScrollView>
               ) : null}
@@ -818,29 +837,25 @@ const styles = StyleSheet.create({
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
   body: { flex: 1, minHeight: 0, marginTop: 6 },
   planScroll: { flexGrow: 0, marginBottom: 6 },
-  planRow: { paddingHorizontal: space.xl, gap: 7, paddingVertical: 2 },
-  planChip: {
+  planRow: { paddingHorizontal: space.xl, gap: 9, paddingVertical: 4 },
+  planCard: {
+    width: 214,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 9,
     borderWidth: 1,
     borderColor: palette.line,
     backgroundColor: palette.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6
+    borderRadius: radius.lg,
+    padding: 10,
+    ...shadow.card
   },
-  planAddChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
+  planAddCard: {
     borderStyle: 'dashed',
-    borderColor: `${palette.brand}66`,
-    backgroundColor: `${palette.brand}0D`,
-    borderRadius: radius.pill,
-    paddingHorizontal: 11,
-    paddingVertical: 6
+    borderColor: `${palette.brand}55`,
+    backgroundColor: `${palette.brand}0A`
   },
+  planActiveDot: { width: 7, height: 7, borderRadius: 4 },
   emptyScroll: { paddingHorizontal: space.xl, paddingTop: 30, paddingBottom: 30 },
   emptyCard: { alignItems: 'center', paddingVertical: 30 },
   tabs: {

@@ -137,7 +137,9 @@ export function createCustomPlanState(plan: CustomPlan): CustomPlanState {
   const periodsBySkill: Record<string, CustomTargetPeriod> = {};
   for (const skill of planWithId.skills) {
     dailyBySkill[skill.name] = {};
-    targetsBySkill[skill.name] = 1;
+    const metric = skill.metric ?? planWithId.metric;
+    const firstNeed = skill.series[0] ? customSeriesNeeds(skill.series[0])[0] ?? 1 : 1;
+    targetsBySkill[skill.name] = metric === 'limit' ? Math.max(1, firstNeed) : 1;
     periodsBySkill[skill.name] = skill.period ?? planWithId.period ?? 'day';
     for (const series of skill.series) {
       const needs = customSeriesNeeds(series);

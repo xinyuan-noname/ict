@@ -13,12 +13,21 @@ function withId(state: CustomPlanState): CustomPlanState {
   for (const skill of state.plan.skills) {
     periodsBySkill[skill.name] = periodsBySkill[skill.name] ?? skill.period ?? period;
   }
+  const targetsBySkill = { ...(state.targetsBySkill ?? {}) };
+  for (const skill of state.plan.skills) {
+    const metric = skill.metric ?? state.plan.metric;
+    const firstNeed = skill.series[0]?.end ?? 1;
+    if (metric === 'limit' && (targetsBySkill[skill.name] ?? 1) <= 1) {
+      targetsBySkill[skill.name] = Math.max(1, firstNeed);
+    }
+  }
   if (state.plan.id && nextTitle === state.plan.title && state.plan.period) {
-    return { ...state, periodsBySkill };
+    return { ...state, periodsBySkill, targetsBySkill };
   }
   return {
     ...state,
     periodsBySkill,
+    targetsBySkill,
     plan: {
       ...state.plan,
       id: state.plan.id ?? `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,

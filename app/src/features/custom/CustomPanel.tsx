@@ -37,11 +37,12 @@ import {
   Surface,
   UIText
 } from '../../ui/primitives';
-import { palette, radius, useTheme } from '../../ui/theme';
+import { palette, radius } from '../../ui/theme';
 import { DateField } from '../../ui/DateField';
 import { PlanThinking } from './PlanThinking';
 import { PlanQa } from './PlanQa';
 import { SeriesGuide } from './SeriesGuide';
+import { metricPalette } from './metricStyle';
 import { buildFallbackQuestions, buildFallbackReasoning, reshapeSkillForMetric } from './planGuidance';
 
 const API = new CustomPlanApi();
@@ -103,17 +104,6 @@ function toGridItems(items: CustomAchievementItem[]): AchievementItem[] {
     progress: item.progress,
     need: item.need
   }));
-}
-
-function daysUntil(deadline: string): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) {
-    return null;
-  }
-  const end = new Date(`${deadline}T23:59:59`).getTime();
-  if (!Number.isFinite(end)) {
-    return null;
-  }
-  return Math.ceil((end - Date.now()) / 86400000);
 }
 
 function titleFromNeed(need: string): string {
@@ -180,23 +170,19 @@ export function CustomPanel({
   isGuest,
   onNeedLogin
 }: CustomPanelProps): React.JSX.Element {
-  const { feature } = useTheme();
-  const color = feature.custom;
   const [need, setNeed] = useState('');
   const [deadlineInput, setDeadlineInput] = useState('');
   const [metric, setMetric] = useState<CustomPlanMetric>(state?.plan.metric ?? 'exceed');
   const [period, setPeriod] = useState<CustomTargetPeriod>(state?.plan.period ?? 'day');
-  const [editingPeriod, setEditingPeriod] = useState(false);
+  const [editingMeta, setEditingMeta] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [editingPlan, setEditingPlan] = useState(false);
-  const [editingDeadline, setEditingDeadline] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const [deadlineDraft, setDeadlineDraft] = useState('');
 
   const [previewPlan, setPreviewPlan] = useState<CustomPlan | null>(null);
   const [previewNeed, setPreviewNeed] = useState('');
-  const [editingMetric, setEditingMetric] = useState(false);
   const [reasoning, setReasoning] = useState<PlanReasoningStep[]>([]);
   const [questions, setQuestions] = useState<PlanQuestion[]>([]);
   const [qaAnswers, setQaAnswers] = useState<Record<string, string>>({});
@@ -212,6 +198,8 @@ export function CustomPanel({
   const [targetDraft, setTargetDraft] = useState<Record<string, string>>({});
 
   const selectedSkill = state?.plan.skills.find((item) => item.name === skill) ?? state?.plan.skills[0];
+  const selectedMetric = selectedSkill?.metric ?? state?.plan.metric ?? metric;
+  const color = metricPalette(selectedMetric);
   const items = state && selectedSkill ? customSkillItems(state, selectedSkill.name) : [];
   const today = businessToday();
   const periodKey =
@@ -226,6 +214,20 @@ export function CustomPanel({
   const target = state && selectedSkill ? state.targetsBySkill[selectedSkill.name] ?? 1 : 1;
   const total = items.length ? Math.max(...items.map((item) => item.progress)) : 0;
   const unlocked = items.filter((item) => item.progress >= item.need).length;
+  const unit = selectedSkill?.unit ?? '次';
+  const isCompletion = selectedMetric === 'completion';
+  const isLimit = selectedMetric === 'limit';
+  const heroCurrent = isCompletion ? unlocked : todayCount;
+  const heroTarget = isCompletion ? Math.max(1, items.length) : target;
+  const heroUnit = isCompletion ? '项' : unit;
+  const heroRatio = Math.min(1, heroCurrent / Math.max(1, heroTarget));
+  const heroStatus = isLimit
+    ? todayCount <= target
+      ? `额度内，还剩 ${target - todayCount} ${unit}`
+      : `已超出 ${todayCount - target} ${unit}`
+    : isCompletion
+      ? `已完成 ${unlocked}/${items.length} 项`
+      : `还差 ${Math.max(0, target - todayCount)} ${unit}`;
 
   useEffect(() => {
     const nextDraft: Record<string, string> = {};
@@ -249,7 +251,7 @@ export function CustomPanel({
   }, [state?.plan.id, state?.plan.title, state?.plan.deadline, state?.plan.metric, selectedSkill?.name]);
 
   useEffect(() => {
-    setEditingMetric(false);
+    setEditingMeta(false);
   }, [selectedSkill?.name]);
 
   useEffect(() => {
@@ -592,7 +594,7 @@ export function CustomPanel({
   };
 
   const changeSelectedSkillMetric = (nextMetric: CustomPlanMetric): void => {
-    if (!editingMetric || !state || !selectedSkill) {
+    if (!state || !selectedSkill) {
       return;
     }
     update({
@@ -640,7 +642,7 @@ export function CustomPanel({
         deadline: /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : undefined
       }
     });
-    setEditingDeadline(false);
+    setEditingMeta(false);
   };
 
   const skillOptions = state?.plan.skills.map((item) => ({ key: item.name, label: item.name, icon: item.icon })) ?? [];
@@ -1110,7 +1112,12 @@ export function CustomPanel({
       ...state,
       plan: { ...state.plan, skills: [...state.plan.skills, skill] },
       itemProgress: { ...state.itemProgress, [key]: 0 },
-      itemTargets: { ...state.itemTargets, [key]: targetValue }
+      itemTargets: { ...state.itemTargets, [key]: targetValue },
+      targetsBySkill: {
+        ...state.targetsBySkill,
+        [name]: childMetric === 'limit' ? Math.max(1, targetValue) : 1
+      },
+      periodsBySkill: { ...state.periodsBySkill, [name]: period }
     });
     onChangeSkill(name);
   };
@@ -1171,10 +1178,7 @@ export function CustomPanel({
 
   const plan = state.plan;
   const gridItems = toGridItems(items);
-  const unit = selectedSkill?.unit ?? '次';
-  const selectedMetric = selectedSkill?.metric ?? plan.metric ?? 'completion';
   const periodLabel = customPeriodLabel(periodKey);
-  const deadlineDays = plan.deadline ? daysUntil(plan.deadline) : null;
 
   const toggleItem = (item: CustomAchievementItem): void => {
     if (!state) {
@@ -1313,25 +1317,36 @@ export function CustomPanel({
   return (
     <PageScroll>
       {skillTabs}
-      <View style={styles.skillMetricRow}>
-        <UIText variant="caption" tone="muted" style={{ fontWeight: '700' }}>二级类型</UIText>
-        {!editingMetric ? (
-          <>
-            <Pill label={customPlanMetricLabel(selectedMetric)} accent={color.main} />
-            <View style={{ flex: 1 }} />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setEditingMetric(true)}
-              hitSlop={8}
-              style={styles.metricEditButton}
-            >
-              <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
-                编辑
-              </UIText>
-            </Pressable>
-          </>
-        ) : (
-          <>
+      <View style={styles.metaBar}>
+        <Pill label={customPlanMetricLabel(selectedMetric)} accent={color.main} />
+        <Pill label={customPeriodLabel(periodKey)} accent={color.main} tone="outline" />
+        {plan.deadline ? (
+          <Pill label={`截止 ${plan.deadline}`} accent={color.main} tone="outline" />
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setEditingMeta((value) => !value)}
+          hitSlop={8}
+          style={styles.metricEditButton}
+        >
+          <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
+            {editingMeta ? '收起' : '设置'}
+          </UIText>
+        </Pressable>
+      </View>
+      {editingMeta ? (
+        <Surface style={{ marginBottom: 12 }}>
+          <UIText variant="caption" tone="muted" style={styles.label}>清单标题</UIText>
+          <TextInput
+            value={titleDraft}
+            onChangeText={setTitleDraft}
+            style={styles.dateInput}
+            placeholder="清单标题"
+            placeholderTextColor={palette.faint}
+          />
+          <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 10 }]}>二级类型</UIText>
+          <View style={styles.metaChips}>
             {CUSTOM_PLAN_METRICS.map((item) => {
               const active = selectedMetric === item.key;
               return (
@@ -1351,41 +1366,9 @@ export function CustomPanel({
                 </Pressable>
               );
             })}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setEditingMetric(false)}
-              hitSlop={8}
-              style={styles.metricEditButton}
-            >
-              <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
-                完成
-              </UIText>
-            </Pressable>
-          </>
-        )}
-      </View>
-      {editingMetric ? (
-        <UIText variant="caption" tone="faint" style={{ marginTop: -6, marginBottom: 10 }}>
-          类型只决定目标语义，已记录的进度会保留。
-        </UIText>
-      ) : null}
-      <View style={styles.skillMetricRow}>
-        <UIText variant="caption" tone="muted" style={{ fontWeight: '700' }}>检查周期</UIText>
-        {!editingPeriod ? (
-          <>
-            <Pill label={customPeriodLabel(periodKey)} accent={color.main} />
-            <View style={{ flex: 1 }} />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setEditingPeriod(true)}
-              hitSlop={8}
-              style={styles.metricEditButton}
-            >
-              <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>编辑</UIText>
-            </Pressable>
-          </>
-        ) : (
-          <>
+          </View>
+          <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 10 }]}>检查周期</UIText>
+          <View style={styles.metaChips}>
             {CUSTOM_PERIODS.map((item) => {
               const active = (periodKey ?? 'day') === item.key;
               return (
@@ -1405,52 +1388,7 @@ export function CustomPanel({
                 </Pressable>
               );
             })}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setEditingPeriod(false)}
-              hitSlop={8}
-              style={styles.metricEditButton}
-            >
-              <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>完成</UIText>
-            </Pressable>
-          </>
-        )}
-      </View>
-
-      <View style={styles.skillMetricRow}>
-        <UIText variant="caption" tone="muted" style={{ fontWeight: '700' }}>截止日期</UIText>
-        <Pill
-          label={plan.deadline ?? '未设置'}
-          accent={plan.deadline ? color.main : palette.muted}
-          tone={plan.deadline ? 'tint' : 'outline'}
-        />
-        {deadlineDays !== null ? (
-          <UIText variant="caption" tone="faint">
-            {deadlineDays >= 0 ? `剩余 ${deadlineDays} 天` : `已过期 ${Math.abs(deadlineDays)} 天`}
-          </UIText>
-        ) : null}
-        <View style={{ flex: 1 }} />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setEditingDeadline((value) => !value)}
-          hitSlop={8}
-          style={styles.metricEditButton}
-        >
-          <UIText variant="caption" color={color.main} style={{ fontWeight: '700' }}>
-            {editingDeadline ? '收起' : '编辑'}
-          </UIText>
-        </Pressable>
-      </View>
-      {editingDeadline ? (
-        <Surface style={{ marginBottom: 12 }}>
-          <UIText variant="caption" tone="muted" style={styles.label}>清单标题</UIText>
-          <TextInput
-            value={titleDraft}
-            onChangeText={setTitleDraft}
-            style={styles.dateInput}
-            placeholder="清单标题"
-            placeholderTextColor={palette.faint}
-          />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
             <UIText variant="caption" tone="muted" style={styles.label}>截止日期（可选）</UIText>
             {deadlineDraft ? (
@@ -1467,7 +1405,7 @@ export function CustomPanel({
               variant="ghost"
               accent={color.main}
               onPress={() => {
-                setEditingDeadline(false);
+                setEditingMeta(false);
                 setTitleDraft(plan.title);
                 setDeadlineDraft(plan.deadline ?? '');
               }}
@@ -1475,8 +1413,7 @@ export function CustomPanel({
             />
           </View>
         </Surface>
-      ) : null}
-      {selectedMetric === 'exceed' ? (
+      ) : null}      {selectedMetric === 'exceed' ? (
         <MetricHero
           accent={color.main}
           deep={color.deep}
@@ -1515,31 +1452,62 @@ export function CustomPanel({
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
                 <UIText variant="display" color={color.deep}>
-                  {todayCount}
+                  {heroCurrent}
                 </UIText>
                 <UIText variant="small" tone="muted">
-                  / {target} {unit}
+                  / {heroTarget} {heroUnit}
                 </UIText>
               </View>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                 <Pill label={`${selectedSkill?.name ?? ''} · ${unlocked}/${items.length}`} accent={color.main} />
-              <Pill label={customPlanMetricLabel(plan.metric)} accent={color.main} tone="outline" />
-                <Pill label={`最高 ${total} ${unit}`} accent={color.main} tone="outline" />
               </View>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 7 }}>
+                {heroStatus}
+              </UIText>
             </View>
             <ProgressRing
-              ratio={Math.min(1, todayCount / Math.max(1, target))}
+              ratio={heroRatio}
               size={100}
               color={color.main}
               trackColor={`${color.main}16`}
-              value={`${Math.round(Math.min(1, todayCount / Math.max(1, target)) * 100)}`}
+              value={`${Math.round(heroRatio * 100)}`}
               unit="%"
-              label="今日"
+              label={isCompletion ? '完成' : periodLabel}
             />
           </View>
         </View>
       </Surface>
       )}
+
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        <StatTile
+          value={heroCurrent}
+          unit={heroUnit}
+          label={isCompletion ? '已完成' : periodLabel}
+          accent={color.deep}
+          icon={selectedSkill?.icon ?? '✨'}
+        />
+        <StatTile
+          value={isLimit ? target : isCompletion ? items.length : unlocked}
+          unit={isLimit ? unit : '项'}
+          label={isLimit ? '周期上限' : isCompletion ? '总条目' : '已完成'}
+          accent={color.deep}
+          icon={isLimit ? '🧾' : isCompletion ? '🗂' : '✅'}
+        />
+        <StatTile
+          value={
+            isLimit
+              ? Math.max(0, target - todayCount)
+              : isCompletion
+                ? Math.max(0, items.length - unlocked)
+                : items.length
+          }
+          unit={isLimit ? unit : '项'}
+          label={isLimit ? '剩余额度' : isCompletion ? '待完成' : '总条目'}
+          accent={color.deep}
+          icon={isLimit ? '📉' : isCompletion ? '✅' : '🗂'}
+        />
+      </View>
 
       {selectedSkill?.series[0] ? (
         <Surface tone="soft" style={{ marginTop: 14 }}>
@@ -1556,14 +1524,22 @@ export function CustomPanel({
         </Surface>
       ) : null}
 
-      <SectionHeader title="快速记录" caption={`${selectedSkill?.name ?? ''} · 单位 ${unit}`} style={{ marginTop: 22 }} />
+      <SectionHeader
+        title="快速记录"
+        caption={`点一下，立即记一次 · ${selectedSkill?.name ?? ''} · ${unit}`}
+        style={{ marginTop: 22 }}
+      />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {[1, 2, 5].map((count) => (
           <Pressable
             key={count}
             accessibilityRole="button"
             onPress={() => addRecord(count)}
-            style={({ pressed }) => [styles.quickCard, pressed && { opacity: 0.72 }]}
+            style={({ pressed }) => [
+              styles.quickCard,
+              { backgroundColor: color.wash, borderColor: `${color.main}33` },
+              pressed && { opacity: 0.72 }
+            ]}
           >
             <UIText variant="h2" color={color.deep}>
               +{count}
@@ -1627,6 +1603,14 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: 12
   },
+  metaBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 12
+  },
+  metaChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   skillMetricChip: {
     borderWidth: 1,
     borderColor: palette.line,
