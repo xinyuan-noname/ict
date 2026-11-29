@@ -17,7 +17,7 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-4F803D9C715B3C4D675D49CA30A02AFA88265E86E7B666F65C1AA058A1D13F19
+47E7BB18248AA674BFFF3A524263781447C9E0780DB7D6E12CA8B24F7AB89A10
 ```
 
 ### Web 演示
@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-9dd8c8c docs: 交付说明与每日页打磨
+88e64da fix(daily): 每日加入基础清单并显示全部创建计划
 ```
 
 ## 2. 首次使用
