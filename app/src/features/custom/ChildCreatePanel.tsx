@@ -78,6 +78,7 @@ export function ChildCreatePanel({
   const [need, setNeed] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<CustomSkill | null>(null);
 
   const createEmpty = (): void => {
     const title = name.trim();
@@ -105,8 +106,7 @@ export function ChildCreatePanel({
         mode
       );
       const generated = result.plan.skills[0];
-      onCreate(
-        parentId,
+      setPreview(
         buildSkill(title, unit.trim() || generated?.unit || '次', metric, generated?.series)
       );
     } catch (err) {
@@ -115,6 +115,67 @@ export function ChildCreatePanel({
       setBusy(false);
     }
   };
+
+  if (preview) {
+    const parentTitle = plans.find((plan) => plan.plan.id === parentId)?.plan.title ?? '一级清单';
+    return (
+      <PageScroll>
+        <Surface>
+          <View style={styles.headerRow}>
+            <View style={{ flex: 1 }}>
+              <UIText variant="h2">AI 生成预览</UIText>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
+                确认后才会添加到「{parentTitle}」。
+              </UIText>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => setPreview(null)} hitSlop={8}>
+              <UIText variant="caption" tone="muted">返回修改</UIText>
+            </Pressable>
+          </View>
+          <Surface tone="soft">
+            <UIText variant="bodyStrong">{preview.name}</UIText>
+            <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+              {preview.metric === 'exceed'
+                ? '超过型'
+                : preview.metric === 'limit'
+                  ? '限额型'
+                  : preview.metric === 'multi'
+                    ? '多形式完成型'
+                    : '单一完成型'}
+              {' · '}单位 {preview.unit}
+            </UIText>
+          </Surface>
+          <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
+            条目 · {preview.series.length} 个
+          </UIText>
+          {preview.series.map((series) => (
+            <View key={series.id} style={styles.previewRow}>
+              <UIText variant="body" style={{ width: 24 }}>{series.icon}</UIText>
+              <View style={{ flex: 1 }}>
+                <UIText variant="bodyStrong">{series.name}</UIText>
+                <UIText variant="caption" tone="muted">{series.desc}</UIText>
+              </View>
+            </View>
+          ))}
+          <AppButton
+            label="确认添加到一级清单"
+            fullWidth
+            accent={feature.custom.main}
+            onPress={() => onCreate(parentId, preview)}
+            style={{ marginTop: 16 }}
+          />
+          <AppButton
+            label="重新生成"
+            variant="ghost"
+            fullWidth
+            accent={feature.custom.main}
+            onPress={() => setPreview(null)}
+            style={{ marginTop: 8 }}
+          />
+        </Surface>
+      </PageScroll>
+    );
+  }
 
   return (
     <PageScroll>
@@ -264,6 +325,14 @@ const styles = StyleSheet.create({
     color: palette.ink
   },
   textarea: { minHeight: 92, textAlignVertical: 'top' },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.line
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     borderWidth: 1,

@@ -31,6 +31,7 @@ export function RootCreatePanel({
   const [deadline, setDeadline] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<CustomPlan | null>(null);
 
   const createEmpty = (): void => {
     const name = title.trim();
@@ -65,7 +66,7 @@ export function RootCreatePanel({
         mode === 'deadline' ? 'deadline' : 'recurring',
         mode === 'deadline' ? deadline.trim() || undefined : undefined
       );
-      onCreate({
+      setPreview({
         ...result.plan,
         title: name,
         icon: '📋',
@@ -79,6 +80,63 @@ export function RootCreatePanel({
       setBusy(false);
     }
   };
+
+  if (preview) {
+    return (
+      <PageScroll>
+        <Surface>
+          <View style={styles.headerRow}>
+            <View style={{ flex: 1 }}>
+              <UIText variant="h2">AI 生成预览</UIText>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
+                确认后才会真正创建，可以先检查二级清单结构。
+              </UIText>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => setPreview(null)} hitSlop={8}>
+              <UIText variant="caption" tone="muted">返回修改</UIText>
+            </Pressable>
+          </View>
+          <Surface tone="soft">
+            <UIText variant="bodyStrong">{preview.title}</UIText>
+            <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+              {preview.mode === 'deadline' ? `截止性 · ${preview.deadline ?? '未设置日期'}` : '重复性'}
+            </UIText>
+            <UIText variant="small" style={{ marginTop: 6 }}>{preview.description}</UIText>
+          </Surface>
+          <UIText variant="caption" tone="muted" style={[styles.label, { marginTop: 14 }]}>
+            二级清单草稿 · {preview.skills.length} 个
+          </UIText>
+          {preview.skills.map((skill) => (
+            <View key={skill.name} style={styles.previewRow}>
+              <UIText variant="body" style={{ width: 24 }}>{skill.icon}</UIText>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <UIText variant="bodyStrong">{skill.name}</UIText>
+                <UIText variant="caption" tone="muted">
+                  {skill.series.length} 个条目 · 单位 {skill.unit}
+                  {skill.metric ? ` · ${skill.metric}` : ''}
+                </UIText>
+              </View>
+            </View>
+          ))}
+          <AppButton
+            label="确认创建"
+            fullWidth
+            accent={feature.custom.main}
+            onPress={() => onCreate(preview)}
+            style={{ marginTop: 16 }}
+          />
+          <AppButton
+            label="重新生成"
+            variant="ghost"
+            fullWidth
+            accent={feature.custom.main}
+            onPress={() => setPreview(null)}
+            style={{ marginTop: 8 }}
+          />
+        </Surface>
+      </PageScroll>
+    );
+  }
 
   return (
     <PageScroll>
@@ -165,5 +223,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: palette.ink
   },
-  textarea: { minHeight: 112, textAlignVertical: 'top' }
+  textarea: { minHeight: 112, textAlignVertical: 'top' },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.line
+  }
 });
