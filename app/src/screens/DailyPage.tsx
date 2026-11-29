@@ -5,8 +5,6 @@ import {
   type CustomPlanState,
   type CustomSeries
 } from '../model/customPlan';
-import { formatMonthDay } from '../shared/format';
-import { businessToday } from '../model/waterGoal';
 import {
   AppButton,
   IconBadge,
@@ -40,7 +38,6 @@ export function DailyPage({
   onOpenDeadline: () => void;
 }): React.JSX.Element {
   const { feature } = useTheme();
-  const today = businessToday();
   const rows = plans.flatMap((state) =>
     state.plan.skills.flatMap((skill) =>
       skill.series.map((series) => {
@@ -101,7 +98,7 @@ export function DailyPage({
           <View style={styles.heroTop}>
             <View>
               <Pill label="每日汇总" accent={feature.custom.main} dot />
-              <UIText variant="h1" style={{ marginTop: 8 }}>{formatMonthDay(today)}</UIText>
+              <UIText variant="h1" style={{ marginTop: 8 }}>今日待办</UIText>
             </View>
             <View style={styles.countCircle}>
               <UIText variant="h2" color={feature.custom.deep}>{doneCount}</UIText>

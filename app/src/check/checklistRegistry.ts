@@ -7,17 +7,17 @@ export const CHECKLIST_METRICS: Readonly<
 > = {
   exceed: {
     label: '超过型',
-    hint: '目标越高越好，进度按达成比例计算',
+    hint: '目标越高越好',
     color: '#1F9D63'
   },
   limit: {
     label: '限额型',
-    hint: '在额度内使用，超出会提示',
+    hint: '额度内使用，超出提示',
     color: '#B7791F'
   },
   completion: {
     label: '完成型',
-    hint: '逐项完成，全部打勾即完成',
+    hint: '逐项完成即达成',
     color: '#3B6FD4'
   }
 };
