@@ -128,6 +128,93 @@ export interface CustomAchievementItem {
   unit: string;
 }
 
+export interface StageMilestone {
+  key: string;
+  title: string;
+  desc: string;
+  current: number;
+  need: number;
+  done: boolean;
+  icon: string;
+}
+
+const MONTH_NAMES = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
+
+/**
+ * 有截止日期时为超过/限额型生成阶段性成就：
+ * 先给 7 / 14 / 30 / 45 天累计达标，再按自然月给月度成就。
+ * 只读 dailyBySkill 与份额，不写额外状态。
+ */
+export function buildStageMilestones(
+  state: CustomPlanState,
+  skill: CustomSkill | undefined,
+  today: string
+): StageMilestone[] {
+  if (!skill || !state.plan.deadline) {
+    return [];
+  }
+  const metric = skill.metric ?? state.plan.metric;
+  if (metric !== 'exceed' && metric !== 'limit') {
+    return [];
+  }
+  const deadline = dateDay(state.plan.deadline);
+  const start = dateDay(today);
+  if (Number.isNaN(deadline.getTime()) || Number.isNaN(start.getTime()) || deadline < start) {
+    return [];
+  }
+  const totalDays = Math.floor((deadline.getTime() - start.getTime()) / 86400000) + 1;
+  const source = state.dailyBySkill[skill.name] ?? {};
+  const standard = Math.max(1, customSkillQuota(skill, 'day') ?? state.targetsBySkill[skill.name] ?? 1);
+  const achievedDays = Object.values(source).filter((value) => value >= standard).length;
+  const milestones: StageMilestone[] = [];
+  const dayLabels: Record<number, string> = { 7: '一周', 14: '两周', 30: '一月', 45: '一月半' };
+  for (const days of [7, 14, 30, 45]) {
+    if (days > totalDays) {
+      continue;
+    }
+    milestones.push({
+      key: `days_${days}`,
+      title: `${dayLabels[days]}${skill.name}`,
+      desc: `累计 ${days} 天达标`,
+      current: Math.min(achievedDays, days),
+      need: days,
+      done: achievedDays >= days,
+      icon: achievedDays >= days ? '🔓' : '🔒'
+    });
+  }
+  const deadlineMonth = deadline.getUTCFullYear() * 12 + deadline.getUTCMonth();
+  const startMonth = start.getUTCFullYear() * 12 + start.getUTCMonth();
+  for (let cursor = startMonth; cursor <= deadlineMonth; cursor += 1) {
+    const year = Math.floor(cursor / 12);
+    const month = (cursor % 12) + 1;
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const isCurrentMonth = year === start.getUTCFullYear() && month === start.getUTCMonth() + 1;
+    const isFutureMonth = new Date(Date.UTC(year, month - 1, lastDay)) < start;
+    if (isFutureMonth) {
+      continue;
+    }
+    const elapsedDays = isCurrentMonth ? Math.min(lastDay, start.getUTCDate()) : lastDay;
+    let metDays = 0;
+    for (let day = 1; day <= elapsedDays; day += 1) {
+      const key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if ((source[key] ?? 0) >= standard) {
+        metDays += 1;
+      }
+    }
+    const done = elapsedDays > 0 && metDays >= elapsedDays;
+    milestones.push({
+      key: `month_${year}_${month}`,
+      title: `${MONTH_NAMES[month - 1]}${skill.name}`,
+      desc: `${month} 月达标`,
+      current: metDays,
+      need: elapsedDays,
+      done,
+      icon: done ? '🔓' : '🔒'
+    });
+  }
+  return milestones;
+}
+
 const STAGE_NAMES = ['入门', '熟练', '进阶', '高手', '大师', '宗师', '传奇', '巅峰'];
 
 export function customSeriesNeeds(series: CustomSeries): number[] {

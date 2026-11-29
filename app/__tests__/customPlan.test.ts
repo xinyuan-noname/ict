@@ -1,4 +1,5 @@
 import {
+  buildStageMilestones,
   createCustomPlanState,
   customPeriodCount,
   customPeriodTrend,
@@ -115,6 +116,27 @@ describe('自定义清单', () => {
   test('不再把“我的清单”当作一级标题', () => {
     expect(customPlanTitle({ ...plan, title: '我的清单' })).toBe('阅读清单');
     expect(createCustomPlanState({ ...plan, title: '我的清单' }).plan.title).toBe('阅读清单');
+  });
+
+  test('有截止日期时生成 7/14/30/45 天和月度阶段性成就', () => {
+    const state = createCustomPlanState({
+      ...plan,
+      deadline: '2026-12-31',
+      skills: [{ ...plan.skills[0], metric: 'exceed', quotas: { day: 2 } }]
+    });
+    const daily: Record<string, number> = {};
+    for (let day = 23; day <= 29; day += 1) {
+      daily[`2026-11-${day}`] = 3;
+    }
+    state.dailyBySkill['阅读'] = daily;
+    const milestones = buildStageMilestones(state, state.plan.skills[0], '2026-11-29');
+    expect(milestones.map((item) => item.key)).toEqual(
+      expect.arrayContaining(['days_7', 'days_14', 'days_30'])
+    );
+    expect(milestones.find((item) => item.key === 'days_7')?.done).toBe(true);
+    expect(milestones.find((item) => item.key === 'days_14')?.done).toBe(false);
+    expect(milestones.some((item) => item.title.includes('冬月'))).toBe(true);
+    expect(milestones.some((item) => item.title.includes('腊月'))).toBe(true);
   });
 });
 

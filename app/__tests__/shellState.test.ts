@@ -21,7 +21,7 @@ function frozen(state: NavState): NavState {
 describe('导航状态机', () => {
   test('初值与常量完备', () => {
     expect(INITIAL_NAV).toEqual({
-      tab: 'lists',
+      tab: 'daily',
       category: 'health',
       list: 'water',
       subTabByList: {}

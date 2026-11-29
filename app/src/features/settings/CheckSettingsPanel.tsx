@@ -18,8 +18,7 @@ export interface CheckSettingsPanelProps {
   onOpen: (id: string) => void;
   onEditPlan: (id: string) => void;
   onEditSkill: (id: string, skillName: string) => void;
-  onIteratePlan: (id: string) => void;
-  onIterateSkill: (id: string, skillName: string) => void;
+  onDeleteSkill: (id: string, skillName: string) => void;
   onDelete: (id: string) => void;
   onCreate: (level: 'root' | 'child', parentId?: string) => void;
   onAddSkill: (id: string, name: string) => void;
@@ -35,8 +34,7 @@ export function CheckSettingsPanel({
   onOpen,
   onEditPlan,
   onEditSkill,
-  onIteratePlan,
-  onIterateSkill,
+  onDeleteSkill,
   onDelete,
   onCreate,
   onAddSkill,
@@ -145,17 +143,22 @@ export function CheckSettingsPanel({
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                               <Pressable
                                 accessibilityRole="button"
-                                onPress={() => onIterateSkill(planId, skill.name)}
-                                hitSlop={6}
-                              >
-                                <UIText variant="caption" color={skillPalette.main} style={{ fontWeight: '700' }}>AI</UIText>
-                              </Pressable>
-                              <Pressable
-                                accessibilityRole="button"
                                 onPress={() => onEditSkill(planId, skill.name)}
                                 hitSlop={6}
                               >
                                 <UIText variant="caption" color={skillPalette.main} style={{ fontWeight: '700' }}>编辑</UIText>
+                              </Pressable>
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() =>
+                                  Alert.alert('删除二级清单', `删除「${skill.name}」后，它的记录也会一并清除。`, [
+                                    { text: '取消', style: 'cancel' },
+                                    { text: '删除', style: 'destructive', onPress: () => onDeleteSkill(planId, skill.name) }
+                                  ])
+                                }
+                                hitSlop={6}
+                              >
+                                <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>删除</UIText>
                               </Pressable>
                               <Switch
                                 value={skillEnabled}
@@ -199,15 +202,6 @@ export function CheckSettingsPanel({
                         >
                           <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
                             编辑
-                          </UIText>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => onIteratePlan(planId)}
-                          style={styles.smallAction}
-                        >
-                          <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '700' }}>
-                            AI 迭代
                           </UIText>
                         </Pressable>
                         <Pressable

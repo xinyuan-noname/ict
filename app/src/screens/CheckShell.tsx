@@ -73,13 +73,12 @@ export function CheckShell({
 }: CheckShellProps): React.JSX.Element {
   const { feature } = useTheme();
   const [snapshot, setSnapshot] = useState<CheckSnapshot>(store.getSnapshot());
-  const [tab, setTab] = useState<Tab>('lists');
+  const [tab, setTab] = useState<Tab>('daily');
   const [customPlans, setCustomPlans] = useState<CustomPlanState[]>([]);
   const [activeCustomId, setActiveCustomId] = useState('');
   const [creating, setCreating] = useState<CreateState | null>(null);
   const [customSkill, setCustomSkill] = useState('');
   const [startEditing, setStartEditing] = useState(false);
-  const [startIterating, setStartIterating] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [enabledCategories, setEnabledCategories] = useState<EnabledCategories>({});
   const [calendarState, setCalendarState] = useState<CalendarSyncState>({ enabled: false });
@@ -325,7 +324,6 @@ export function CheckShell({
     setSettingsOpen(false);
     setCreating(null);
     setStartEditing(false);
-    setStartIterating(false);
     setActiveCustomId(id);
     setCustomSkill(target.plan.skills[0]?.name ?? '');
     setTab('lists');
@@ -342,24 +340,9 @@ export function CheckShell({
     setStartEditing(true);
   };
 
-  const iterateCustomPlan = (id: string, skillName?: string): void => {
-    const target = customPlans.find((item) => item.plan.id === id);
-    if (!target) {
-      return;
-    }
-    setSettingsOpen(false);
-    setCreating(null);
-    setStartEditing(false);
-    setStartIterating(true);
-    setActiveCustomId(id);
-    setCustomSkill(skillName ?? target.plan.skills[0]?.name ?? '');
-    setTab('lists');
-  };
-
   const startCreate = (level: 'root' | 'child', parentId?: string): void => {
     setSettingsOpen(false);
     setStartEditing(false);
-    setStartIterating(false);
     setCreating({ level, parentId: parentId ?? customPlans[0]?.plan.id ?? '' });
     setTab('lists');
   };
@@ -435,6 +418,52 @@ export function CheckShell({
       void saveCustomPlanStates(merged);
       return merged;
     });
+  };
+
+  const deleteSkill = (planId: string, skillName: string): void => {
+    setCustomPlans((prev) => {
+      const merged = prev.map((item) => {
+        if (item.plan.id !== planId) {
+          return item;
+        }
+        const targetSkill = item.plan.skills.find((skill) => skill.name === skillName);
+        const seriesIds = new Set(targetSkill?.series.map((series) => series.id) ?? []);
+        const itemProgress = { ...item.itemProgress };
+        const itemTargets = { ...item.itemTargets };
+        for (const key of Object.keys(itemProgress)) {
+          const seriesId = key.slice(0, key.lastIndexOf('_'));
+          if (seriesIds.has(seriesId)) {
+            delete itemProgress[key];
+            delete itemTargets[key];
+          }
+        }
+        const dailyBySkill = { ...item.dailyBySkill };
+        const targetsBySkill = { ...item.targetsBySkill };
+        const periodsBySkill = { ...item.periodsBySkill };
+        delete dailyBySkill[skillName];
+        delete targetsBySkill[skillName];
+        delete periodsBySkill[skillName];
+        return {
+          ...item,
+          plan: {
+            ...item.plan,
+            skills: item.plan.skills.filter((skill) => skill.name !== skillName)
+          },
+          itemProgress,
+          itemTargets,
+          dailyBySkill,
+          targetsBySkill,
+          periodsBySkill
+        };
+      });
+      void saveCustomPlanStates(merged);
+      return merged;
+    });
+    if (customSkill === skillName) {
+      const plan = customPlans.find((item) => item.plan.id === planId);
+      const fallback = plan?.plan.skills.find((skill) => skill.name !== skillName)?.name ?? '';
+      setCustomSkill(fallback);
+    }
   };
 
   const addCustomSkill = (planId: string, rawName: string): void => {
@@ -740,7 +769,6 @@ export function CheckShell({
                   onNeedLogin={() => setTab('profile')}
                   onOpenSettings={() => setSettingsOpen(true)}
                   startEditing={startEditing}
-                  startIterating={startIterating}
                 />
               ) : (
                 emptyState ?? closedState
@@ -801,8 +829,8 @@ export function CheckShell({
       <View style={styles.tabs} testID="bottom-tabs">
         {(
           [
-            ['lists', '清单', '☰'],
             ['daily', '今日', '☀'],
+            ['lists', '清单', '☰'],
             ['data', '洞察', '▤'],
             ['profile', '我的', '◉']
           ] as [Tab, string, string][]
@@ -842,8 +870,7 @@ export function CheckShell({
           onOpen={openCustomPlan}
           onEditPlan={editCustomPlan}
           onEditSkill={editCustomSkill}
-          onIteratePlan={(id) => iterateCustomPlan(id)}
-          onIterateSkill={(id, name) => iterateCustomPlan(id, name)}
+          onDeleteSkill={deleteSkill}
           onDelete={deleteCustomPlan}
           onCreate={startCreate}
           onAddSkill={addCustomSkill}

@@ -29,7 +29,7 @@ export const CATEGORY_NAMES: Readonly<Record<Category, string>> = {
 };
 
 export const INITIAL_NAV: NavState = {
-  tab: 'lists',
+  tab: 'daily',
   category: 'health',
   list: 'water',
   subTabByList: {}

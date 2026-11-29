@@ -586,6 +586,14 @@ func buildPlanReasoning(req PlanRequest, plan domain.GeneratedPlan, difficulty [
 		})
 	}
 
+	if strings.TrimSpace(req.Deadline) != "" {
+		steps = append(steps, domain.PlanReasoningStep{
+			Key:    "milestones",
+			Title:  "阶段性成就",
+			Detail: "按截止日期拆出 7 / 14 / 30 / 45 天累计达标，以及每个自然月的月度成就；达到标准后依次解锁。",
+		})
+	}
+
 	if len(req.Answers) > 0 {
 		steps = append(steps, domain.PlanReasoningStep{
 			Key:    "refine",

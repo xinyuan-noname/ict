@@ -7,6 +7,7 @@ import {
   type PlanReasoningStep
 } from '../../api/customPlanApi';
 import {
+  buildStageMilestones,
   createCustomPlanState,
   customPeriodCount,
   customPeriodLabel,
@@ -256,6 +257,9 @@ export function CustomPanel({
     const day = date.toISOString().slice(0, 10);
     return { day, value: activeDaily[day] ?? 0 };
   });
+  const dailyStandard =
+    (selectedSkill ? customSkillQuota(selectedSkill, 'day') : undefined) ?? target;
+  const milestones = state ? buildStageMilestones(state, selectedSkill, today) : [];
 
   useEffect(() => {
     if (startEditing) {
@@ -1868,6 +1872,32 @@ export function CustomPanel({
         </Surface>
       ) : null}
 
+      {milestones.length > 0 ? (
+        <>
+          <SectionHeader
+            title="阶段性成就"
+            caption={`达标标准：每日 ${dailyStandard} ${unit} · 截止 ${plan.deadline}`}
+            style={{ marginTop: 22 }}
+          />
+          <Surface>
+            {milestones.map((milestone) => (
+              <View key={milestone.key} style={styles.milestoneRow}>
+                <UIText variant="body" style={{ width: 24 }}>{milestone.icon}</UIText>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <UIText variant="bodyStrong" style={{ fontSize: 13 }}>{milestone.title}</UIText>
+                  <UIText variant="caption" tone="muted">
+                    {milestone.desc} · {milestone.current}/{milestone.need}
+                  </UIText>
+                </View>
+                <UIText variant="caption" color={milestone.done ? color.main : palette.faint} style={{ fontWeight: '700' }}>
+                  {milestone.done ? '已解锁' : '未解锁'}
+                </UIText>
+              </View>
+            ))}
+          </Surface>
+        </>
+      ) : null}
+
       <SectionHeader
         title="快速记录"
         caption={`点一下，立即记一次 · ${selectedSkill?.name ?? ''} · ${unit}`}
@@ -2064,6 +2094,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.line
+  },
+  milestoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingVertical: 9,
     borderBottomWidth: 1,
     borderBottomColor: palette.line
