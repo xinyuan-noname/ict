@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-6341c40 feat: 完成型条目编辑、超过型总量可留空、编辑与AI优化统一
+23fb8ee feat: 收敛为完成/限额两型，完成型条目进度与编辑弹层
 ```
 
 ## 2. 首次使用
