@@ -10,6 +10,7 @@ import {
   type CustomPlanMode,
   type CustomPlanState,
   type CustomSeries,
+  type CustomSkill,
   CUSTOM_PLAN_METRICS,
   customPlanMetricLabel
 } from '../../model/customPlan';
@@ -153,6 +154,9 @@ export function CustomPanel({
   const [previewPlan, setPreviewPlan] = useState<CustomPlan | null>(null);
   const [previewNeed, setPreviewNeed] = useState('');
   const [editingProgress, setEditingProgress] = useState(false);
+  const [childName, setChildName] = useState('');
+  const [childUnit, setChildUnit] = useState('次');
+  const [childMetric, setChildMetric] = useState<CustomPlanMetric>('exceed');
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [targetDraft, setTargetDraft] = useState<Record<string, string>>({});
 
@@ -752,15 +756,94 @@ export function CustomPanel({
     );
   }
 
+  const addFirstChild = (): void => {
+    if (!state) {
+      return;
+    }
+    const name = childName.trim();
+    if (!name) {
+      return;
+    }
+    const targetValue = childMetric === 'limit' ? 28 : childMetric === 'exceed' ? 10 : 1;
+    const seriesId = `skill_${Date.now().toString(36)}`;
+    const skill: CustomSkill = {
+      name,
+      icon: childMetric === 'limit' ? '🧾' : childMetric === 'multi' ? '🔀' : childMetric === 'exceed' ? '📈' : '✅',
+      unit: childUnit.trim() || '次',
+      metric: childMetric,
+      series: [
+        {
+          id: seriesId,
+          name,
+          desc: `完成 {need} ${childUnit.trim() || '次'}`,
+          icon: '📌',
+          start: 1,
+          end: targetValue,
+          steps: 1,
+          pointsStart: 0,
+          pointsEnd: 0
+        }
+      ]
+    };
+    const key = `${seriesId}_1`;
+    update({
+      ...state,
+      plan: { ...state.plan, skills: [...state.plan.skills, skill] },
+      itemProgress: { ...state.itemProgress, [key]: 0 },
+      itemTargets: { ...state.itemTargets, [key]: targetValue }
+    });
+    onChangeSkill(name);
+  };
+
   if (state.plan.skills.length === 0) {
     return (
       <PageScroll>
-        <Surface tone="soft" style={{ paddingVertical: 28, alignItems: 'center' }}>
-          <IconBadge icon="📋" accent={color.main} size={44} />
-          <UIText variant="bodyStrong" style={{ marginTop: 10 }}>这个一级清单还没有二级清单</UIText>
-          <UIText variant="caption" tone="muted" style={{ marginTop: 4, textAlign: 'center' }}>
-            打开「清单管理」，用「＋ 二级清单」选择类型并添加到这个一级清单。
+        <Surface>
+          <UIText variant="bodyStrong">一级清单「{state.plan.title}」还没有二级清单</UIText>
+          <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+            直接在这里创建第一个二级清单。
           </UIText>
+          <TextInput
+            value={childName}
+            onChangeText={setChildName}
+            placeholder="二级标题，例如：数学真题"
+            placeholderTextColor={palette.faint}
+            style={[styles.dateInput, { marginTop: 12 }]}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <TextInput
+              value={childUnit}
+              onChangeText={setChildUnit}
+              placeholder="单位"
+              placeholderTextColor={palette.faint}
+              style={[styles.dateInput, { width: 80, textAlign: 'center' }]}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, flex: 1 }}>
+              {CUSTOM_PLAN_METRICS.map((item) => {
+                const active = childMetric === item.key;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="button"
+                    onPress={() => setChildMetric(item.key)}
+                    style={[
+                      styles.skillMetricChip,
+                      active && { borderColor: color.main, backgroundColor: color.tint }
+                    ]}
+                  >
+                    <UIText variant="caption" color={active ? color.deep : palette.muted}>{item.label}</UIText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          <AppButton
+            label="添加二级清单"
+            fullWidth
+            accent={color.main}
+            onPress={addFirstChild}
+            style={{ marginTop: 12 }}
+          />
         </Surface>
       </PageScroll>
     );

@@ -120,6 +120,14 @@ export function CheckShell({
     setEnabledCategories(merged);
     void saveEnabledCategories(merged);
   };
+  const enableCustomCategory = (id: string): void => {
+    if (!id || enabledCategories[id] === true) {
+      return;
+    }
+    const merged = { ...enabledCategories, [id]: true };
+    setEnabledCategories(merged);
+    void saveEnabledCategories(merged);
+  };
   const enabledChecklists = (next: Category): ListKey[] =>
     checklistsOf(next)
       .filter((item) =>
@@ -214,7 +222,7 @@ export function CheckShell({
     setTab(target.plan.mode === 'deadline' ? 'deadline' : 'check');
   };
 
-  const createCustomRoot = (title: string): void => {
+  const createCustomRoot = (title: string): string => {
     const state = createCustomPlanState({
       title,
       icon: '📋',
@@ -223,6 +231,15 @@ export function CheckShell({
       skills: []
     });
     updateCustomPlanState(state);
+    enableCustomCategory(state.plan.id ?? '');
+    setSettingsOpen(false);
+    setCreatingCustomMode(null);
+    setActiveCustomId(state.plan.id ?? '');
+    setCustomSkill('');
+    setCategory('custom');
+    setList('custom');
+    setTab('check');
+    return state.plan.id ?? '';
   };
 
   const createCustomChild = (
@@ -263,6 +280,14 @@ export function CheckShell({
       itemProgress: { ...targetState.itemProgress, [key]: 0 },
       itemTargets: { ...targetState.itemTargets, [key]: targetValue }
     });
+    enableCustomCategory(planId);
+    setSettingsOpen(false);
+    setCreatingCustomMode(null);
+    setActiveCustomId(planId);
+    setCustomSkill(name);
+    setCategory('custom');
+    setList('custom');
+    setTab('check');
   };
 
   const addCustomSkill = (planId: string, rawName: string): void => {    const name = rawName.trim();

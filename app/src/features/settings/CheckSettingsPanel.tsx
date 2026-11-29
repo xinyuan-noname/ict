@@ -20,7 +20,7 @@ export interface CheckSettingsPanelProps {
   onOpenCustom: (id: string) => void;
   onDeleteCustom: (id: string) => void;
   onCreateCustom: (mode: CustomPlanMode) => void;
-  onCreateRoot: (title: string) => void;
+  onCreateRoot: (title: string) => string;
   onCreateChild: (planId: string, name: string, unit: string, metric: CustomPlanMetric) => void;
   onAddCustomSkill: (id: string, name: string) => void;
   onClose: () => void;
@@ -346,7 +346,12 @@ export function CheckSettingsPanel({
                 if (!title) {
                   return;
                 }
-                onCreateRoot(title);
+                const id = onCreateRoot(title);
+                setRootTitle('');
+                if (id) {
+                  setCreateMode(null);
+                  return;
+                }
               } else {
                 const name = childName.trim();
                 if (!name || !childParent) {
