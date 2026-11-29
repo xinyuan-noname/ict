@@ -5,9 +5,9 @@ import { BUILTIN_LIST_KEYS, type EnabledLists } from '../../check/checkSettingsS
 import type { EnabledCategories } from '../../check/categorySettingsStore';
 import { ENGLISH_SKILLS } from '../../model/englishChecklist';
 import type { CustomPlanMode, CustomPlanState } from '../../model/customPlan';
-import { CUSTOM_PLAN_METRICS, customPlanMetricLabel, type CustomPlanMetric } from '../../model/customPlan';
+import { customPlanMetricLabel } from '../../model/customPlan';
 import type { Category, ListKey } from '../../navigation/shellState';
-import { AppButton, IconBadge, Pill, Sheet, Surface, UIText } from '../../ui/primitives';
+import { IconBadge, Pill, Surface, UIText } from '../../ui/primitives';
 import { palette, radius, shadow, space, useTheme } from '../../ui/theme';
 
 export interface CheckSettingsPanelProps {
@@ -20,8 +20,6 @@ export interface CheckSettingsPanelProps {
   onOpenCustom: (id: string) => void;
   onDeleteCustom: (id: string) => void;
   onCreateCustom: (mode: CustomPlanMode) => void;
-  onCreateRoot: (title: string) => string;
-  onCreateChild: (planId: string, name: string, unit: string, metric: CustomPlanMetric) => void;
   onAddCustomSkill: (id: string, name: string) => void;
   onClose: () => void;
 }
@@ -41,8 +39,6 @@ export function CheckSettingsPanel({
   onOpenCustom,
   onDeleteCustom,
   onCreateCustom,
-  onCreateRoot,
-  onCreateChild,
   onAddCustomSkill,
   onClose
 }: CheckSettingsPanelProps): React.JSX.Element {
@@ -54,18 +50,6 @@ export function CheckSettingsPanel({
     learning: true
   });
   const [skillDrafts, setSkillDrafts] = useState<Record<string, string>>({});
-  const [createMode, setCreateMode] = useState<'root' | 'child' | null>(null);
-  const [rootTitle, setRootTitle] = useState('');
-  const [childName, setChildName] = useState('');
-  const [childUnit, setChildUnit] = useState('次');
-  const [childMetric, setChildMetric] = useState<CustomPlanMetric>('completion');
-  const [childParent, setChildParent] = useState('');
-
-  const openChildCreate = (): void => {
-    setChildParent(customPlans[0]?.plan.id ?? '');
-    setCreateMode('child');
-  };
-
   const toggleExpanded = (key: string): void => {
     setExpanded((prev) => ({ ...prev, [key]: !(prev[key] ?? false) }));
   };
@@ -308,10 +292,7 @@ export function CheckSettingsPanel({
           <View style={{ flexDirection: 'row', gap: 7 }}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                setRootTitle('');
-                setCreateMode('root');
-              }}
+              onPress={() => onCreateCustom(mode)}
               style={[styles.createButton, styles.footerButton, { borderColor: `${feature.custom.main}55` }]}
             >
               <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
@@ -320,7 +301,7 @@ export function CheckSettingsPanel({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              onPress={openChildCreate}
+              onPress={() => onCreateCustom(mode)}
               style={[styles.createButton, styles.footerButton, { borderColor: `${feature.custom.main}55` }]}
             >
               <UIText variant="caption" color={feature.custom.deep} style={{ fontWeight: '800' }}>
@@ -331,120 +312,7 @@ export function CheckSettingsPanel({
         </View>
       </Surface>
 
-      <Sheet
-        visible={createMode !== null}
-        onClose={() => setCreateMode(null)}
-        title={createMode === 'root' ? '新建一级清单' : '新建二级清单'}
-        footer={
-          <AppButton
-            label={createMode === 'root' ? '创建一级清单' : '添加到一级清单'}
-            fullWidth
-            accent={feature.custom.main}
-            onPress={() => {
-              if (createMode === 'root') {
-                const title = rootTitle.trim();
-                if (!title) {
-                  return;
-                }
-                const id = onCreateRoot(title);
-                setRootTitle('');
-                if (id) {
-                  setCreateMode(null);
-                  return;
-                }
-              } else {
-                const name = childName.trim();
-                if (!name || !childParent) {
-                  return;
-                }
-                onCreateChild(childParent, name, childUnit.trim() || '次', childMetric);
-              }
-              setCreateMode(null);
-            }}
-          />
-        }
-      >
-        {createMode === 'root' ? (
-          <View>
-            <UIText variant="caption" tone="muted" style={styles.formLabel}>一级标题</UIText>
-            <TextInput
-              value={rootTitle}
-              onChangeText={setRootTitle}
-              placeholder="例如：考研、健身、读书"
-              placeholderTextColor={palette.faint}
-              style={styles.formInput}
-            />
-            <UIText variant="caption" tone="faint" style={{ marginTop: 8, lineHeight: 17 }}>
-              一级清单不区分类型；创建后再为它添加二级清单。
-            </UIText>
-          </View>
-        ) : (
-          <View>
-            <UIText variant="caption" tone="muted" style={styles.formLabel}>放在哪个一级清单</UIText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {customPlans.map((plan) => {
-                const active = childParent === plan.plan.id;
-                return (
-                  <Pressable
-                    key={plan.plan.id ?? plan.plan.title}
-                    onPress={() => setChildParent(plan.plan.id ?? '')}
-                    style={[
-                      styles.choiceChip,
-                      active && { borderColor: feature.custom.main, backgroundColor: feature.custom.tint }
-                    ]}
-                  >
-                    <UIText variant="caption" color={active ? feature.custom.deep : palette.muted}>
-                      {plan.plan.title}
-                    </UIText>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <UIText variant="caption" tone="muted" style={[styles.formLabel, { marginTop: 12 }]}>二级标题</UIText>
-            <TextInput
-              value={childName}
-              onChangeText={setChildName}
-              placeholder="例如：数学真题"
-              placeholderTextColor={palette.faint}
-              style={styles.formInput}
-            />
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <View style={{ flex: 1 }}>
-                <UIText variant="caption" tone="muted" style={styles.formLabel}>单位</UIText>
-                <TextInput
-                  value={childUnit}
-                  onChangeText={setChildUnit}
-                  placeholder="次"
-                  placeholderTextColor={palette.faint}
-                  style={styles.formInput}
-                />
-              </View>
-              <View style={{ flex: 2 }}>
-                <UIText variant="caption" tone="muted" style={styles.formLabel}>类型</UIText>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                  {CUSTOM_PLAN_METRICS.map((item) => {
-                    const active = childMetric === item.key;
-                    return (
-                      <Pressable
-                        key={item.key}
-                        onPress={() => setChildMetric(item.key)}
-                        style={[
-                          styles.choiceChip,
-                          active && { borderColor: feature.custom.main, backgroundColor: feature.custom.tint }
-                        ]}
-                      >
-                        <UIText variant="caption" color={active ? feature.custom.deep : palette.muted}>
-                          {item.label}
-                        </UIText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
-          </View>
-        )}
-      </Sheet>
+
     </View>
   );
 }

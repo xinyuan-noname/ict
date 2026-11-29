@@ -188,6 +188,7 @@ export function CheckShell({
     });
     setActiveCustomId(next.plan.id ?? '');
     setCustomSkill(next.plan.skills[0]?.name ?? '');
+    enableCustomCategory(next.plan.id ?? '');
     if (next.plan.mode === 'deadline') {
       setTab('deadline');
       setCategory('custom');
@@ -220,74 +221,6 @@ export function CheckShell({
     setCategory('custom');
     setList('custom');
     setTab(target.plan.mode === 'deadline' ? 'deadline' : 'check');
-  };
-
-  const createCustomRoot = (title: string): string => {
-    const state = createCustomPlanState({
-      title,
-      icon: '📋',
-      description: '一级清单',
-      mode: 'recurring',
-      skills: []
-    });
-    updateCustomPlanState(state);
-    enableCustomCategory(state.plan.id ?? '');
-    setSettingsOpen(false);
-    setCreatingCustomMode(null);
-    setActiveCustomId(state.plan.id ?? '');
-    setCustomSkill('');
-    setCategory('custom');
-    setList('custom');
-    setTab('check');
-    return state.plan.id ?? '';
-  };
-
-  const createCustomChild = (
-    planId: string,
-    name: string,
-    unit: string,
-    metric: 'exceed' | 'limit' | 'completion' | 'multi'
-  ): void => {
-    const targetState = customPlans.find((item) => item.plan.id === planId);
-    if (!targetState) {
-      return;
-    }
-    const targetValue = metric === 'limit' ? 28 : metric === 'exceed' ? 10 : 1;
-    const seriesId = `skill_${Date.now().toString(36)}`;
-    const skill: CustomSkill = {
-      name,
-      icon: metric === 'limit' ? '🧾' : metric === 'multi' ? '🔀' : metric === 'exceed' ? '📈' : '✅',
-      metric,
-      unit,
-      series: [
-        {
-          id: seriesId,
-          name,
-          desc: `完成 {need} ${unit}`,
-          icon: '📌',
-          start: 1,
-          end: targetValue,
-          steps: 1,
-          pointsStart: 0,
-          pointsEnd: 0
-        }
-      ]
-    };
-    const key = `${seriesId}_1`;
-    updateCustomPlanState({
-      ...targetState,
-      plan: { ...targetState.plan, skills: [...targetState.plan.skills, skill] },
-      itemProgress: { ...targetState.itemProgress, [key]: 0 },
-      itemTargets: { ...targetState.itemTargets, [key]: targetValue }
-    });
-    enableCustomCategory(planId);
-    setSettingsOpen(false);
-    setCreatingCustomMode(null);
-    setActiveCustomId(planId);
-    setCustomSkill(name);
-    setCategory('custom');
-    setList('custom');
-    setTab('check');
   };
 
   const addCustomSkill = (planId: string, rawName: string): void => {    const name = rawName.trim();
@@ -789,8 +722,6 @@ export function CheckShell({
           onOpenCustom={openCustomPlan}
           onDeleteCustom={deleteCustomPlan}
           onCreateCustom={startCreateCustom}
-          onCreateRoot={createCustomRoot}
-          onCreateChild={createCustomChild}
           onAddCustomSkill={addCustomSkill}
           onClose={() => setSettingsOpen(false)}
         />
