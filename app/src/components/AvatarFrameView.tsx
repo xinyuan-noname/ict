@@ -27,12 +27,24 @@ export function AvatarFrameView({
 
   return (
     <View style={{ width: size, height: size }}>
-      <View style={[styles.avatarClip, { width: size, height: size, borderRadius: size / 2 }]}>
+      <View
+        style={[
+          styles.avatarClip,
+          {
+            width: size * 0.78,
+            height: size * 0.78,
+            borderRadius: (size * 0.78) / 2,
+            position: 'absolute',
+            left: size * 0.11,
+            top: size * 0.11
+          }
+        ]}
+      >
         {avatarUrl ? (
-          <Image source={{ uri: avatarUrl }} style={{ width: size, height: size }} />
+          <Image source={{ uri: avatarUrl }} style={{ width: size * 0.78, height: size * 0.78 }} />
         ) : (
           <View style={styles.fallback}>
-            <Text style={styles.fallbackText}>华为</Text>
+            <Text style={[styles.fallbackText, { fontSize: size * 0.16 }]}>华为</Text>
           </View>
         )}
       </View>

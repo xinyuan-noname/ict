@@ -196,7 +196,10 @@
 - 头像框使用统一积分兑换；
 - 六套像素头像框：青岚光环、樱瓣、电路、晨曦门扉、星巢、猫爪；
 - 头像框资源由 authd `/assets/frames/` 提供，Nginx 同源反代；
-- 头像框支持 1x / 2x / 3x，Android 与 Web 都显示为像素风。
+- 头像框支持 1x / 2x / 3x，Android 与 Web 都显示为像素风；头像缩小到框内，不遮挡五官。
+- 点击头像框可打开兑换预览，在真实头像上查看效果后再确认。
+
+![头像框兑换预览](screenshots/avatar-frame-preview.png)
 
 ![头像框](screenshots/avatar-frames.png)
 

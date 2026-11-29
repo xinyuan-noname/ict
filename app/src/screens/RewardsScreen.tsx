@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import type { FrameItem } from '../api/rewardsApi';
 import { AvatarFrameView } from '../components/AvatarFrameView';
 import type { RewardsSnapshot, RewardsStore } from '../rewards/rewardsStore';
@@ -17,6 +17,7 @@ const WEEK_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 
 export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<RewardsSnapshot>(store.getSnapshot());
+  const [previewFrame, setPreviewFrame] = useState<FrameItem | null>(null);
 
   useEffect(() => {
     const unsubscribe = store.subscribe(setSnapshot);
@@ -158,7 +159,9 @@ export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps):
               <FrameCard
                 key={frame.frameId}
                 frame={frame}
+                avatarUrl={avatarUrl}
                 redeeming={snapshot.redeemingFrameId === frame.frameId}
+                onPreview={() => setPreviewFrame(frame)}
                 onRedeem={() => void store.redeem(frame.frameId)}
                 onEquip={() => void store.equip(frame.equipped ? null : frame.frameId)}
               />
@@ -172,20 +175,79 @@ export function RewardsScreen({ store, avatarUrl, onBack }: RewardsScreenProps):
           </UIText>
         </Surface>
       </PageScroll>
+
+      <Modal
+        visible={previewFrame !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewFrame(null)}
+      >
+        <View style={styles.previewOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPreviewFrame(null)} />
+          {previewFrame ? (
+            <Surface style={styles.previewCard} padding={20} radiusValue={radius.xl}>
+              <UIText variant="h2">头像框预览</UIText>
+              <View style={{ alignItems: 'center', marginVertical: 16 }}>
+                <AvatarFrameView
+                  avatarUrl={avatarUrl}
+                  frameAssetUrl={previewFrame.assetUrl}
+                  size={180}
+                />
+              </View>
+              <UIText variant="bodyStrong">{previewFrame.name}</UIText>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+                {previewFrame.description || '用积分兑换后即可装备'}
+              </UIText>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 6 }}>
+                {previewFrame.price === 0 ? '免费' : `${previewFrame.price} 积分`}
+              </UIText>
+              <AppButton
+                label={
+                  previewFrame.owned
+                    ? previewFrame.equipped ? '卸下' : '装备'
+                    : previewFrame.status === 'off_shelf' ? '已下架' : '确认兑换'
+                }
+                disabled={!previewFrame.owned && (!previewFrame.purchasable || snapshot.redeemingFrameId !== null)}
+                onPress={() => {
+                  if (previewFrame.owned) {
+                    void store.equip(previewFrame.equipped ? null : previewFrame.frameId);
+                  } else {
+                    void store.redeem(previewFrame.frameId);
+                  }
+                  setPreviewFrame(null);
+                }}
+                fullWidth
+                style={{ marginTop: 14 }}
+              />
+              <AppButton
+                label="关闭"
+                variant="ghost"
+                onPress={() => setPreviewFrame(null)}
+                fullWidth
+                style={{ marginTop: 4 }}
+              />
+            </Surface>
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
 
 function FrameCard({
   frame,
+  avatarUrl,
   redeeming,
   onRedeem,
-  onEquip
+  onEquip,
+  onPreview
 }: {
   frame: FrameItem;
+  avatarUrl?: string;
   redeeming: boolean;
   onRedeem: () => void;
   onEquip: () => void;
+  onPreview: () => void;
 }): React.JSX.Element {
   return (
     <Surface
@@ -194,9 +256,15 @@ function FrameCard({
       radiusValue={radius.md}
       style={[styles.frameCard, frame.equipped && { borderColor: palette.brand, backgroundColor: palette.brandTint }]}
     >
-      <View style={styles.framePreview}>
-        <AvatarFrameView frameAssetUrl={frame.assetUrl} size={66} />
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`预览 ${frame.name}`}
+        onPress={onPreview}
+        style={styles.framePreview}
+      >
+        <AvatarFrameView avatarUrl={avatarUrl} frameAssetUrl={frame.assetUrl} size={66} />
+        <UIText variant="caption" tone="faint" style={{ marginTop: 2 }}>点击预览</UIText>
+      </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
         <UIText variant="bodyStrong" numberOfLines={1} style={{ flex: 1, fontSize: 13 }}>
           {frame.name}
@@ -276,10 +344,22 @@ const styles = StyleSheet.create({
   frameGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   frameCard: { flexBasis: '47%', flexGrow: 1, minWidth: 148, alignItems: 'stretch' },
   framePreview: {
-    height: 82,
+    height: 96,
     borderRadius: radius.sm,
     backgroundColor: palette.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(11,14,20,0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24
+  },
+  previewCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: palette.surface
   }
 });
