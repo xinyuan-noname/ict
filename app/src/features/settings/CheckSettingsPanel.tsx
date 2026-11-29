@@ -171,30 +171,39 @@ export function CheckSettingsPanel({
         key={planId}
         style={[styles.customPlanCard, (!enabledPlan || archived) && { opacity: 0.6 }]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          onPress={() => toggleExpanded(planId)}
-          style={styles.customTitleRow}
-        >
-          <IconBadge icon={plan.plan.icon} accent={feature.custom.main} size={30} />
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <UIText variant="bodyStrong">{plan.plan.title}</UIText>
-              {archived ? <Pill label="已归档" accent={palette.muted} tone="outline" /> : null}
+        <View style={styles.customTitleRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onOpenCustom(planId)}
+            style={styles.customTitleButton}
+          >
+            <IconBadge icon={plan.plan.icon} accent={feature.custom.main} size={30} />
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <UIText variant="bodyStrong">{plan.plan.title}</UIText>
+                {archived ? <Pill label="已归档" accent={palette.muted} tone="outline" /> : null}
+              </View>
+              <UIText variant="caption" tone="muted">
+                一级 · {plan.plan.skills.length} 个二级清单
+              </UIText>
             </View>
-            <UIText variant="caption" tone="muted">
-              一级 · {customPlanMetricLabel(plan.plan.metric)} · {plan.plan.skills.length} 个二级清单
-            </UIText>
-          </View>
-          <UIText variant="caption" tone="muted">{open ? '▾' : '▸'}</UIText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            onPress={() => toggleExpanded(planId)}
+            hitSlop={8}
+            style={{ paddingHorizontal: 4, paddingVertical: 8 }}
+          >
+            <UIText variant="caption" tone="muted">{open ? '▾' : '▸'}</UIText>
+          </Pressable>
           <Switch
             value={enabledPlan}
             onValueChange={(next) => onToggleCategory(planId, next)}
             trackColor={{ false: palette.line, true: `${feature.custom.main}66` }}
             thumbColor={enabledPlan ? feature.custom.main : palette.faint}
           />
-        </Pressable>
+        </View>
 
         {open ? (
           <View style={styles.skillTree}>
@@ -202,7 +211,7 @@ export function CheckSettingsPanel({
               <View key={skill.name} style={styles.skillTreeRow}>
                 <View style={styles.treeLine} />
                 <UIText variant="caption" tone="muted">
-                  二级 · {customPlanMetricLabel(plan.plan.metric)} · {skill.name}
+                  二级 · {customPlanMetricLabel(skill.metric ?? plan.plan.metric)} · {skill.name}
                 </UIText>
               </View>
             ))}
@@ -555,6 +564,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7
+  },
+  customTitleButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0
   },
   skillTree: {
     marginTop: 5,

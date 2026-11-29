@@ -422,6 +422,21 @@ export function CustomPanel({
     setEditingProgress(false);
   };
 
+  const changeSelectedSkillMetric = (nextMetric: CustomPlanMetric): void => {
+    if (!state || !selectedSkill) {
+      return;
+    }
+    update({
+      ...state,
+      plan: {
+        ...state.plan,
+        skills: state.plan.skills.map((item) =>
+          item.name === selectedSkill.name ? { ...item, metric: nextMetric } : item
+        )
+      }
+    });
+  };
+
   const skillOptions = state?.plan.skills.map((item) => ({ key: item.name, label: item.name, icon: item.icon })) ?? [];
   const skillTabs = skillOptions.length > 1 ? (
     <Segmented
@@ -1145,6 +1160,28 @@ export function CustomPanel({
   return (
     <PageScroll>
       {skillTabs}
+      <View style={styles.skillMetricRow}>
+        <UIText variant="caption" tone="muted" style={{ fontWeight: '700' }}>二级类型</UIText>
+        {CUSTOM_PLAN_METRICS.map((item) => {
+          const active = selectedMetric === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => changeSelectedSkillMetric(item.key)}
+              style={[
+                styles.skillMetricChip,
+                active && { borderColor: color.main, backgroundColor: color.tint }
+              ]}
+            >
+              <UIText variant="caption" color={active ? color.deep : palette.muted}>
+                {item.label}
+              </UIText>
+            </Pressable>
+          );
+        })}
+      </View>
       {selectedMetric === 'exceed' ? (
         <MetricHero
           accent={color.main}
@@ -1287,6 +1324,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 7
+  },
+  skillMetricRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 12
+  },
+  skillMetricChip: {
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    backgroundColor: palette.surfaceAlt
   },
   metricCard: {
     flexBasis: '48%',
