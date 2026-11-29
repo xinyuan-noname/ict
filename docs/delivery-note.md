@@ -17,7 +17,7 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-D4E4BF8D5E4553BE93F8A4450D03BFC004063703EDE7F5F6ED84B26247D73292
+95EA51F0B0EEBFEF5C5458F96021D7A27CCBFC1351C29B307FBBEE64603DD409
 ```
 
 ### Web 演示
@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-ed4c649 fix(custom): 二级创建同步一级截止日期
+a9120db feat(custom): 恢复AI生成预览
 ```
 
 ## 2. 首次使用
