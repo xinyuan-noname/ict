@@ -17,7 +17,7 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-58E011423A693A0BEE0476FECD3DB8861D24605EC27DA4F282D05CACFD366D44
+308DAD0C34BB384DF777DF67F8F5587B7DC336171DEC0B2DDC008D592E264268
 ```
 
 ### Web 演示
@@ -42,7 +42,7 @@ https://github.com/xinyuan-noname/ict
 最新提交：
 
 ```text
-869656a feat(custom): 一级清单创建页不区分类型
+ec94c1d feat(custom): 截止性与重复性创建流程同步
 ```
 
 ## 2. 首次使用
