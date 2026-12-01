@@ -45,10 +45,10 @@ http://119.3.209.2/readyz
 https://github.com/xinyuan-noname/ict
 ```
 
-最新提交：
+功能提交：
 
 ```text
-0a5ee1e feat: check 最小单位、check 集与分类、日历与统计改版
+4b805ed feat: check 最小单位、check 集与分类、日历与统计改版
 ```
 
 ## 2. 首次使用
