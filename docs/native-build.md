@@ -101,7 +101,7 @@ adb -s emulator-5554 shell am start -n com.checkism.app/.MainActivity
 
 ### 当前验证结果
 
-- x86_64 APK 已成功安装到 `emulator-5554`（Android 15），游客主页、洞察、运动成就 nav 栏、我的、系统与云端均可正常操作。
+- x86_64 APK 已成功安装到 `emulator-5554`（Android 15），今日、日历、统计、我的与管理页均可正常操作。
 - 首页记录 250 ml 后出现“已记录 250 ml”，今日记录变为 1 条。
 - arm64-v8a APK 已成功构建并安装到华为 `PPA-AL20`（`6VPYD21608214977`）。
 - arm64-v8a Release APK（约 16.8 MB，内嵌 JS）已安装到同一台华为手机；无需 Metro 即可启动。

@@ -18,7 +18,7 @@ export interface PlanThinkingProps {
 export function PlanThinking({
   steps,
   accent,
-  title = 'AI 正在思考这份清单',
+  title = 'AI 正在思考这份 check 集',
   subtitle,
   loading = false,
   activeIndex = 0

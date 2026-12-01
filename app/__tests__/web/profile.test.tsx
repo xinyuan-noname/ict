@@ -23,39 +23,40 @@ async function wait(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function clickByText(text: string): void {
-  const target = Array.from(document.body.querySelectorAll('[role="button"]')).find((el) =>
-    (el.textContent ?? '').includes(text)
+function buttonByText(text: string, exact = false): HTMLElement | undefined {
+  return (Array.from(document.body.querySelectorAll('[role="button"]')) as HTMLElement[]).find(
+    (el) => {
+      const content = el.textContent ?? '';
+      return exact ? content === text : content.includes(text);
+    }
   );
-  expect(target).toBeTruthy();
-  (target as HTMLElement).click();
 }
 
-test('点击出生日期弹出日期选择器，确定后回填 YYYY-MM-DD', async () => {
+test('我的 → 去完善 → 选择出生日期后回填并显示年龄', async () => {
   const root = mountShell();
-  await wait(150);
+  await wait(250);
 
-  const meTab = Array.from(root.querySelectorAll('[role="button"]')).find((el) =>
-    (el.textContent ?? '').includes('我的')
-  ) as HTMLElement;
-  expect(meTab).toBeTruthy();
-  meTab.click();
-  await wait(150);
-
-  const field = document.querySelector('[data-testid="birth-date"]') as HTMLElement;
-  expect(field).toBeTruthy();
-  expect(field.textContent).toContain('YYYY-MM-DD');
-
-  field.click();
+  buttonByText('我的')?.click();
   await wait(200);
-  expect(document.body.textContent ?? '').toContain('选择出生日期');
+  expect(root.textContent ?? '').toContain('身体档案');
 
-  // 选择年份 1990 后确定
-  clickByText('1990');
-  await wait(80);
-  clickByText('确定');
-  await wait(150);
+  buttonByText('去完善', true)?.click();
+  await wait(200);
 
-  expect(field.textContent).toContain('1990-01-01');
-  expect(document.body.textContent ?? '').toContain('年龄：');
+  const field = document.querySelector('[aria-label="选择出生日期"]') as HTMLElement | null;
+  expect(field).toBeTruthy();
+  field?.click();
+  await wait(200);
+  expect(document.body.textContent ?? '').toContain('回到本月');
+
+  const day1 = (Array.from(document.body.querySelectorAll('[role="button"]')) as HTMLElement[]).find(
+    (el) => (el.textContent ?? '') === '1'
+  );
+  expect(day1).toBeTruthy();
+  day1?.click();
+  await wait(200);
+
+  const filled = document.querySelector('[aria-label$="-01"]');
+  expect(filled).toBeTruthy();
+  expect(document.body.textContent ?? '').toContain('岁');
 });

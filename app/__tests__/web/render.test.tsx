@@ -9,5 +9,5 @@ test('Web 入口可加载并渲染首屏文案', () => {
   const html = renderToString(element);
 
   expect(html.length).toBeGreaterThan(0);
-  expect(html).toMatch(/登录态恢复中|游客进入预览|华为账号/);
+  expect(html).toMatch(/正在恢复登录态|登录态恢复中|游客进入预览|华为账号/);
 });

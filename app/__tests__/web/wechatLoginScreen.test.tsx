@@ -44,7 +44,7 @@ describe('登录页微信三要素', () => {
       />
     );
     expect(html).toContain('微信登录暂不可用');
-    expect(html).toContain('可使用游客模式继续体验');
+    expect(html).toContain('可直接使用游客模式完整体验清单');
     expect(html).toContain('游客进入预览');
   });
 

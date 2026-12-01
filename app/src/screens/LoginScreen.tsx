@@ -27,10 +27,10 @@ export interface LoginScreenProps {
 }
 
 const FEATURES = [
-  { icon: '💧', name: '喝水', color: '#2F80ED' },
-  { icon: '💊', name: '服药', color: '#1F9D63' },
-  { icon: '🏃', name: '运动', color: '#E8842C' },
-  { icon: '📖', name: '英语', color: '#6C5CE7' }
+  { icon: '✅', name: '今日 check', hint: '勾选就好', color: '#1F9D63' },
+  { icon: '🗓', name: '日历回看', hint: '每天做了什么', color: '#B7791F' },
+  { icon: '📊', name: '每日统计', hint: '饮水运动花销', color: '#0F8B8D' },
+  { icon: '✨', name: 'AI 拆分', hint: '目标变 check', color: '#6C5CE7' }
 ];
 
 export function LoginScreen({
@@ -70,7 +70,7 @@ export function LoginScreen({
               check
             </UIText>
             <UIText variant="caption" tone="muted">
-              每日健康清单
+              每日 check · 日历 · 统计
             </UIText>
           </View>
         </View>
@@ -81,7 +81,7 @@ export function LoginScreen({
             今天，也从{'\n'}一件小事开始。
           </UIText>
           <UIText variant="body" tone="muted" style={styles.heroText}>
-            把喝水、服药、运动和英语放进同一份清单。记录得越轻，越容易坚持。
+            把每天要做的小事拆成一条条 check，勾选、回看、记录；越轻，越容易坚持。
           </UIText>
         </View>
 
@@ -97,7 +97,7 @@ export function LoginScreen({
                     {item.name}
                   </UIText>
                   <UIText variant="caption" tone="faint">
-                    今日可记录
+                    {item.hint}
                   </UIText>
                 </View>
               </View>

@@ -1,174 +1,163 @@
 ---
 name: checkism-app
-description: 开发、排查与交付 checkism（华为 ICT 每日清单 App）时使用：一级/二级自定义清单、四种类型、AI 规划与预览、截止/重复、今日与临时项、统一 UI、构建部署和验收约束。
+description: 开发、排查与交付 checkism（华为 ICT 每日 check App）时使用：check 最小单位、check 集与分类、今日勾选、日历回看、每日统计、AI 生成 check 集、统一 UI、构建部署和验收约束。
 ---
 
 # checkism App
 
-checkism 是华为 ICT 参赛项目：React Native 每日清单 App + Go 后端 + 华为云 ECS 部署。
+checkism 是华为 ICT 参赛项目：React Native 每日 check App + Go 后端 + 华为云 ECS 部署。
 
 ## 1. 当前信息架构
 
 底部 Tab 固定为：
 
 ```text
-今日 | 清单 | 洞察 | 我的
+今日 | 日历 | 统计 | 我的
 ```
 
 规则：
 
-- **不再区分内置清单 / 自定义清单**；所有清单都是统一模板，统一在「清单管理」中管理。
-- **不再区分重复性 / 截止性**；每个清单可以设置可选截止日期。
-- 每个清单可选周期：按天 / 按周 / 按月，决定「今日 / 本周 / 本月」的汇总口径。
-- 一级清单只负责分组；二级清单才选择类型：完成型 / 限额型。
-- 「清单」页显示当前清单详情 + 顶部横向清单切换；没有清单时显示新建入口。
-- 「清单管理」只列清单，不再列喝水/服药/运动/英语/花销等内置项。
-- 一级、二级都通过「清单管理」创建：
-  - `＋ 新建清单` → 一级 AI 规划页（标题、周期、可选截止日期、描述，无模式）
-- 二级清单在一级清单的编辑模式下添加，不再有独立「＋ 二级清单」入口。
-- 一级、二级 AI 生成都必须先进入预览页，确认后才保存。
-- 不提供「清单概览」区块；清单详情直接展示类型、周期、截止日期、执行说明和记录。
+- **最小单位是 check**：一条 check 只表达「今天做了 / 没做」，没有次数、单位、目标进度、阶段。
+- **清单就是 check 集**：一个 check 集（清单）本质上是若干 check 的集合。
+- **只有两层结构**：check 集分类（只分组） → check 集 → check。**没有一级清单 / 二级清单**。
+- check 集不再有类型（完成型 / 限额型 / 超过型）、周期、截止日期、mode；这些概念已从 UI 与存储移除。
+- 「今日」按分类 / check 集分组展示今天的 check；勾选即写入当天。
+- 「日历」是中间 tab：月视图回看每天完成了哪些 check，点条目可补记或取消。
+- 「统计」替代原「洞察」：可新建每日达到型 / 每日限额型统计（饮水、运动、花销……），**不计入今日 check**。
+- 管理入口在页头齿轮（无障碍名 `管理 check 集`）：底部弹层分「check 集 / 分类」两页；新建与编辑进入整页。
+- 新建 check 集可以手动，也可以「AI 帮我生成 check 集」；AI 结果必须先预览，确认后才保存。
 
+## 2. 数据模型与关键文件
 
-## 2. 清单类型
-
-```ts
-type CustomPlanMetric = 'completion' | 'limit' | 'exceed' | 'multi'; // 旧值仅兼容读取
+```text
+app/src/model/checkUnit.ts          Check / CheckSet / CheckCategory / CheckUnits / CheckLogs + 纯函数
+app/src/model/statistic.ts          Statistic（daily-reach / daily-limit）+ 达标、趋势、连续
+app/src/model/calendarMonth.ts      月视图 42 格、月份加减、日期文案（UTC）
+app/src/model/legacyCheckMigration.ts  旧 customPlans.v2 → check 集
+app/src/check/checkUnitStore.ts     local.checkUnits.v1 + local.checkLogs.v1
+app/src/check/statisticStore.ts     local.statistics.v1
+app/src/features/checks/TodayPage.tsx
+app/src/features/checks/CalendarPage.tsx
+app/src/features/checks/StatisticsPage.tsx
+app/src/features/checks/CheckSetManager.tsx
+app/src/features/checks/CheckSetEditor.tsx
+app/src/features/checks/AiCheckSetPanel.tsx
+app/src/features/checks/aiDraft.ts  plan.skills → check + check 语言规划步骤
+app/src/features/checks/checkUi.tsx CheckRow / CheckSetCard / IconChoiceGrid / CategoryChips
+app/src/screens/CheckShell.tsx      底部导航、数据加载与持久化、管理/编辑/AI 路由
 ```
 
-| 类型 | 语义 | 单位 |
-|---|---|---|
-| 完成型 | 按条目推进；每条有当前进度和目标进度，可增删改条目 | 可自定义 |
-| 限额型 | 在额度内使用，快速记录支出并对比上限 | 可自定义 |
+关键约束：
 
-旧 `exceed` / `multi` 数据加载后按「完成型」展示；新 UI 只有完成型和限额型。类型只出现在二级清单，**一级清单不显示类型**。
-
-关键文件：
-
-- `app/src/model/customPlan.ts`：`CustomPlan`、`CustomSkill.metric`、`CUSTOM_PLAN_METRICS`
-- `app/src/model/customTemplates.ts`：三种模板（超过/限额/完成）
-- `app/src/features/custom/RootCreatePanel.tsx`：一级 AI 规划 + 预览
-- `app/src/features/custom/ChildCreatePanel.tsx`：二级创建 + AI 预览
-- `app/src/features/custom/CustomPanel.tsx`：已保存清单的详情、进度、统计
-- `app/src/features/settings/CheckSettingsPanel.tsx`：清单管理
+- check id 全局唯一；重命名 check 保留 id 与历史；删除 check 或 check 集要清理对应 `CheckLogs`。
+- `CheckLogs` 只记录已完成的日期，值为 `1`；取消勾选会删除该日期键，不留空对象。
+- 关闭（`enabled: false`）的 check 集不进入今日与日历，但保留在管理和历史中。
+- 标签只用于分组；删除分类时先把它的 check 集移动到第一个剩余分类，最后一个分类不可删。
+- 日期一律用 `businessToday()`（UTC+8 业务日），不要硬编码。
 
 ## 3. 今日
 
-「今日」页包含两个顶部子 Tab：
+- 顶部汇总：今日完成 / 待完成 / 连续打卡 + 进度条。
+- 只汇总**已开启** check 集的 check；分类多于一个时才显示分类标题。
+- 点一行 check 切换当天状态；`CheckSetCard` 显示 `x/y 完成` 与进度。
+- 空态分两种：还没有 check 集、所有 check 集都已关闭。
+- 临时项在页面底部，只对当天生效，支持按次打卡；**临时项不是 check，不计入今日 check 完成度**。
+- 文件：`TodayPage.tsx`、`check/tempTaskStore.ts`、`model/tempTask.ts`、`components/TempTaskSheet.tsx`。
 
-```text
-今日 | 临时项
+## 4. 日历
+
+- 月视图：周一为第一列，固定 6 行 42 格；今天描边、选中填充；有完成的日期显示 1–4 个点，超过 4 个显示 `+`。
+- 月份可前进/后退，但「下个月」最多到当前月；点上下月补格会同时切换月份。
+- 月汇总：本月完成、活跃天数、连续打卡；非当前月显示「回到今天」。
+- 选中日明细：按分类 / check 集展示当天所有 check；可补记或取消（未来日期不可点）。
+- 只统计已开启 check 集；统计不进入日历。
+- 文件：`CalendarPage.tsx`、`model/calendarMonth.ts`。
+
+## 5. 统计
+
+```ts
+type StatisticKind = 'daily-reach' | 'daily-limit';
 ```
 
-- 今日：汇总全部已开启清单与临时项。
-- 二级清单关闭后不再出现在今日。
-- 临时项：只对当天生效，支持新增、勾选、删除，保存到 `local.tempTasks.v1`。
-- 截止项显示 `截止 YYYY-MM-DD`。
+| 类型 | 达标条件 | 状态文案 |
+|---|---|---|
+| 每日达到型 | 当天记录 ≥ 目标 | 还差 x 单位 / 今日已达标 |
+| 每日限额型 | 当天有记录且 ≤ 上限 | 未超上限，还剩 x / 超出 x |
 
-文件：
+- 新建统计：底部 Sheet，常用模板（饮水 / 运动 / 花销 / 阅读 / 背单词）、名称、单位、每日目标、类型、图标。
+- 记录：点统计卡片 → Sheet，填写今天数值；快捷按钮按目标 1/4、1/2、目标递增，可清零。
+- 卡片展示今日值 / 目标、进度、最近 7 天柱状、连续达标天数。
+- **统计只在自己的页面计算达标，不进入今日 check、日历 check、今日完成度。**
+- 文件：`StatisticsPage.tsx`、`model/statistic.ts`、`check/statisticStore.ts`。
 
-- `app/src/screens/DailyPage.tsx`
-- `app/src/check/tempTaskStore.ts`
-- `app/src/check/tempTask.ts`
+## 6. AI 生成 check 集
 
-## 4. 内置清单（UI 已取消）
-
-2026-11-29 起，喝水 / 服药 / 运动 / 英语 / 花销不再出现在清单页、今日页、洞察页和清单管理中，统一改用四种模板。
-
-- 旧本地数据键（`local.checkSettings.v1`、`local.checkCategories.v1`、饮水/服药/运动/英语/花销 store）**不要删除**，保留兼容；当前 UI 不读取这些内置清单数据。
-- 旧的自定义清单数据仍读取 `local.customPlans.v2`；旧的 `mode` 字段保留但不再驱动 UI。
-- 不要重新把内置清单入口加回底部 Tab 或清单管理。
-- 身体档案/饮水目标仍在「我的」页保留为历史资料，不再对应内置清单。
-
-
-## 5. AI 规划
-
-接口：
+接口沿用：
 
 ```text
 POST /v1/custom-plans/generate
 ```
 
-请求字段：`need`、`mode`、`deadline`、`scope`（`root` / `skill`）、`skillName`、`unit`、`metric`、`answers`、`basePlan`。  
-响应字段：`plan`、`reasoning[]`、`questions[]`、`traceId`。
+请求字段：`need`、`scope`、`period`、`answers`、`basePlan` 等；响应字段：`plan`、`reasoning[]`、`questions[]`、`traceId`。
 
-客户端：
+客户端流程：
 
-- `app/src/api/customPlanApi.ts`
-- `CustomPlanApi.generate(token, need, mode, deadline?, options)`
-- 展示组件：`app/src/features/custom/PlanThinking.tsx`、`PlanQa.tsx`
-- 旧服务端兜底：`app/src/features/custom/planGuidance.ts`
-
-流程：
-
-1. 用户输入规划描述。
-2. 客户端先展示规划过程：理解目标 → 拆分清单 → 量化指标 → 设计阶段 → 难度校准 → 可执行性检查。
-3. 服务端返回一级/二级草稿 + `reasoning` + 4 个 `questions`（时间 / 基础 / 节奏 / 强度）。
-4. 预览页展示 reasoning 时间线和问答卡；一级预览还要为每个二级清单选定类型。
-5. 用户回答后携带 `basePlan` + `answers` 再次调用；服务端按答案调整 `start` / `end` / `steps`，返回新的 reasoning。
-6. 用户确认后才写入 `createCustomPlanState`。
+1. 用户描述目标（或点预设）。
+2. 先显示加载中的规划时间线（理解目标 → 拆成 check → 控制数量 → 可执行性检查）。
+3. 服务端返回 `plan.skills`；`planToChecks(plan)` 把每条 skill 映射为一条 check（去重、保留 emoji）。
+4. 预览页展示：
+   - `buildCheckReasoning` 生成的 check 语言规划步骤（**不使用服务端旧版「二级清单 / 设计阶段」reasoning**）；
+   - 可编辑的 check 集名称、分类、check 列表（可删除、可追加）；
+   - `PlanQa` 问答；回答后带 `basePlan` + `answers` 再次调用，更新草稿。
+5. 用户点「创建 check 集并开始打卡」后才写入状态。
 
 约束：
 
-- 一级 `scope=root`；二级 `scope=skill` + `skillName` / `unit` / `metric`，服务端只保留 1 个 skill。
-- `reasoning` 是可复核的规划步骤，不要描述成模型的隐藏思维链。
-- 服务端 `calibratePlanDifficulty` 用「周期 × 每日基准 × 强度」给阶段总目标兜底：明显偏低的计划会在「难度校准」步骤里被抬高并给出算式；限额型不强制抬高。
-- 云端无 Ollama 时开 `OLLAMA_FALLBACK=1`；回退路径也必须按 `answers` 调整目标，否则问答就是假的。
-- 预览页必须保留“确认后才保存”的路径，生成结果不能直接落库。
-
-## 6. 周期与截止日期
-
-- `CustomPlan.period?: 'day' | 'week' | 'month' | 'quarter'`，默认 `day`；二级可覆盖 `CustomSkill.period`。
-- `CustomPlanState.periodsBySkill` 保存每个二级的实际周期，`createCustomPlanState` / 加载旧数据时按 `skill.period ?? plan.period ?? 'day'` 初始化。
-- 周期汇总用 `customPeriodCount(daily, period, today)`：
-  - 按天 = 今天；
-  - 按周 = 本周一至今天；
-  - 按月 = 本月 1 号至今天；
-  - 按季 = 本季度首日至今天。
-- `CustomPlan.deadline?: 'YYYY-MM-DD'` 是**可选**字段，不再要求清单是「截止型」。
-- 创建一级清单：填写标题、检查周期、可选截止日期，再选类型或 AI 规划。
-- 创建二级清单：选一级、类型、单位、周期；截止日期继承一级，在一级详情修改。
-- 清单详情可编辑标题、周期、截止日期；截止日期可清空。
-- 截止日期使用统一组件 `app/src/ui/DateField.tsx`，不要用文本输入或旧 `DatePickerModal`。
-- 日历同步只写有合法截止日期的清单，不再判断 `mode`。
+- 游客 / 未登录：显示登录门槛，不调用 API；游客仍可手动创建。
+- `reasoning` 是可复核的规划步骤，不描述模型的隐藏思维链。
+- 生成结果绝不直接落库；必须走预览确认。
+- 文件：`AiCheckSetPanel.tsx`、`aiDraft.ts`、`api/customPlanApi.ts`、`features/custom/PlanThinking.tsx`、`PlanQa.tsx`、`planGuidance.ts`（仅兜底问答）。
 
 ## 7. UI 统一规则
 
-- 完成型 / 限额型详情统一用 `Surface / StatTile / ProgressRing`，不再单独使用超过型 hero。
-- 日期选择统一用 `DateField`。
-- 通用组件入口：`app/src/ui/primitives.tsx`。
-- 不要新增平行卡片语言；沿用 `Surface / SectionHeader / Pill / AppButton / StatTile / Segmented`。
-- 清单页不再提供「＋ 新建清单」；创建统一从清单管理进入。
-- 详情页不再常驻「设置」；从清单管理点编辑后以弹层编辑，AI 优化也在编辑弹层内，不单独开界面。
-- 完成型详情不显示快速记录；每个条目显示进度、当前/目标，支持 +/- 和「修改条目进度 / 目标」。
-- 完成型条目可「管理条目」：改名、删除、新增，保存后保留已有进度。
-- 完成型洞察按条目展示进度；限额型保留周期趋势。
-- 每次快速记录写 `recordsBySkill` 并显示「撤回上一条」；勾选事项可以直接取消勾选。
-- 设置中一级、二级都有开关和「编辑」；二级还有「删除」；AI 优化在编辑弹层内。
-- 一级卡只显示二级数量/周期/截止日期，不显示类型。
-- 清单详情不要统一用勾选表单：超过/限额显示「最近记录」，完成型显示「清单事项」勾选。
-- 不使用弹窗做一级/二级创建；直接进入页面。
-- 不把「每日」写回界面，统一叫「今日 / 本周 / 本月」。
+- 通用组件入口：`app/src/ui/primitives.tsx`；不要新增平行卡片语言，沿用 `Surface / SectionHeader / Pill / AppButton / StatTile / Segmented / ProgressBar`。
+- check 行/卡片统一用 `checkUi.tsx` 的 `CheckRow` / `CheckSetCard`，今日与日历共用。
+- 底部弹层用于管理、统计新建/记录、分类编辑；check 集新建/编辑用整页（`CheckSetEditor`），不要用弹窗。
+- 弹层里不要 `autoFocus`：键盘会遮住底部按钮；整页编辑器可以自动聚焦名称。
+- 需要确认删除时用 `components/AppDialog` 的 `showDialog`，Web 上 `Alert.alert` 不可靠（华为日历是 Android-only 例外）。
+- 页面主色统一 `feature.custom`（teal）；不要按类型给 check 集上色，类型概念已移除。
+- 时间文案：今日页说「今日」，统计页可以说「每日目标 / 每日达到型」；不要再出现「一级 / 二级清单」。
+- 空态、加载态用 `EmptyState` / `Surface tone="soft"`；不要白屏。
 
 ## 8. 数据与存储
 
-自定义清单：
+现行 key：
 
 ```text
-local.customPlans.v2
+local.checkUnits.v1      { categories, sets }
+local.checkLogs.v1       { checkId: { 'YYYY-MM-DD': 1 } }
+local.statistics.v1      Statistic[]
+local.tempTasks.v1       临时项
+local.calendarSync.v1    华为日历同步状态
 ```
 
-其他：
+旧 key 保留兼容，不要随意清空：
 
 ```text
+local.customPlans.v2     首次加载新数据时迁移为 check 集（旧 plan = check 集，旧 skill = check）
+local.customPlan.v1
 local.checkSettings.v1
 local.checkCategories.v1
 local.expense.v1
-local.tempTasks.v1
 local.menusClosedDefault.v1
 ```
 
-登录后的喝水数据走云端 `CheckStore`；服药/运动/英语/花销有本地 store。不要随意清空旧 key。
+迁移规则：
+
+- 只有 `local.checkUnits.v1` **不存在**时才迁移旧清单；迁移后立即写入新 key。
+- 旧清单的阶段进度不折算成历史打卡，只保留条目。
+- 新 key 已存在（哪怕是空数组）就不再迁移，避免删除后又被旧数据复活。
+- `CheckShell` 首次加载完成（`loaded`）后才开启持久化 effect，避免用空状态覆盖本地数据。
 
 ## 9. 开发与交付
 
@@ -190,6 +179,7 @@ D:\ict_build
 cd D:\project\华为ICT\ict\app
 npm run typecheck
 npm test -- --silent
+npx jest --config jest.config.web.js --runInBand
 npm run web:build
 ```
 
@@ -231,7 +221,7 @@ http://119.3.209.2/
 - 用户要求正常 push 时再 push，不需要额外确认。
 - **禁止新增 `.github/workflows` 自动部署工作流**；曾因 `deploy-huaweicloud.yml` 每次 push 自动部署并发失败邮件，已删除。
 - 部署用直接 scp，不靠 GitHub Actions。
-- 不提交 `D:\ict_build` 构建副本或临时 `.dev` 截图，除非明确需要。
+- 不提交 `D:\ict_build` 构建副本或临时 `.dev` / `.tmp` 截图，除非明确需要。
 
 ## 11. 验收
 
@@ -239,7 +229,8 @@ http://119.3.209.2/
 
 ```text
 TypeScript 通过
-Jest 全绿（当前 25 suites / 148 tests）
+Jest 全绿（当前 30 suites / 180 tests）
+Web 交互测试全绿（13 suites / 32 tests，必须 --runInBand）
 Release APK 构建成功
 真机安装成功
 云上 Web 可访问
@@ -247,47 +238,48 @@ Release APK 构建成功
 
 UI 改动后至少验证：
 
-- 底部只有「清单 / 今日 / 洞察 / 我的」
-- 清单页不再出现生活 / 英语等内置清单
-- 清单管理只列清单，不列内置项
-- 创建页有周期（按天/周/月）和可选截止日期，没有重复/截止模式
-- 清单详情没有「清单概览」
-- 今日页只汇总已开启清单和临时项
-- 截止日期可设置、可清空
-- 日期选择器样式一致
+- 底部只有「今日 / 日历 / 统计 / 我的」，没有「清单」「洞察」。
+- 今日只汇总已开启 check 集；勾选后 `x/y 完成` 变化，刷新后仍在。
+- 日历显示当月，今天高亮；点某天能看到该天完成的 check；过去日期可补记。
+- 统计可新建（饮水/运动/花销），可记录今天数值；统计不出现在今日与日历。
+- 齿轮 → 管理可开关 check 集、编辑、删除；分类可新建/改名/删除。
+- 新建 check 集可填名称、分类、多条 check；保存后回到今日。
+- 游客点 AI 生成会引导登录；登录后生成必须先预览再保存。
+- 「我的」仍有身体档案与华为日历设置。
 
 ## 12. 已知坑
 
-- 设置弹层底部按钮在键盘打开时会被键盘遮挡；操作前先收起键盘。
-- ADB 坐标点击不稳定，优先用 `uiautomator dump` 的 bounds。
-- 新建自定义清单后必须启用该一级分类，否则分类回落会跳回内置页。
-- `CustomPanel` 空一级清单需要显示二级创建入口，不能白屏。
+- 弹层底部按钮会被键盘遮挡：Sheet 内不要自动聚焦输入框。
+- `Sheet` 用 Modal，Web 测试里要查 `document.body` 而不是 `#root`。
+- 新增 check 集后要立即选中/启用，否则用户会以为没保存（当前保存后自动回今日）。
+- 日历给上下月补格也能点：点完要同步切换月份，否则会看到「选中日期不在当前月」。
+- 未来日期不允许打卡；`isFutureDay` 用 ISO 字符串比较。
+- 删除 check 集必须同时清 `CheckLogs`，否则日历会出现孤立数据。
+- 统计的「连续达标」在今天还没记录时从昨天开始数，避免早上打开就断。
 - 不要用固定日期值或硬编码当前业务日；用 `businessToday()`。
-- 不要把类型重新上提到一级；二级可以混合类型。
+- ADB 坐标点击不稳定，优先用 `uiautomator dump` 的 bounds。
 
 ## 13. 华为日历同步
 
-把截止清单与今日临时项写进系统日历的「checkism 待办」账户（`account_name=checkism`、`account_type=LOCAL`）。
+把今天未完成的临时项写进系统日历的「checkism 待办」账户（`account_name=checkism`、`account_type=LOCAL`）。
 
+- check 是每日勾选，不产生「某天到期」事件；统计也不写入系统日历。
 - 华为日历**不支持 webcal/.ics 订阅**，只能导入文件或加 CalDAV；所以走 `CalendarContract` 原生写入。
 - 原生模块：`app/android/app/src/main/java/com/checkism/app/CalendarModule.kt`
   - `sync(payload)` 增量对账；稳定标识写在事件描述首行 `checkism-sid:<sid>`
   - 全天事件的提醒分钟相对 UTC 零点，本地 09:00 需减去时区偏移（东八区 = 60）
   - `clear()` 先删事件再删日历账户，返回事件条数
-- TS：`app/src/calendar/calendarTasks.ts`（纯函数）、`runCalendarSync.ts`、`calendarSyncStore.ts`（`local.calendarSync.v1`）、`app/src/native/CalendarModule.ts`
-- UI：`ProfilePanel`（我的 → 日历）里的开关 + 立即同步 / 清除；**不要**放进「清单管理」，它按重复/截止分两个窗口会出现两份
-- 触发：开关开启、清单变化后 1.5s 防抖、回到前台、手动「立即同步」
-- 只写有日期约束的待办；重复型清单不产生事件
-- 细节与验证命令见 `docs/huawei-calendar.md`
+- TS：`app/src/calendar/calendarTasks.ts`（纯函数，plan 分支保留给未来的日期型待办）、`runCalendarSync.ts`、`calendarSyncStore.ts`、`app/src/native/CalendarModule.ts`
+- UI：`ProfilePanel`（我的 → 日历）里的开关 + 立即同步 / 清除；不要放进 check 集管理。
+- 触发：开关开启、check 集变化后 1.5s 防抖（预留）、回到前台、手动「立即同步」。
+- 细节与验证命令见 `docs/huawei-calendar.md`。
 
-- 新建清单页有「复刻生活清单模板（喝水 / 服药 / 运动 / 花销 / 英语）」，用于回归验证旧生活清单；模板带截止日期、周期份额和阶段性成就。
 ## 14. 最近迭代
 
+- 2026-12-02：信息架构重构。最小单位 check；清单改为 check 集 + check 集分类，取消一级/二级与四种类型/周期/截止；底部改为「今日 / 日历 / 统计 / 我的」；洞察改为统计（每日达到/限额，独立于今日 check）；新增月历回看；AI 改为生成 check 集并先预览后保存。
 - 2026-11-30：类型收敛为完成型/限额型；完成型条目可设进度、详情无快速记录、洞察按条目；清单页去掉新建入口；设置改弹层、AI 优化收进弹层。
 - 2026-11-29：超过型份额（天/周/月/季）+ 周/月/季洞察趋势；清单表单按类型重做；设置支持一级/二级开关、编辑和 AI 迭代。
 - 2026-11-29：统一清单改版。取消内置清单与重复/截止区分；底部改为「清单 / 今日 / 洞察 / 我的」；清单可设按天/周/月周期和可选截止日期；移除清单概览；AI 生成支持 period/deadline。
 - 2026-11-29：新增华为日历同步（原生 CalendarContract 写入 + 增量对账 + 设置页开关）。
 - 2026-11-29：临时项支持 `target` / `doneCount` 按次打卡，加号弹窗设定今天次数。
-- 2026-11-29：AI 规划返回 `reasoning` / `questions`；一级/二级预览展示思考过程与问答，基于 `basePlan` 校准阶段目标；云端 fallback 同步按答案调整。
-- 2026-11-29：二级类型改为创建时选定、执行页只读、编辑模式才可改；服务端增加「周期 × 每日基准 × 强度」难度校准和强度问答。
-
+- 2026-11-29：AI 规划返回 `reasoning` / `questions`；预览展示思考过程与问答，基于 `basePlan` 校准阶段目标；云端 fallback 同步按答案调整。

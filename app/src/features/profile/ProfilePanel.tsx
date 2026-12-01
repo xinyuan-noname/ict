@@ -227,7 +227,7 @@ export function ProfilePanel({
 
         <SectionHeader
           title="日历"
-          caption="把待办写进系统日历，到期自动提醒"
+          caption="把今天未完成的临时项写进系统日历提醒"
           style={{ marginTop: 22 }}
         />
         <Surface>
@@ -245,7 +245,7 @@ export function ProfilePanel({
                   ? '当前平台不支持写入系统日历，请在 Android 手机上使用'
                   : calendar.enabled
                     ? calendar.lastSyncLabel || '已开启，等待首次同步'
-                    : '开启后把有截止日期的清单与今日临时项写进「checkism 待办」'}
+                    : '开启后把今天未完成的临时项写进「checkism 待办」'}
               </UIText>
             </View>
             <Switch

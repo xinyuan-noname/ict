@@ -1,4 +1,3 @@
-import { loadCustomPlanStates } from '../check/customPlanStore';
 import { loadTempTasks } from '../check/tempTaskStore';
 import { businessToday } from '../model/waterGoal';
 import {
@@ -34,8 +33,9 @@ export async function runCalendarSync(
     return { status: 'denied' };
   }
   try {
-    const [plans, tempTasks] = await Promise.all([loadCustomPlanStates(), loadTempTasks()]);
-    const events = buildCalendarEvents(plans, tempTasks, businessToday());
+    const tempTasks = await loadTempTasks();
+    // check 是每日行为，不再产生截止日期事件；日历只同步今天未完成的临时项。
+    const events = buildCalendarEvents([], tempTasks, businessToday());
     const summary = await syncCalendarEvents(events);
     const at = new Date().toISOString();
     await saveCalendarSyncState({

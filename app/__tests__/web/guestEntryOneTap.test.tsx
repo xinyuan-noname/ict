@@ -19,8 +19,8 @@ function press(element: Element): void {
   element.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
 }
 
-// FST-02/FST-03：游客入口一次交互进入 check 清单，且游客模式零业务网络请求。
-test('点击游客入口 1 次进入 check 清单且不发起网络请求', async () => {
+// FST-02/FST-03：游客入口一次交互进入今日 check，且游客模式零业务网络请求。
+test('点击游客入口 1 次进入今日 check 且不发起网络请求', async () => {
   const fetchSpy = jest.fn(() => Promise.reject(new Error('offline')));
   (globalThis as { fetch?: unknown }).fetch = fetchSpy;
   sessionStorage.clear();
@@ -33,8 +33,8 @@ test('点击游客入口 1 次进入 check 清单且不发起网络请求', asyn
   await new Promise((resolve) => setTimeout(resolve, 250));
 
   const text = root.textContent ?? '';
-  expect(text).toContain('游客模式');
-  expect(text).toContain('今日记录');
+  expect(text).toContain('今日');
+  expect(text).toContain('还没有 check 集');
   expect(text).not.toContain('网页版暂不支持华为账号登录');
   // 允许登录页渲染前的一次能力探测；游客窗口内不得有任何业务请求（WXO-65）。
   const businessCalls = fetchSpy.mock.calls.filter(

@@ -3,7 +3,7 @@
 > 作品：**check · 每日健康清单**
 > 方向：生活服务 / 健康管理
 > 技术栈：React Native（Web / Android / Windows）+ Go 标准库四层服务端 + 华为云 ECS / RDS / DCS Redis
-> 一句话：把饮水、服药、运动、英语做成一份真正能坚持的每日清单，并用华为云码道 CodeArts 完成从想法到云上 Demo 的闭环。
+> 一句话：把每天要做的小事拆成一条条 check，用今日勾选、日历回看和每日统计把「坚持」变得可见，并用华为云码道 CodeArts 完成从想法到云上 Demo 的闭环。
 
 ---
 
@@ -24,8 +24,8 @@
 
 ### 当前状态（务必如实阅读）
 
-- **已实现**：本地可运行的完整 App、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
-- **移动端**：x86_64 / arm64-v8a APK 已构建；x86_64 已安装到 Android 15 模拟器，验证游客主页、洞察、运动成就 nav 栏、我的、系统与云端与 250 ml 饮水记录；arm64 已安装到华为 PPA-AL20，完成华为账号授权并登录成功（服务端 `login_success`，用户 `hid36683688`）。
+- **已实现**：本地可运行的完整 App（check 最小单位、check 集与分类、今日勾选、日历回看、每日统计、AI 生成 check 集）、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
+- **移动端**：x86_64 / arm64-v8a APK 已构建；x86_64 已安装到 Android 15 模拟器，验证今日、日历、统计、我的与管理页；arm64 已安装到华为 PPA-AL20，完成华为账号授权并登录成功（服务端 `login_success`，用户 `hid36683688`）。
 - **云上待执行**：RDS / DCS 实例需要账号与代金券，仓库内提供开通与部署步骤；`/v1/health` 在未配置时返回 `not_configured`，不会伪造“已连接”。
 - **数据面**：为了无云环境也能评审，当前默认使用 `server/data/*.json` 文件存储；`server/internal/port` 已把仓储接口与实现分离，`db/schema.sql` 是迁移到 RDS 的字段基线。
 
@@ -63,7 +63,7 @@
 设计要点：
 
 - **端口 / 适配器分离**：`server/internal/port` 只定义仓储与外部能力，`adapter` 实现；换成 RDS / Redis 不改业务服务。
-- **前端 feature 化**：`app/src/features/registry.tsx` 把「清单元数据 → 今日 / 统计 / 成就面板」集中注册，新增清单不改主页与数据页。
+- **前端 feature 化**：`app/src/features/checks/` 集中实现今日、日历、统计、check 集管理与 AI 生成；check / 统计 / 日历月视图由纯模型模块承载，页面只负责渲染。
 - **设计令牌**：`app/src/ui/theme.tsx` 统一颜色、字号、圆角、阴影；页面不写死视觉值。
 - **Demo 外壳**：`app/src/app/AppFrame.tsx` 在宽屏展示「产品叙事 + 手机预览」，窄屏回落到移动端。
 
@@ -79,25 +79,24 @@
 
 推荐演示路径（3 分钟）：
 
-1. **游客进入**：打开 `?demo=guest`，展示首页环形进度、清单切换。
-2. **记录一次饮水**：点「杯 250ml」或拖动滑杆 → 「记录 250ml」，看首页数字与记录列表变化。
-3. **切换洞察**：底部「洞察」→ 查看周记 / 月记 / 季度记、达成率；在「运动 → 洞察 → 成就」用顶部 nav 栏切换步行 / 骑行 / 配速 / 距离 / 连击成就。
-4. **我的 → 系统与云端**：展示 API / RDS / Redis / 华为账号 / MaaS 状态与 CodeArts 五步闭环。
-5. **宽屏演示**：1440px 下展示左侧产品叙事 + 右侧手机实时预览，适合投屏。
+1. **游客进入**：打开 `?demo=guest`，展示今日 check 汇总、分类分组与勾选。
+2. **新建 check 集**：齿轮 →「＋ 新建 check 集」，填名称、分类、几条 check；保存后回到今日勾选。
+3. **日历回看**：底部「日历」→ 查看本月完成点阵，点昨天补记一条 check。
+4. **记录统计**：底部「统计」→ 新建「饮水 2000 ml」→ 记录今天 1500 ml，展示达标状态与 7 天趋势；说明统计不进入今日 check。
+5. **AI 生成**：登录后齿轮 →「AI 帮我生成 check 集」，输入目标 → 规划思路 + 问答 → 预览确认。
+6. **我的 → 系统与云端**：展示 API / RDS / Redis / 华为账号 / MaaS 状态与 CodeArts 五步闭环。
+7. **宽屏演示**：1440px 下展示左侧产品叙事 + 右侧手机实时预览，适合投屏。
 
 截图：
 
-- `docs/screenshots/home.png`
-- `docs/screenshots/data.png`
-- `docs/screenshots/achievements.png`
-- `docs/screenshots/profile.png`
-- `docs/screenshots/system.png`
-- `docs/screenshots/android-home.png`
-- `docs/screenshots/android-achievements.png`
-- `docs/screenshots/android-system.png`
-- `docs/screenshots/android-checklist.png`
-- `docs/screenshots/android-english.png`
+- `docs/screenshots/check-today.png`
+- `docs/screenshots/check-calendar.png`
+- `docs/screenshots/check-stats.png`
+- `docs/screenshots/check-manager.png`
+- `docs/screenshots/check-editor.png`
 - `docs/screenshots/android-login-success.png`
+- `docs/screenshots/android-profile.png`
+- `docs/screenshots/android-system.png`
 - `docs/screenshots/login.png`
 
 ---

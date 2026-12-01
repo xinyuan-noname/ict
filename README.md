@@ -11,22 +11,21 @@
 
 Android Release 已指向 `http://119.3.209.2`，当前为临时 HTTP 演示；正式版本应切换 HTTPS 域名。
 >
-> 超过、限额、单一完成、多形式 —— 一份真正能坚持的每日清单。
-
-![首页](docs/screenshots/home.png)
+> 最小单位是 check —— 清单就是一个 check 条目集合。
+> 今日勾选、日历回看、统计记录每日数值。
 
 ## 这是什么
 
-`check` 是一个跨端统一清单 App：
+`check` 是一个跨端每日 check App：
 
-- **统一清单**：取消内置清单与重复/截止区分，所有清单一律使用四种类型模板；一级分组，二级选类型。
-- **四种类型**：超过型（越高越好）/ 限额型（额度内使用）/ 单一完成型（逐项完成一次）/ 多形式完成型（多种形式分别完成）。
-- **周期与截止日期**：每个清单可选按天 / 按周 / 按月；截止日期可选，可设置、可清空。
-- **AI 规划**：输入目标后由 Ollama 生成清单草稿，先展示规划思路，再通过问答校准；每条带对象、方法、步骤与完成标准。
-- **清单管理**：顶部齿轮统一开关、打开、删除清单，添加二级清单；不再出现内置清单。
-- **今日**：汇总全部已开启清单与临时项；临时项支持设定今天做几次并按次打卡。
-- **华为日历**：把有截止日期的清单与今日临时项写进系统日历「checkism 待办」；入口在「我的 → 日历」，仅 Android 可用。
-- **洞察**：查看当前清单的统计与结构。
+- **最小单位 check**：一条 check 只记录「今天做了 / 没做」，不承载次数与金额。
+- **check 集与分类**：取消一级 / 二级清单；check 集（清单）就是一组 check，分类只负责分组；每个 check 集可开关、编辑、删除。
+- **今日**：汇总已开启 check 集的条目，勾选即写入当天；临时项只对今天生效，支持按次打卡。
+- **日历**：月视图回看每天完成了哪些 check，点条目可以补记或取消；中间 tab 从「清单」换成「日历」。
+- **统计**：新建每日达到型 / 每日限额型统计（饮水、运动、花销……），每天记录数值并对比目标；只在自己的统计里计算达标，**不计入今日 check**。
+- **AI 生成 check 集**：输入目标后由 Ollama 生成 check 草稿、规划思路与追问，确认后才保存。
+- **管理**：顶部齿轮统一管理 check 集、分类与开关，不再有「清单」页与内置清单。
+- **华为日历**：把今天未完成的临时项写进系统日历「checkism 待办」；入口在「我的 → 日历」，仅 Android 可用。
 - **积分与头像框**：签到积分、像素头像框兑换与装备。
 - **系统与云端**：实时查看 API / RDS / Redis / 华为账号 / MaaS 健康状态，以及 CodeArts 五步开发闭环。
 
@@ -95,7 +94,7 @@ cd D:\ict_build\app\android
 adb install -r .\app\build\outputs\apk\release\app-release.apk
 ```
 
-已在 Android 15 模拟器验证游客主页、洞察、运动成就 nav 栏、我的、系统与云端；完整说明见 [docs/native-build.md](docs/native-build.md)。
+已在 Android 15 模拟器验证今日、日历、统计、我的与管理页；完整说明见 [docs/native-build.md](docs/native-build.md)。
 
 ## 赛题一交付索引
 
@@ -132,12 +131,15 @@ adb install -r .\app\build\outputs\apk\release\app-release.apk
 ```text
 app/src/
   app/          应用外壳（宽屏产品叙事 + 手机预览）、导航守卫
-  features/     按业务切片：water / medication / sport / english / profile
-  features/registry.tsx  清单面板注册表（新增清单只改这里）
-  ui/           设计令牌 + 基础组件 + 成就墙 + 圆环
-  screens/      登录 / 主壳 / 数据 / 签到 / 系统与云端
+  features/checks/  今日 / 日历 / 统计 / check 集管理 / check 集编辑 / AI 生成
+  features/custom/  AI 规划展示组件（思路时间线、问答）
+  features/profile/ 我的（身体档案、华为日历、账号）
+  ui/           设计令牌 + 基础组件 + 圆环
+  model/        check 集 / 分类、打卡记录、统计、日历月视图等纯模型
+  check/        本地存储：check 集、打卡记录、统计、迁移
+  screens/      登录 / 主壳 / 签到 / 系统与云端
   api/          接口客户端（超时、错误分流、traceId）
-  check/        清单状态与本地数据
+  navigation/   底部 tab 定义
 server/
   cmd/authd     HTTP 服务
   cmd/hwsim     华为账号本地模拟器（仅开发）
@@ -150,14 +152,12 @@ deploy/         Docker / Compose / Nginx / ECS 脚本
 db/             RDS for MySQL schema 基线
 ```
 
-### 新增一个清单
+### 新增 check 与统计（不需要改代码）
 
-1. `app/src/check/checklistRegistry.ts` 登记元数据（名称、图标、单位、说明）。
-2. `app/src/features/<name>/` 实现 `Today` / `Stats` / `Achievements` 三个面板。
-3. `app/src/features/registry.tsx` 绑定面板。
-4. `app/src/navigation/shellState.ts` 的 `CATEGORY_LISTS` / `LIST_KEYS` 加入 key。
-
-主页、数据页、底部导航不需要改动。
+1. 顶部齿轮 →「＋ 新建 check 集」，填名称、选分类、逐条添加 check。
+2. 今日勾选；日历里回看或补记。
+3. 「统计」页 →「＋ 新建统计」，选每日达到型 / 每日限额型，填单位与每日目标；每天点卡片记录数值。
+4. 临时项只在今天生效，不进入 check 集；统计只在自己的页面计算达标，不进入今日 check。
 
 ### 新增一个云资源探活
 
@@ -184,27 +184,19 @@ cd ..
 npm run check:contracts
 ```
 
-当前基线：前端 120 个测试通过，Go 全包测试通过，Webpack 生产构建通过。
+当前基线：前端 180 个单元测试 + 32 个 Web 交互测试通过，Go 全包测试通过，Webpack 生产构建通过。
 
 ## 截图
 
-| 首页 | 洞察 | 运动成就 | 系统与云端 |
+| 今日 | 日历 | 统计 | 管理 |
 |---|---|---|---|
-| ![首页](docs/screenshots/home.png) | ![洞察](docs/screenshots/data.png) | ![运动成就](docs/screenshots/achievements.png) | ![系统](docs/screenshots/system.png) |
+| ![今日](docs/screenshots/check-today.png) | ![日历](docs/screenshots/check-calendar.png) | ![统计](docs/screenshots/check-stats.png) | ![管理](docs/screenshots/check-manager.png) |
 
 Android 实机/模拟器：
 
-| 游客主页 | 运动成就 nav 栏 | 系统与云端 |
+| 登录 | 我的 | 系统与云端 |
 |---|---|---|
-| ![Android 首页](docs/screenshots/android-home.png) | ![Android 成就](docs/screenshots/android-achievements.png) | ![Android 系统](docs/screenshots/android-system.png) |
-
-清单二级导航（图标 + 标题，不展开）：
-
-![清单二级导航](docs/screenshots/android-checklist.png)
-
-英语清单（28 考研 + 六级，分组成就）：
-
-![英语成就](docs/screenshots/android-english.png)
+| ![登录](docs/screenshots/android-login-success.png) | ![我的](docs/screenshots/android-profile.png) | ![系统](docs/screenshots/android-system.png) |
 
 ## 项目全景
 

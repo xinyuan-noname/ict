@@ -4,10 +4,10 @@ import { BrandMark } from '../ui/primitives';
 import { palette, radius, shadow } from '../ui/theme';
 
 const FEATURES = [
-  { icon: '📈', name: '超过型', desc: '目标越高越好，按阶段累计推进', tag: '可累计', color: '#1F9D63' },
-  { icon: '🧾', name: '限额型', desc: '在额度内使用，接近上限就停', tag: '有上限', color: '#B7791F' },
-  { icon: '✅', name: '单一完成型', desc: '把事项逐条列出，完成打勾', tag: '一次性', color: '#3B6FD4' },
-  { icon: '🔀', name: '多形式完成型', desc: '同一目标拆成多种形式分别完成', tag: '多路径', color: '#0F8B8D' }
+  { icon: '✅', name: '最小单位 check', desc: '一条 check 只记今天做了还是没做', tag: '最小', color: '#1F9D63' },
+  { icon: '🗂', name: 'check 集与分类', desc: '清单就是一组 check，分类只负责分组', tag: '无层级', color: '#3B6FD4' },
+  { icon: '🗓', name: '日历回看', desc: '按天回看完成了哪些 check，可以补记', tag: '可回看', color: '#B7791F' },
+  { icon: '📊', name: '每日统计', desc: '饮水、运动、花销单独记录每日目标', tag: '不计入今日', color: '#0F8B8D' }
 ] as const;
 
 /**
@@ -56,7 +56,7 @@ function DesktopStage({ children, height }: { children: React.ReactNode; height:
 
         <Text style={styles.headline}>把目标，{'\n'}变成每天都能{'\n'}完成的小事。</Text>
         <Text style={styles.lead}>
-          超过、限额、单一完成、多形式 —— 四种清单模板，一套管理模式。周期可按天 / 周 / 月，截止日期可选。
+          今日勾选、日历回看、统计记录每日数值 —— 一套结构，三端同步。清单就是一个 check 条目集合，分类只负责分组。
         </Text>
 
         <View style={styles.featureList}>
