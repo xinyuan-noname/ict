@@ -4,10 +4,10 @@ import { BrandMark } from '../ui/primitives';
 import { palette, radius, shadow } from '../ui/theme';
 
 const FEATURES = [
-  { icon: '✅', name: '最小单位 check', desc: '一条 check 只记今天做了还是没做', tag: '最小', color: '#1F9D63' },
-  { icon: '🗂', name: 'check 集与分类', desc: '清单就是一组 check，分类只负责分组', tag: '无层级', color: '#3B6FD4' },
-  { icon: '🗓', name: '日历回看', desc: '按天回看完成了哪些 check，可以补记', tag: '可回看', color: '#B7791F' },
-  { icon: '📊', name: '每日统计', desc: '饮水、运动、花销单独记录每日目标', tag: '不计入今日', color: '#0F8B8D' }
+  { icon: '✅', name: '一次性条目', desc: '一条目一件事，完成一次即结束', tag: '可完成', color: '#1F9D63' },
+  { icon: '🧩', name: '清单集拆分', desc: '12 章复习拆成笔记 / 例题 / 错题', tag: '可拆分', color: '#3B6FD4' },
+  { icon: '🗓', name: '日历回看', desc: '按计划日与完成日回看条目', tag: '可回看', color: '#B7791F' },
+  { icon: '📊', name: '统计目标', desc: '身高体重饮水运动，日 / 周 / 季目标', tag: '进待办', color: '#0F8B8D' }
 ] as const;
 
 /**
@@ -56,7 +56,7 @@ function DesktopStage({ children, height }: { children: React.ReactNode; height:
 
         <Text style={styles.headline}>把目标，{'\n'}变成每天都能{'\n'}完成的小事。</Text>
         <Text style={styles.lead}>
-          今日勾选、日历回看、统计记录每日数值 —— 一套结构，三端同步。清单就是一个 check 条目集合，分类只负责分组。
+          条目、清单集、日历、统计 —— 一套结构，三端同步。大目标拆成一次性条目，统计目标变成待办提醒。
         </Text>
 
         <View style={styles.featureList}>

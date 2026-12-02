@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
-  activeStreak,
-  enabledSets,
-  monthDoneByDay,
-  setsDayTotals,
-  visibleGroups,
-  type CheckLogs,
-  type CheckUnits
-} from '../../model/checkUnit';
+  categoryById,
+  completedOn,
+  completionStreak,
+  monthCompletedByDay,
+  plannedOn,
+  setById,
+  type Item,
+  type ItemCategory,
+  type ItemSet,
+  type ItemsState
+} from '../../model/item';
 import {
   MONTH_WEEKDAYS,
   dayLabel,
@@ -19,7 +22,7 @@ import {
   shiftMonth,
   weekdayLabel
 } from '../../model/calendarMonth';
-import { CheckSetCard } from './checkUi';
+import { ItemRow } from '../items/itemUi';
 import {
   AppButton,
   IconBadge,
@@ -33,22 +36,20 @@ import {
 import { palette, radius, space, useTheme } from '../../ui/theme';
 
 export interface CalendarPageProps {
-  units: CheckUnits;
-  logs: CheckLogs;
+  state: ItemsState;
   today: string;
-  onToggleCheck: (checkId: string, day: string) => void;
-  onOpenManager: () => void;
-  onCreateSet: () => void;
+  onToggleItem: (itemId: string, day: string) => void;
+  onOpenItem: (itemId: string) => void;
+  onCreateItem: () => void;
 }
 
-/** 日历：月视图观察每天做了哪些 check，并支持补记。 */
+/** 日历：按天回看完成的条目，也可以给计划日的条目补完成。 */
 export function CalendarPage({
-  units,
-  logs,
+  state,
   today,
-  onToggleCheck,
-  onOpenManager,
-  onCreateSet
+  onToggleItem,
+  onOpenItem,
+  onCreateItem
 }: CalendarPageProps): React.JSX.Element {
   const { feature } = useTheme();
   const accent = feature.custom.main;
@@ -57,7 +58,10 @@ export function CalendarPage({
   const [selectedDay, setSelectedDay] = useState<string>(today);
 
   const cells = useMemo(() => monthCells(month), [month]);
-  const doneByDay = useMemo(() => monthDoneByDay(units, logs, month), [units, logs, month]);
+  const doneByDay = useMemo(
+    () => monthCompletedByDay(state.items, month),
+    [state.items, month]
+  );
   const weeks = useMemo(() => {
     const rows: (typeof cells)[] = [];
     for (let index = 0; index < cells.length; index += 7) {
@@ -66,32 +70,42 @@ export function CalendarPage({
     return rows;
   }, [cells]);
 
-  const visibleSets = enabledSets(units);
   const monthTotal = Object.values(doneByDay).reduce((sum, value) => sum + value, 0);
   const activeDays = Object.values(doneByDay).filter((value) => value > 0).length;
-  const streak = activeStreak(units, logs, today);
+  const streak = completionStreak(state.items, today);
   const currentMonth = monthOf(today);
   const canGoNext = month < currentMonth;
-
-  const dayTotals = setsDayTotals(visibleSets, logs, selectedDay);
-  const dayGroups = visibleGroups(units);
   const selectedFuture = isFutureDay(selectedDay, today);
+  const completed = completedOn(state.items, selectedDay);
+  const planned = plannedOn(state.items, selectedDay);
 
-  const goMonth = (delta: number): void => {
-    setMonth((prev) => shiftMonth(prev, delta));
-  };
+  const categoryOf = (item: Item): ItemCategory[] =>
+    item.categoryIds.flatMap((id) => {
+      const category = categoryById(state, id);
+      return category ? [category] : [];
+    });
+  const setOf = (item: Item): ItemSet | undefined =>
+    item.setId ? setById(state, item.setId) : undefined;
 
-  const goToday = (): void => {
-    setMonth(currentMonth);
-    setSelectedDay(today);
-  };
-
-  const selectDay = (day: string, inMonth: boolean): void => {
-    setSelectedDay(day);
-    if (!inMonth) {
-      setMonth(monthOf(day));
-    }
-  };
+  const renderItems = (items: Item[], allowToggle = true): React.JSX.Element => (
+    <Surface padding={0} style={{ overflow: 'hidden' }}>
+      {items.map((item, index) => (
+        <ItemRow
+          key={item.id}
+          item={item}
+          categories={categoryOf(item)}
+          {...(setOf(item) ? { set: setOf(item) } : {})}
+          onToggle={() => {
+            if (allowToggle) {
+              onToggleItem(item.id, selectedDay);
+            }
+          }}
+          onOpen={() => onOpenItem(item.id)}
+          last={index === items.length - 1}
+        />
+      ))}
+    </Surface>
+  );
 
   return (
     <PageScroll>
@@ -100,7 +114,7 @@ export function CalendarPage({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="上个月"
-            onPress={() => goMonth(-1)}
+            onPress={() => setMonth((prev) => shiftMonth(prev, -1))}
             hitSlop={8}
             style={({ pressed }) => [styles.monthArrow, pressed && { opacity: 0.6 }]}
           >
@@ -118,7 +132,7 @@ export function CalendarPage({
             accessibilityRole="button"
             accessibilityLabel="下个月"
             disabled={!canGoNext}
-            onPress={() => goMonth(1)}
+            onPress={() => setMonth((prev) => shiftMonth(prev, 1))}
             hitSlop={8}
             style={({ pressed }) => [
               styles.monthArrow,
@@ -153,9 +167,14 @@ export function CalendarPage({
                   <Pressable
                     key={cell.day}
                     accessibilityRole="button"
-                    accessibilityLabel={`${cell.day}，完成 ${done} 条 check`}
+                    accessibilityLabel={`${cell.day}，完成 ${done} 条条目`}
                     accessibilityState={{ selected }}
-                    onPress={() => selectDay(cell.day, cell.inMonth)}
+                    onPress={() => {
+                      setSelectedDay(cell.day);
+                      if (!cell.inMonth) {
+                        setMonth(monthOf(cell.day));
+                      }
+                    }}
                     style={({ pressed }) => [
                       styles.cell,
                       selected && { backgroundColor: accent },
@@ -208,7 +227,7 @@ export function CalendarPage({
         <View style={styles.monthStats}>
           <StatTile value={monthTotal} label="本月完成" accent={deep} />
           <StatTile value={activeDays} unit="天" label="活跃天数" accent={deep} />
-          <StatTile value={streak} unit="天" label="连续打卡" accent={deep} />
+          <StatTile value={streak} unit="天" label="连续完成" accent={deep} />
         </View>
         {month !== currentMonth ? (
           <View style={styles.todayRow}>
@@ -217,7 +236,10 @@ export function CalendarPage({
               variant="soft"
               accent={accent}
               size="sm"
-              onPress={goToday}
+              onPress={() => {
+                setMonth(currentMonth);
+                setSelectedDay(today);
+              }}
             />
           </View>
         ) : null}
@@ -227,86 +249,86 @@ export function CalendarPage({
         title={`${dayLabel(selectedDay)} · ${weekdayLabel(selectedDay)}`}
         caption={
           selectedFuture
-            ? '未来日期还不能打 check'
-            : `${dayTotals.done}/${dayTotals.total} 条完成 · 点条目可补记或取消`
+            ? '未来日期：可以看计划，完成后回到当天再勾'
+            : `完成 ${completed.length} 条${planned.length > 0 ? ` · 计划 ${planned.length} 条` : ''}`
         }
         actionLabel={selectedDay === today ? undefined : '回到今天'}
-        onAction={selectedDay === today ? undefined : goToday}
+        onAction={
+          selectedDay === today
+            ? undefined
+            : () => {
+                setMonth(currentMonth);
+                setSelectedDay(today);
+              }
+        }
         accent={accent}
         style={{ marginTop: 22 }}
       />
 
-      {selectedFuture ? (
-        <Surface tone="soft" style={styles.futureCard}>
-          <IconBadge icon="🗓" accent={palette.faint} size={44} />
-          <UIText variant="small" tone="muted" align="center" style={{ marginTop: 10, lineHeight: 19 }}>
-            这一天还没到。{'\n'}到当天再回来勾选 check。
-          </UIText>
-        </Surface>
-      ) : dayGroups.length === 0 ? (
+      {state.items.length === 0 ? (
         <Surface tone="soft" style={styles.emptyCard}>
-          <IconBadge icon="✨" accent={accent} size={48} />
+          <IconBadge icon="🗓" accent={accent} size={48} />
           <UIText variant="h2" style={{ marginTop: 12 }}>
-            还没有 check 集
+            还没有条目
           </UIText>
           <UIText variant="small" tone="muted" align="center" style={{ marginTop: 5, lineHeight: 19 }}>
-            新建 check 集后，每天的完成情况会出现在日历里。
+            新建条目并设置计划日，或完成后回到这里回看。
           </UIText>
           <AppButton
-            label="＋ 新建 check 集"
+            label="＋ 新建条目"
             accent={accent}
-            onPress={onCreateSet}
+            onPress={onCreateItem}
             fullWidth
             style={{ marginTop: 14 }}
           />
         </Surface>
       ) : (
         <>
-          <View style={{ marginBottom: 10 }}>
+          <View style={{ marginBottom: 12 }}>
             <ProgressBar
-              ratio={dayTotals.total > 0 ? dayTotals.done / dayTotals.total : 0}
+              ratio={
+                completed.length + planned.length > 0
+                  ? completed.length / (completed.length + planned.length)
+                  : 0
+              }
               color={accent}
               height={5}
             />
           </View>
-          {dayGroups.map((group) => (
-            <View key={group.category.id}>
-              {dayGroups.length > 1 ? (
-                <View style={styles.groupHead}>
-                  <UIText variant="caption" color={accent} style={styles.groupName}>
-                    {group.category.icon} {group.category.name}
-                  </UIText>
-                  <UIText variant="caption" tone="faint">
-                    {group.sets.length} 个 check 集
-                  </UIText>
-                </View>
-              ) : null}
-              {group.sets.map((set) => (
-                <CheckSetCard
-                  key={set.id}
-                  set={set}
-                  logs={logs}
-                  day={selectedDay}
-                  accent={accent}
-                  onToggle={(checkId) => onToggleCheck(checkId, selectedDay)}
-                />
-              ))}
-            </View>
-          ))}
-          <AppButton
-            label="管理 check 集"
-            variant="ghost"
-            accent={accent}
-            onPress={onOpenManager}
-            fullWidth
-            style={{ marginTop: 4 }}
-          />
+
+          {completed.length > 0 ? (
+            <>
+              <UIText variant="caption" color={palette.success} style={styles.groupTitle}>
+                ✓ 这天完成
+              </UIText>
+              {renderItems(completed)}
+            </>
+          ) : null}
+
+          {planned.length > 0 ? (
+            <>
+              <UIText variant="caption" color={accent} style={[styles.groupTitle, { marginTop: 16 }]}>
+                计划条目
+              </UIText>
+              {renderItems(planned, !selectedFuture)}
+            </>
+          ) : null}
+
+          {completed.length === 0 && planned.length === 0 ? (
+            <Surface tone="soft" style={styles.emptyDay}>
+              <UIText variant="small" tone="muted" align="center">
+                这天没有完成记录，也没有计划条目。
+              </UIText>
+            </Surface>
+          ) : null}
+
+          <UIText variant="caption" tone="faint" align="center" style={styles.footerHint}>
+            {selectedFuture
+              ? '未来日期不能打卡；到当天再回来勾选。'
+              : '点圆圈可以补记或取消完成；条目完成后会记录在这天。'}
+          </UIText>
         </>
       )}
-
-      <UIText variant="caption" tone="faint" align="center" style={styles.footerHint}>
-        日历只记录 check；饮水、运动、花销这类数值在「统计」页记录。
-      </UIText>
     </PageScroll>
   );
 }
@@ -355,16 +377,8 @@ const styles = StyleSheet.create({
     borderTopColor: palette.line
   },
   todayRow: { alignItems: 'center', paddingBottom: 14 },
-  groupHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-    marginBottom: 7,
-    marginTop: 2
-  },
-  groupName: { fontWeight: '800' },
-  futureCard: { alignItems: 'center', paddingVertical: 26 },
+  groupTitle: { fontWeight: '800', marginBottom: 7 },
   emptyCard: { alignItems: 'center', paddingVertical: 26 },
+  emptyDay: { alignItems: 'center', paddingVertical: 20 },
   footerHint: { marginTop: 18, marginBottom: 4, lineHeight: 17 }
 });

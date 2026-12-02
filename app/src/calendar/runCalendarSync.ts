@@ -1,5 +1,4 @@
-import { loadTempTasks } from '../check/tempTaskStore';
-import { businessToday } from '../model/waterGoal';
+import { loadItemsState } from '../check/itemStore';
 import {
   isCalendarSyncSupported,
   requestCalendarPermission,
@@ -15,8 +14,8 @@ export type CalendarSyncOutcome =
   | { status: 'failed'; message: string };
 
 /**
- * 把本地待办对账进系统日历。
- * 幂等：同一份数据重复执行只会产生 0/0/0；删除的待办会同步从日历移除。
+ * 把有日期的未完成条目对账进系统日历。
+ * 幂等：同一份数据重复执行只会产生 0/0/0；删除的条目会同步从日历移除。
  */
 export async function runCalendarSync(
   options: { force?: boolean } = {}
@@ -33,9 +32,8 @@ export async function runCalendarSync(
     return { status: 'denied' };
   }
   try {
-    const tempTasks = await loadTempTasks();
-    // check 是每日行为，不再产生截止日期事件；日历只同步今天未完成的临时项。
-    const events = buildCalendarEvents([], tempTasks, businessToday());
+    const itemsState = await loadItemsState();
+    const events = buildCalendarEvents(itemsState.items);
     const summary = await syncCalendarEvents(events);
     const at = new Date().toISOString();
     await saveCalendarSyncState({

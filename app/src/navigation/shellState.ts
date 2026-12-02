@@ -1,7 +1,6 @@
-// 导航：今日 / 日历 / 统计 / 我的。
-// 「清单」不再是独立 tab：check 集在今日与日历里直接展示，管理入口放在页头。
+// 导航：条目 / 日历 / 清单集 / 统计 / 我的。
 
-export type Tab = 'today' | 'calendar' | 'stats' | 'profile';
+export type Tab = 'items' | 'calendar' | 'sets' | 'stats' | 'profile';
 
 export interface TabMeta {
   key: Tab;
@@ -10,18 +9,19 @@ export interface TabMeta {
 }
 
 export const TABS: readonly TabMeta[] = [
-  { key: 'today', label: '今日', glyph: '☀' },
+  { key: 'items', label: '条目', glyph: '☑' },
   { key: 'calendar', label: '日历', glyph: '▦' },
+  { key: 'sets', label: '清单集', glyph: '☰' },
   { key: 'stats', label: '统计', glyph: '▤' },
   { key: 'profile', label: '我的', glyph: '◉' }
 ];
 
-export const INITIAL_TAB: Tab = 'today';
+export const INITIAL_TAB: Tab = 'items';
 
 export function tabLabel(tab: Tab): string {
-  return TABS.find((item) => item.key === tab)?.label ?? '今日';
+  return TABS.find((item) => item.key === tab)?.label ?? '条目';
 }
 
 export function tabGlyph(tab: Tab): string {
-  return TABS.find((item) => item.key === tab)?.glyph ?? '☀';
+  return TABS.find((item) => item.key === tab)?.glyph ?? '☑';
 }

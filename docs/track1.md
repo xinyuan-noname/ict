@@ -3,7 +3,7 @@
 > 作品：**check · 每日健康清单**
 > 方向：生活服务 / 健康管理
 > 技术栈：React Native（Web / Android / Windows）+ Go 标准库四层服务端 + 华为云 ECS / RDS / DCS Redis
-> 一句话：把每天要做的小事拆成一条条 check，用今日勾选、日历回看和每日统计把「坚持」变得可见，并用华为云码道 CodeArts 完成从想法到云上 Demo 的闭环。
+> 一句话：把大目标拆成一条条一次性条目，用清单集、日历和统计把「完成」变得可见，并用华为云码道 CodeArts 完成从想法到云上 Demo 的闭环。
 
 ---
 
@@ -24,8 +24,8 @@
 
 ### 当前状态（务必如实阅读）
 
-- **已实现**：本地可运行的完整 App（check 最小单位、check 集与分类、今日勾选、日历回看、每日统计、AI 生成 check 集）、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
-- **移动端**：x86_64 / arm64-v8a APK 已构建；x86_64 已安装到 Android 15 模拟器，验证今日、日历、统计、我的与管理页；arm64 已安装到华为 PPA-AL20，完成华为账号授权并登录成功（服务端 `login_success`，用户 `hid36683688`）。
+- **已实现**：本地可运行的完整 App（一次性条目、多类别筛选、清单集拆分、日历回看、默认统计与日/周/季目标、AI 生成清单集）、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
+- **移动端**：x86_64 / arm64-v8a APK 已构建；x86_64 已安装到 Android 15 模拟器，验证条目、日历、清单集、统计、我的与类别管理；arm64 已安装到华为 PPA-AL20，完成华为账号授权并登录成功（服务端 `login_success`，用户 `hid36683688`）。
 - **云上待执行**：RDS / DCS 实例需要账号与代金券，仓库内提供开通与部署步骤；`/v1/health` 在未配置时返回 `not_configured`，不会伪造“已连接”。
 - **数据面**：为了无云环境也能评审，当前默认使用 `server/data/*.json` 文件存储；`server/internal/port` 已把仓储接口与实现分离，`db/schema.sql` 是迁移到 RDS 的字段基线。
 
@@ -63,7 +63,7 @@
 设计要点：
 
 - **端口 / 适配器分离**：`server/internal/port` 只定义仓储与外部能力，`adapter` 实现；换成 RDS / Redis 不改业务服务。
-- **前端 feature 化**：`app/src/features/checks/` 集中实现今日、日历、统计、check 集管理与 AI 生成；check / 统计 / 日历月视图由纯模型模块承载，页面只负责渲染。
+- **前端 feature 化**：`app/src/features/items|sets|calendar|stats/` 分别实现条目、清单集、日历与统计；条目 / 清单集 / 统计 / 日历月视图由纯模型承载，页面只负责渲染。
 - **设计令牌**：`app/src/ui/theme.tsx` 统一颜色、字号、圆角、阴影；页面不写死视觉值。
 - **Demo 外壳**：`app/src/app/AppFrame.tsx` 在宽屏展示「产品叙事 + 手机预览」，窄屏回落到移动端。
 
@@ -79,21 +79,24 @@
 
 推荐演示路径（3 分钟）：
 
-1. **游客进入**：打开 `?demo=guest`，展示今日 check 汇总、分类分组与勾选。
-2. **新建 check 集**：齿轮 →「＋ 新建 check 集」，填名称、分类、几条 check；保存后回到今日勾选。
-3. **日历回看**：底部「日历」→ 查看本月完成点阵，点昨天补记一条 check。
-4. **记录统计**：底部「统计」→ 新建「饮水 2000 ml」→ 记录今天 1500 ml，展示达标状态与 7 天趋势；说明统计不进入今日 check。
-5. **AI 生成**：登录后齿轮 →「AI 帮我生成 check 集」，输入目标 → 规划思路 + 问答 → 预览确认。
-6. **我的 → 系统与云端**：展示 API / RDS / Redis / 华为账号 / MaaS 状态与 CodeArts 五步闭环。
-7. **宽屏演示**：1440px 下展示左侧产品叙事 + 右侧手机实时预览，适合投屏。
+1. **游客进入**：打开 `?demo=guest`，展示条目汇总、类别筛选与勾选。
+2. **新建条目**：「＋ 新建条目」，填标题、选多个类别、可选计划日；完成后在日历可见。
+3. **清单集拆分**：底部「清单集」→ 新建「专业课 12 章复习」→「按章节批量生成」12 章 × 笔记/例题/错题 = 36 条。
+4. **日历回看**：底部「日历」→ 查看本月完成点阵，点昨天补记一条。
+5. **统计目标**：底部「统计」→ 给饮水设「每天 2000 ml」→ 记录今天 1500 ml → 回条目页看「统计提醒」。
+6. **AI 生成**：登录后「清单集」→「AI 帮我拆分清单集」→ 规划思路 + 问答 → 预览确认。
+7. **我的 → 系统与云端**：展示 API / RDS / Redis / 华为账号 / MaaS 状态与 CodeArts 五步闭环。
+8. **宽屏演示**：1440px 下展示左侧产品叙事 + 右侧手机实时预览，适合投屏。
 
 截图：
 
-- `docs/screenshots/check-today.png`
+- `docs/screenshots/check-items.png`
 - `docs/screenshots/check-calendar.png`
+- `docs/screenshots/check-sets.png`
+- `docs/screenshots/check-set-detail.png`
 - `docs/screenshots/check-stats.png`
-- `docs/screenshots/check-manager.png`
-- `docs/screenshots/check-editor.png`
+- `docs/screenshots/check-goal-sheet.png`
+- `docs/screenshots/check-categories.png`
 - `docs/screenshots/android-login-success.png`
 - `docs/screenshots/android-profile.png`
 - `docs/screenshots/android-system.png`

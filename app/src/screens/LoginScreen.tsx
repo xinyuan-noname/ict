@@ -27,10 +27,10 @@ export interface LoginScreenProps {
 }
 
 const FEATURES = [
-  { icon: '✅', name: '今日 check', hint: '勾选就好', color: '#1F9D63' },
-  { icon: '🗓', name: '日历回看', hint: '每天做了什么', color: '#B7791F' },
-  { icon: '📊', name: '每日统计', hint: '饮水运动花销', color: '#0F8B8D' },
-  { icon: '✨', name: 'AI 拆分', hint: '目标变 check', color: '#6C5CE7' }
+  { icon: '✅', name: '一次性条目', hint: '完成就结束', color: '#1F9D63' },
+  { icon: '🧩', name: '清单集', hint: '拆分大目标', color: '#3B6FD4' },
+  { icon: '🗓', name: '日历回看', hint: '计划与完成', color: '#B7791F' },
+  { icon: '📊', name: '统计目标', hint: '日周季目标', color: '#0F8B8D' }
 ];
 
 export function LoginScreen({
@@ -70,7 +70,7 @@ export function LoginScreen({
               check
             </UIText>
             <UIText variant="caption" tone="muted">
-              每日 check · 日历 · 统计
+              条目 · 清单集 · 日历 · 统计
             </UIText>
           </View>
         </View>
@@ -81,7 +81,7 @@ export function LoginScreen({
             今天，也从{'\n'}一件小事开始。
           </UIText>
           <UIText variant="body" tone="muted" style={styles.heroText}>
-            把每天要做的小事拆成一条条 check，勾选、回看、记录；越轻，越容易坚持。
+            把要做的事拆成一条条一次性条目，归入清单集；日历回看，统计记录每日数值。
           </UIText>
         </View>
 

@@ -8,19 +8,18 @@ import {
 } from '../../api/customPlanApi';
 import type { CustomPlan } from '../../model/customPlan';
 import {
-  CHECK_SET_NAME_MAX,
-  CHECK_TITLE_MAX,
-  createCheck,
-  createCheckSet,
-  type Check,
-  type CheckSet,
-  type CheckUnits
-} from '../../model/checkUnit';
+  ITEM_TITLE_MAX,
+  SET_NAME_MAX,
+  createItem,
+  createItemSet,
+  type Item,
+  type ItemSet
+} from '../../model/item';
+import { buildItemReasoning, planToItemTitles } from '../items/aiDraft';
+import { FieldLabel } from '../items/itemUi';
 import { buildFallbackQuestions } from '../custom/planGuidance';
 import { PlanQa } from '../custom/PlanQa';
 import { PlanThinking } from '../custom/PlanThinking';
-import { CategoryChips, FieldLabel } from './checkUi';
-import { buildCheckReasoning, planToChecks } from './aiDraft';
 import { AppButton, IconBadge, PageScroll, Surface, UIText } from '../../ui/primitives';
 import { palette, radius, space, useTheme } from '../../ui/theme';
 
@@ -31,41 +30,41 @@ const THINKING_STEPS: PlanReasoningStep[] = [
   {
     key: 'goal',
     title: '理解目标',
-    detail: '读取你想坚持的事，先确认它适合拆成每天勾选的 check。'
+    detail: '读取你要完成的项目，确认它可以拆成一次性条目。'
   },
   {
-    key: 'checks',
-    title: '拆成 check',
-    detail: '把目标拆成 2–4 条每天都能完成的小动作，每条只记「做了 / 没做」。'
+    key: 'items',
+    title: '拆成条目',
+    detail: '把项目拆成 3–8 条可以一次完成的小条目。'
   },
   {
     key: 'scope',
     title: '控制数量',
-    detail: '去掉重复和不可量化的大目标，避免一天列太多做不完。'
+    detail: '去掉重复和过大的条目，保证每条都有明确完成标准。'
   },
   {
     key: 'check',
     title: '可执行性检查',
-    detail: '确认每条 check 当天能完成，不需要额外记录数值。'
+    detail: '确认每条都能一次完成，需要每日数值的目标留给统计。'
   }
 ];
 
 const NEED_PRESETS: { label: string; need: string }[] = [
   {
-    label: '早起',
-    need: '我想养成早起的习惯：每天 7 点前起床、拉伸一下、吃早餐，帮我拆成每天能勾掉的 check。'
+    label: '12 章复习',
+    need: '我要复习专业课 12 章，每章要做笔记、例题和错题整理，帮我拆成一条条可以完成的条目。'
   },
   {
-    label: '英语',
-    need: '我想每天学英语：背单词、听 10 分钟听力、读一段文章，帮我拆成每天能勾掉的 check。'
+    label: '课程项目',
+    need: '我要完成一个课程项目，需要做需求、设计、开发、测试和演示，帮我拆成可以完成的条目。'
   },
   {
-    label: '阅读',
-    need: '我想养成每天阅读的习惯，读一点并写一句笔记，帮我拆成每天能勾掉的 check。'
+    label: '毕业论文',
+    need: '我要写毕业论文，需要选题、文献综述、开题、初稿、修改和答辩，帮我拆成条目。'
   },
   {
-    label: '工作节奏',
-    need: '我想改善每天的工作节奏：早上列 3 件事、中午复盘一次、晚上写总结，帮我拆成每天能勾掉的 check。'
+    label: '搬家',
+    need: '我要搬家，需要整理物品、打包、预约搬家、清洁和入住，帮我拆成条目。'
   }
 ];
 
@@ -80,30 +79,22 @@ async function waitForThinking(startedAt: number): Promise<void> {
   }
 }
 
-function draftNameOf(plan: CustomPlan): string {
-  return (plan.title?.trim() || 'AI check 集').slice(0, CHECK_SET_NAME_MAX);
-}
-
-export interface AiCheckSetPanelProps {
-  units: CheckUnits;
-  defaultCategoryId?: string;
+export interface AiSetPanelProps {
   authToken?: string;
   isGuest: boolean;
   onNeedLogin: () => void;
-  onCreate: (set: CheckSet) => void;
   onCancel: () => void;
+  onCreate: (set: ItemSet, items: Item[]) => void;
 }
 
-/** AI 生成 check 集：先生成草稿与规划思路，确认后才保存。 */
-export function AiCheckSetPanel({
-  units,
-  defaultCategoryId,
+/** AI 生成清单集：先生成条目草稿与规划思路，确认后才保存。 */
+export function AiSetPanel({
   authToken,
   isGuest,
   onNeedLogin,
-  onCreate,
-  onCancel
-}: AiCheckSetPanelProps): React.JSX.Element {
+  onCancel,
+  onCreate
+}: AiSetPanelProps): React.JSX.Element {
   const { feature } = useTheme();
   const accent = feature.custom.main;
   const deep = feature.custom.deep;
@@ -117,12 +108,9 @@ export function AiCheckSetPanel({
   const [questions, setQuestions] = useState<PlanQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [applied, setApplied] = useState(false);
-  const [draftName, setDraftName] = useState('');
-  const [draftChecks, setDraftChecks] = useState<Check[]>([]);
-  const [draftTitle, setDraftTitle] = useState('');
-  const [categoryId, setCategoryId] = useState(
-    defaultCategoryId ?? units.categories[0]?.id ?? ''
-  );
+  const [setName, setSetName] = useState('');
+  const [titles, setTitles] = useState<string[]>([]);
+  const [titleDraft, setTitleDraft] = useState('');
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
@@ -136,24 +124,23 @@ export function AiCheckSetPanel({
     return () => timers.forEach((timer) => clearTimeout(timer));
   }, [busy]);
 
-  const applyResult = (nextPlan: CustomPlan, nextNeed: string): void => {
-    const checks = planToChecks(nextPlan);
+  const applyPlan = (nextPlan: CustomPlan, nextNeed: string): void => {
     setPlan(nextPlan);
-    setDraftName(draftNameOf(nextPlan));
-    setDraftChecks(checks);
-    setReasoning(buildCheckReasoning(nextPlan, nextNeed));
+    setSetName((nextPlan.title?.trim() || 'AI 清单集').slice(0, SET_NAME_MAX));
+    setTitles(planToItemTitles(nextPlan));
+    setReasoning(buildItemReasoning(nextPlan, nextNeed));
     setQuestions(buildFallbackQuestions(nextPlan.skills[0]?.name));
     setAnswers({});
     setApplied(false);
-    if (checks.length === 0) {
-      setError('AI 没有给出可用的 check，换一种描述再试一次。');
+    if (planToItemTitles(nextPlan).length === 0) {
+      setError('AI 没有给出可用的条目，换一种描述再试一次。');
     }
   };
 
   const generate = async (): Promise<void> => {
     const text = need.trim();
     if (!text) {
-      setError('先说说你想养成什么习惯');
+      setError('先说说你要完成什么');
       return;
     }
     if (isGuest || !authToken) {
@@ -167,7 +154,7 @@ export function AiCheckSetPanel({
     try {
       const result = await API.generate(authToken, text, { scope: 'root', period: 'day' });
       await waitForThinking(startedAt);
-      applyResult(result.plan, text);
+      applyPlan(result.plan, text);
       if (result.questions.length > 0) {
         setQuestions(result.questions);
       }
@@ -203,9 +190,9 @@ export function AiCheckSetPanel({
       });
       await waitForThinking(startedAt);
       setPlan(result.plan);
-      setDraftName(draftNameOf(result.plan));
-      setDraftChecks(planToChecks(result.plan));
-      setReasoning(buildCheckReasoning(result.plan, need, answerList));
+      setSetName((result.plan.title?.trim() || setName || 'AI 清单集').slice(0, SET_NAME_MAX));
+      setTitles(planToItemTitles(result.plan));
+      setReasoning(buildItemReasoning(result.plan, need, answerList));
       setQuestions(result.questions.length > 0 ? result.questions : questions);
       setApplied(true);
     } catch (err) {
@@ -215,43 +202,39 @@ export function AiCheckSetPanel({
     }
   };
 
-  const addDraftCheck = (): void => {
-    const title = draftTitle.trim().slice(0, CHECK_TITLE_MAX);
+  const addTitle = (): void => {
+    const title = titleDraft.trim().slice(0, ITEM_TITLE_MAX);
     if (!title) {
       return;
     }
-    if (draftChecks.some((check) => check.title === title)) {
-      setError('这条 check 已经在草稿里了');
+    if (titles.includes(title)) {
+      setError('这条条目已经在草稿里了');
       return;
     }
-    setDraftChecks((prev) => [...prev, createCheck(title, '✅')]);
-    setDraftTitle('');
+    setTitles((prev) => [...prev, title]);
+    setTitleDraft('');
     setError('');
   };
 
   const confirmCreate = (): void => {
-    const name = draftName.trim().slice(0, CHECK_SET_NAME_MAX);
+    const name = setName.trim().slice(0, SET_NAME_MAX);
     if (!name) {
-      setError('给这个 check 集起个名字');
+      setError('给这个清单集起个名字');
       return;
     }
-    const checks = draftChecks.filter((check) => check.title.trim());
-    if (checks.length === 0) {
-      setError('至少保留一条 check');
-      return;
-    }
-    if (!categoryId) {
-      setError('先选择一个分类');
+    const validTitles = titles.filter((title) => title.trim());
+    if (validTitles.length === 0) {
+      setError('至少保留一条条目');
       return;
     }
     setCreating(true);
+    const set = createItemSet({
+      name,
+      icon: plan?.icon && plan.icon !== '🎯' ? plan.icon : '✨'
+    });
     onCreate(
-      createCheckSet({
-        name,
-        icon: plan?.icon && plan.icon !== '✨' ? plan.icon : '✨',
-        categoryId,
-        checks
-      })
+      set,
+      validTitles.map((title) => createItem({ title, setId: set.id }))
     );
   };
 
@@ -261,8 +244,8 @@ export function AiCheckSetPanel({
     setQuestions([]);
     setAnswers({});
     setApplied(false);
-    setDraftChecks([]);
-    setDraftTitle('');
+    setTitles([]);
+    setTitleDraft('');
     setError('');
   };
 
@@ -279,7 +262,7 @@ export function AiCheckSetPanel({
         </UIText>
       </Pressable>
       <UIText variant="title" style={{ flex: 1, textAlign: 'center' }}>
-        AI 生成 check 集
+        AI 生成清单集
       </UIText>
       <View style={{ width: 46 }} />
     </View>
@@ -295,7 +278,7 @@ export function AiCheckSetPanel({
             AI 生成需要登录
           </UIText>
           <UIText variant="small" tone="muted" align="center" style={{ marginTop: 5, lineHeight: 19 }}>
-            登录后可以让 AI 把目标拆成 check 集；{'\n'}游客也可以手动创建 check 集。
+            登录后可以让 AI 把项目拆成清单集；游客也可以手动创建。
           </UIText>
           <AppButton
             label="去登录"
@@ -324,9 +307,9 @@ export function AiCheckSetPanel({
       {!plan ? (
         <>
           <Surface>
-            <UIText variant="bodyStrong">描述你想坚持的事</UIText>
+            <UIText variant="bodyStrong">描述要完成的项目</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 4, lineHeight: 17 }}>
-              AI 会把它拆成一组每天能勾掉的 check，并给出规划思路和追问。
+              AI 会把项目拆成一条条可以一次完成的条目，并生成一个清单集。
             </UIText>
             <TextInput
               value={need}
@@ -336,7 +319,7 @@ export function AiCheckSetPanel({
                   setError('');
                 }
               }}
-              placeholder="例如：我想每天学英语，背单词、听听力、读文章……"
+              placeholder="例如：复习 12 章，每章做笔记、例题和错题……"
               placeholderTextColor={palette.faint}
               multiline
               maxLength={200}
@@ -360,7 +343,7 @@ export function AiCheckSetPanel({
               ))}
             </View>
             <AppButton
-              label="让 AI 拆成 check 集"
+              label="让 AI 拆成清单集"
               accent={accent}
               fullWidth
               loading={busy}
@@ -376,8 +359,8 @@ export function AiCheckSetPanel({
                 accent={accent}
                 loading
                 activeIndex={thinkingIndex}
-                title="AI 正在拆这份 check 集"
-                subtitle="理解目标 → 拆成 check → 控制数量 → 可执行性检查"
+                title="AI 正在拆这个项目"
+                subtitle="理解目标 → 拆成条目 → 控制数量 → 可执行性检查"
               />
             </View>
           ) : null}
@@ -393,48 +376,36 @@ export function AiCheckSetPanel({
           <PlanThinking
             steps={reasoning}
             accent={accent}
-            title="AI 的 check 集思路"
+            title="AI 的清单集思路"
             subtitle="这是可复核的规划步骤，不是模型的隐藏思考"
           />
 
           <Surface style={{ marginTop: 14 }}>
-            <FieldLabel label="check 集名称" hint={`${CHECK_SET_NAME_MAX} 字以内`} />
+            <FieldLabel label="清单集名称" hint={`${SET_NAME_MAX} 字以内`} />
             <TextInput
-              value={draftName}
+              value={setName}
               onChangeText={(next) => {
-                setDraftName(next);
+                setSetName(next);
                 if (error) {
                   setError('');
                 }
               }}
-              maxLength={CHECK_SET_NAME_MAX}
+              maxLength={SET_NAME_MAX}
               style={styles.input}
             />
 
             <View style={{ marginTop: 16 }}>
-              <FieldLabel label="分类" hint="只用于分组" />
-              <CategoryChips
-                categories={units.categories}
-                value={categoryId}
-                onChange={setCategoryId}
-                accent={accent}
-              />
-            </View>
-
-            <View style={{ marginTop: 16 }}>
-              <FieldLabel label="check 条目" hint={`${draftChecks.length} 条`} />
-              {draftChecks.map((check) => (
-                <View key={check.id} style={styles.checkRow}>
-                  <IconBadge icon={check.icon || '✅'} accent={accent} size={26} />
-                  <UIText variant="small" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
-                    {check.title}
+              <FieldLabel label="条目" hint={`${titles.length} 条`} />
+              {titles.map((title) => (
+                <View key={title} style={styles.itemRow}>
+                  <IconBadge icon="✅" accent={accent} size={26} />
+                  <UIText variant="small" numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
+                    {title}
                   </UIText>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`移除 ${check.title}`}
-                    onPress={() =>
-                      setDraftChecks((prev) => prev.filter((item) => item.id !== check.id))
-                    }
+                    accessibilityLabel={`移除 ${title}`}
+                    onPress={() => setTitles((prev) => prev.filter((item) => item !== title))}
                     hitSlop={8}
                   >
                     <UIText variant="caption" tone="faint">
@@ -445,16 +416,16 @@ export function AiCheckSetPanel({
               ))}
               <View style={styles.addRow}>
                 <TextInput
-                  value={draftTitle}
-                  onChangeText={setDraftTitle}
-                  onSubmitEditing={addDraftCheck}
-                  placeholder="再加一条 check"
+                  value={titleDraft}
+                  onChangeText={setTitleDraft}
+                  onSubmitEditing={addTitle}
+                  placeholder="再加一条条目"
                   placeholderTextColor={palette.faint}
-                  maxLength={CHECK_TITLE_MAX}
+                  maxLength={ITEM_TITLE_MAX}
                   returnKeyType="done"
                   style={styles.input}
                 />
-                <AppButton label="添加" size="sm" accent={accent} onPress={addDraftCheck} />
+                <AppButton label="添加" size="sm" accent={accent} onPress={addTitle} />
               </View>
             </View>
           </Surface>
@@ -486,7 +457,7 @@ export function AiCheckSetPanel({
           ) : null}
 
           <AppButton
-            label="创建 check 集并开始打卡"
+            label="创建清单集"
             accent={accent}
             fullWidth
             loading={creating}
@@ -547,7 +518,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: palette.ink
   },
-  checkRow: {
+  itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

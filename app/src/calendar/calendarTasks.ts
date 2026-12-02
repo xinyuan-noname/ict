@@ -1,5 +1,4 @@
-import type { CustomPlanState } from '../model/customPlan';
-import { tempTaskDone, type TempTask } from '../model/tempTask';
+import type { Item } from '../model/item';
 
 /**
  * 日历事件输入：与原生模块的 JSON 协议一一对应。
@@ -19,24 +18,16 @@ export const CALENDAR_DEFAULT_ALARM_MINUTES = 9 * 60;
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export function planEventSid(planId: string): string {
-  return `plan:${planId}`;
-}
-
-export function tempEventSid(taskId: string): string {
-  return `temp:${taskId}`;
+export function itemEventSid(itemId: string): string {
+  return `item:${itemId}`;
 }
 
 /**
- * 只把「真正有日期约束的待办」写进日历：
- * - 有合法截止日期、未完成未归档的清单（不再区分重复/截止）
- * - 今天未完成的临时项
- * 没有截止日期的习惯清单不产生日历事件，避免每日刷屏。
+ * 只把「有日期且未完成」的条目写进系统日历。
+ * 一次性条目完成后不再产生事件；没有计划日的条目不写，避免每日刷屏。
  */
 export function buildCalendarEvents(
-  plans: readonly CustomPlanState[],
-  tempTasks: readonly TempTask[],
-  today: string
+  items: readonly Item[]
 ): CalendarTaskEvent[] {
   const events: CalendarTaskEvent[] = [];
   const seen = new Set<string>();
@@ -48,45 +39,24 @@ export function buildCalendarEvents(
     events.push(event);
   };
 
-  for (const state of plans) {
-    const plan = state.plan;
-    const id = plan.id?.trim() ?? '';
-    if (!id) {
+  for (const item of items) {
+    if (item.doneDay) {
       continue;
     }
-    if (plan.completedAt || plan.archivedAt) {
-      continue;
-    }
-    const day = plan.deadline?.trim() ?? '';
+    const day = item.dueDay?.trim() ?? '';
     if (!DAY_PATTERN.test(day)) {
       continue;
     }
-    const title = plan.title?.trim() ?? '';
+    const title = item.title?.trim() ?? '';
     if (!title) {
       continue;
     }
+    const note = item.note?.trim() ?? '';
     push({
-      sid: planEventSid(id),
+      sid: itemEventSid(item.id),
       title,
       day,
-      description: '清单截止 · 来自 checkism'
-    });
-  }
-
-  for (const task of tempTasks) {
-    if (task.day !== today || tempTaskDone(task)) {
-      continue;
-    }
-    const title = task.title?.trim() ?? '';
-    if (!title) {
-      continue;
-    }
-    const note = task.note?.trim() ?? '';
-    push({
-      sid: tempEventSid(task.id),
-      title,
-      day: today,
-      description: note ? `临时项 · ${note}` : '临时项 · 来自 checkism'
+      description: note ? `条目 · ${note}` : '条目 · 来自 checkism'
     });
   }
 

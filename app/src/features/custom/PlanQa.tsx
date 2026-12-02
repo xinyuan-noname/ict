@@ -70,9 +70,9 @@ export function PlanQa({
       <View style={styles.header}>
         <IconBadge icon="🤝" accent={accent} size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <UIText variant="bodyStrong">再回答 {questions.length} 个问题，check 集会更贴合你</UIText>
+          <UIText variant="bodyStrong">再回答 {questions.length} 个问题，清单集会拆得更准</UIText>
           <UIText variant="caption" tone="muted" style={{ marginTop: 2, lineHeight: 17 }}>
-            AI 会按你的时间、基础和节奏重新调整 check 的数量与难度。
+            AI 会按你的时间、基础和节奏调整条目数量与粒度。
           </UIText>
         </View>
         {busy ? <ActivityIndicator color={accent} size="small" /> : null}
@@ -119,7 +119,7 @@ export function PlanQa({
       ) : null}
 
       <AppButton
-        label={busy ? '正在根据回答调整…' : '用这些回答完善 check 集'}
+        label={busy ? '正在根据回答调整…' : '用这些回答完善条目'}
         fullWidth
         accent={accent}
         disabled={busy || !complete}

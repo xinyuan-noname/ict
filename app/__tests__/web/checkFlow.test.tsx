@@ -8,6 +8,7 @@ import { CheckShell } from '../../src/screens/CheckShell';
 import type { CheckApi } from '../../src/api/checkApi';
 
 function mountShell(): HTMLElement {
+  localStorage.clear();
   document.body.innerHTML = '<div id="root"></div>';
   const root = document.getElementById('root') as HTMLElement;
   const store = new CheckStore({ api: {} as unknown as CheckApi, getToken: () => null });
@@ -34,6 +35,14 @@ function buttonByText(text: string, exact = false): HTMLElement | undefined {
   });
 }
 
+function lastButtonByText(text: string, exact = false): HTMLElement | undefined {
+  const matches = buttons().filter((el) => {
+    const content = el.textContent ?? '';
+    return exact ? content === text : content.includes(text);
+  });
+  return matches[matches.length - 1];
+}
+
 function tab(root: HTMLElement, label: string): HTMLElement | undefined {
   const bar = root.querySelector('[data-testid="bottom-tabs"]');
   return bar
@@ -43,109 +52,147 @@ function tab(root: HTMLElement, label: string): HTMLElement | undefined {
     : undefined;
 }
 
-function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
-  const proto =
-    input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+function typeInto(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
   setter?.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-describe('核心闭环：建 check 集 → 勾选 → 日历 → 统计', () => {
-  test('手动创建 check 集并完成一次打卡，在日历里可见', async () => {
+describe('条目 / 清单集 / 统计 闭环', () => {
+  test('新建条目、勾选完成、在日历可见、可删除', async () => {
     const root = mountShell();
     await wait(300);
 
-    // 管理入口 → 新建 check 集
-    (root.querySelector('[aria-label="管理 check 集"]') as HTMLElement).click();
-    await wait(200);
-    buttonByText('＋ 新建 check 集')?.click();
-    await wait(200);
-
-    const nameInput = root.querySelector('input[placeholder="如：早晨流程"]') as HTMLInputElement;
-    expect(nameInput).toBeTruthy();
-    typeInto(nameInput, '早晨流程');
-
-    const checkInput = root.querySelector(
-      'input[placeholder="添加一条 check，回车继续"]'
-    ) as HTMLInputElement;
-    expect(checkInput).toBeTruthy();
-    typeInto(checkInput, '早起');
-    buttonByText('添加', true)?.click();
-    await wait(150);
-    const checkValues = Array.from(root.querySelectorAll('input')).map(
-      (el) => (el as HTMLInputElement).value
-    );
-    expect(checkValues).toContain('早起');
-
-    buttonByText('创建 check 集', true)?.click();
+    buttonByText('＋ 新建条目')?.click();
+    await wait(250);
+    const titleInput = document.querySelector(
+      'input[placeholder="如：完成第一章·笔记"]'
+    ) as HTMLInputElement | null;
+    expect(titleInput).toBeTruthy();
+    if (titleInput) {
+      typeInto(titleInput, '读完第一章');
+    }
+    lastButtonByText('📚 学习')?.click();
+    await wait(80);
+    buttonByText('添加条目', true)?.click();
     await wait(300);
 
-    // 保存后回到今日，出现新 check
-    expect(tab(root, '今日')).toBeTruthy();
-    const todayText = root.textContent ?? '';
-    expect(todayText).toContain('早晨流程');
-    expect(todayText).toContain('0/1 完成');
+    expect(root.textContent ?? '').toContain('读完第一章');
+    expect(root.textContent ?? '').toContain('待完成');
 
-    const checkRow = Array.from(root.querySelectorAll('[role="checkbox"]')).find((el) =>
-      (el.textContent ?? '').includes('早起')
-    ) as HTMLElement;
-    expect(checkRow).toBeTruthy();
-    checkRow.click();
-    await wait(200);
-    expect(root.textContent ?? '').toContain('1/1 完成');
-    expect(root.textContent ?? '').toContain('已完成');
-
-    // 日历：今天能看到这条 check
-    tab(root, '日历')?.click();
+    const check = document.querySelector('[aria-label="完成 读完第一章"]') as HTMLElement | null;
+    expect(check).toBeTruthy();
+    check?.click();
     await wait(250);
+    expect(root.textContent ?? '').toContain('今日完成');
+
+    tab(root, '日历')?.click();
+    await wait(300);
     const calendarText = root.textContent ?? '';
-    expect(calendarText).toContain('早起');
-    expect(calendarText).toContain('1/1 条完成');
+    expect(calendarText).toContain('这天完成');
+    expect(calendarText).toContain('读完第一章');
+
+    tab(root, '条目')?.click();
+    await wait(250);
+    (document.querySelector('[aria-label="编辑条目 读完第一章"]') as HTMLElement | null)?.click();
+    await wait(250);
+    buttonByText('删除这条目', true)?.click();
+    await wait(300);
+    expect(root.textContent ?? '').toContain('还没有条目');
   });
 
-  test('新建统计并记录今天数值，不进入今日 check', async () => {
+  test('新建清单集并按章节批量生成条目', async () => {
     const root = mountShell();
     await wait(300);
 
-    tab(root, '统计')?.click();
-    await wait(200);
-    buttonByText('＋ 新建统计')?.click();
-    await wait(200);
-
-    buttonByText('💧 饮水')?.click();
-    await wait(120);
-    buttonByText('创建统计', true)?.click();
+    tab(root, '清单集')?.click();
+    await wait(250);
+    buttonByText('＋ 新建')?.click();
+    await wait(250);
+    const nameInput = document.querySelector(
+      'input[placeholder="如：专业课 12 章复习"]'
+    ) as HTMLInputElement | null;
+    expect(nameInput).toBeTruthy();
+    if (nameInput) {
+      typeInto(nameInput, '专业课 12 章复习');
+    }
+    buttonByText('创建清单集', true)?.click();
     await wait(300);
 
-    const text = root.textContent ?? '';
-    expect(text).toContain('饮水');
-    expect(text).toContain('每日达到型');
+    expect(root.textContent ?? '').toContain('专业课 12 章复习');
+    expect(root.textContent ?? '').toContain('0 条条目');
 
-    const card = buttons().find((el) => {
-      const content = el.textContent ?? '';
-      return content.includes('饮水') && content.includes('每日达到型');
-    });
-    expect(card).toBeTruthy();
-    card?.click();
+    buttonByText('按章节批量生成')?.click();
     await wait(250);
-    const input = document.querySelector('input[placeholder="0"]') as HTMLInputElement | null;
-    expect(input).toBeTruthy();
-    if (input) {
-      typeInto(input, '1500');
+    expect(document.body.textContent ?? '').toContain('生成 36 条条目');
+    buttonByText('生成 36 条条目', true)?.click();
+    await wait(350);
+
+    const text = root.textContent ?? '';
+    expect(text).toContain('36 条条目');
+    expect(text).toContain('完成第1章·笔记');
+    expect(text).toContain('完成第12章·错题');
+  });
+
+  test('统计目标进入条目提醒，数值仍在统计页记录', async () => {
+    const root = mountShell();
+    await wait(300);
+    tab(root, '统计')?.click();
+    await wait(250);
+
+    const goalButtons = buttons().filter((el) => (el.textContent ?? '') === '＋ 目标');
+    expect(goalButtons.length).toBe(4);
+    goalButtons[2]?.click();
+    await wait(250);
+
+    const targetInput = document.querySelector(
+      'input[placeholder="目标值"]'
+    ) as HTMLInputElement | null;
+    expect(targetInput).toBeTruthy();
+    if (targetInput) {
+      typeInto(targetInput, '2000');
+    }
+    buttonByText('保存目标', true)?.click();
+    await wait(300);
+
+    expect(root.textContent ?? '').toContain('每天 2000 ml');
+    expect(root.textContent ?? '').toContain('本周期还没记录');
+
+    tab(root, '条目')?.click();
+    await wait(250);
+    expect(root.textContent ?? '').toContain('统计提醒');
+    expect(root.textContent ?? '').toContain('饮水 · 今日 2000 ml');
+
+    (document.querySelector('[aria-label="打开统计 饮水"]') as HTMLElement | null)?.click();
+    await wait(300);
+    expect(document.body.textContent ?? '').toContain('记录 · 饮水');
+
+    const valueInput = document.querySelector('input[placeholder="0"]') as HTMLInputElement | null;
+    expect(valueInput).toBeTruthy();
+    if (valueInput) {
+      typeInto(valueInput, '1500');
     }
     buttonByText('保存今天的记录', true)?.click();
     await wait(300);
 
+    expect(root.textContent ?? '').toContain('1500 / 2000');
     expect(root.textContent ?? '').toContain('还差 500 ml');
 
-    // 统计不进入今日
-    tab(root, '今日')?.click();
+    tab(root, '条目')?.click();
     await wait(250);
-    const todayText = root.textContent ?? '';
-    expect(todayText).toContain('今日');
-    expect(todayText).not.toContain('饮水');
+    expect(root.textContent ?? '').toContain('1500 / 2000 ml');
+  });
+
+  test('游客点 AI 生成清单集会提示登录', async () => {
+    const root = mountShell();
+    await wait(300);
+    tab(root, '清单集')?.click();
+    await wait(250);
+    buttonByText('✨ AI 帮我拆分')?.click();
+    await wait(300);
+
+    expect(root.textContent ?? '').toContain('AI 生成需要登录');
+    expect(root.textContent ?? '').toContain('游客也可以手动创建');
   });
 });
-

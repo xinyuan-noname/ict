@@ -1,23 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, AppState, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
 import {
-  createCheckCategory,
-  createDefaultUnits,
-  removeChecksLogs,
-  removeSetLogs,
-  toggleCheckDone,
-  type CheckCategory,
-  type CheckLogs,
-  type CheckSet,
-  type CheckUnits
-} from '../model/checkUnit';
+  categoryById,
+  createDefaultItemsState,
+  detachSet,
+  removeCategory,
+  withItemDone,
+  type Item,
+  type ItemCategory,
+  type ItemSet,
+  type ItemsState
+} from '../model/item';
 import type { Statistic } from '../model/statistic';
-import {
-  loadCheckLogs,
-  loadCheckUnits,
-  saveCheckLogs,
-  saveCheckUnits
-} from '../check/checkUnitStore';
+import { loadItemsState, saveItemsState } from '../check/itemStore';
 import { loadStatistics, saveStatistics } from '../check/statisticStore';
 import {
   loadCalendarSyncState,
@@ -26,12 +21,12 @@ import {
 } from '../calendar/calendarSyncStore';
 import { runCalendarSync, type CalendarSyncOutcome } from '../calendar/runCalendarSync';
 import { clearCalendarEvents, isCalendarSyncSupported } from '../native/CalendarModule';
-import { AiCheckSetPanel } from '../features/checks/AiCheckSetPanel';
-import { CalendarPage } from '../features/checks/CalendarPage';
-import { CheckSetEditor } from '../features/checks/CheckSetEditor';
-import { CheckSetManager } from '../features/checks/CheckSetManager';
-import { StatisticsPage } from '../features/checks/StatisticsPage';
-import { TodayPage } from '../features/checks/TodayPage';
+import { CategoryManager } from '../features/categories/CategoryManager';
+import { CalendarPage } from '../features/calendar/CalendarPage';
+import { ItemsPage } from '../features/items/ItemsPage';
+import { AiSetPanel } from '../features/sets/AiSetPanel';
+import { SetsPage } from '../features/sets/SetsPage';
+import { StatisticsPage } from '../features/stats/StatisticsPage';
 import { ProfilePanel } from '../features/profile/ProfilePanel';
 import { AvatarFrameView } from '../components/AvatarFrameView';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
@@ -57,10 +52,7 @@ export interface CheckShellProps {
   authToken?: string;
 }
 
-type EditorRoute =
-  | { kind: 'create'; categoryId?: string }
-  | { kind: 'edit'; setId: string }
-  | { kind: 'ai'; categoryId?: string };
+type StatFocus = { statisticId: string; token: number };
 
 export function CheckShell({
   store,
@@ -79,13 +71,13 @@ export function CheckShell({
   const { feature } = useTheme();
   const accent = feature.custom.main;
   const [snapshot, setSnapshot] = useState<CheckSnapshot>(store.getSnapshot());
-  const [tab, setTab] = useState<Tab>('today');
-  const [units, setUnits] = useState<CheckUnits>(() => createDefaultUnits());
-  const [logs, setLogs] = useState<CheckLogs>({});
+  const [tab, setTab] = useState<Tab>('items');
+  const [itemsState, setItemsState] = useState<ItemsState>(() => createDefaultItemsState());
   const [statistics, setStatistics] = useState<Statistic[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [managerOpen, setManagerOpen] = useState(false);
-  const [editorRoute, setEditorRoute] = useState<EditorRoute | null>(null);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [statFocus, setStatFocus] = useState<StatFocus | null>(null);
   const [calendarState, setCalendarState] = useState<CalendarSyncState>({ enabled: false });
   const calendarSupported = isCalendarSyncSupported();
   const today = businessToday();
@@ -98,31 +90,22 @@ export function CheckShell({
 
   useEffect(() => {
     void (async () => {
-      const [nextUnits, nextLogs, nextStatistics] = await Promise.all([
-        loadCheckUnits(),
-        loadCheckLogs(),
+      const [nextItems, nextStatistics] = await Promise.all([
+        loadItemsState(),
         loadStatistics()
       ]);
-      setUnits(nextUnits);
-      setLogs(nextLogs);
+      setItemsState(nextItems);
       setStatistics(nextStatistics);
       setLoaded(true);
     })();
     void loadCalendarSyncState().then(setCalendarState);
   }, []);
 
-  // 首次加载完成后再落盘，避免用空状态覆盖本地数据。
   useEffect(() => {
     if (loaded) {
-      void saveCheckUnits(units);
+      void saveItemsState(itemsState);
     }
-  }, [units, loaded]);
-
-  useEffect(() => {
-    if (loaded) {
-      void saveCheckLogs(logs);
-    }
-  }, [logs, loaded]);
+  }, [itemsState, loaded]);
 
   useEffect(() => {
     if (loaded) {
@@ -178,7 +161,7 @@ export function CheckShell({
       }
       applyCalendarOutcome(outcome);
       if (outcome.status === 'ok') {
-        Alert.alert('已开启', `已把 ${outcome.total} 条今日临时项写入系统日历的「checkism 待办」。`);
+        Alert.alert('已开启', `已把 ${outcome.total} 条有日期的条目写入系统日历的「checkism 待办」。`);
         return;
       }
       Alert.alert('同步失败', outcome.status === 'failed' ? outcome.message : '请稍后重试。');
@@ -247,7 +230,7 @@ export function CheckShell({
     }, 1500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [units, calendarState.enabled, calendarSupported]);
+  }, [itemsState, calendarState.enabled, calendarSupported]);
 
   useEffect(() => {
     if (!calendarSupported) {
@@ -261,151 +244,144 @@ export function CheckShell({
     return () => subscription.remove();
   }, [calendarSupported]);
 
-  const toggleCheck = (checkId: string, day: string): void => {
-    setLogs((prev) => toggleCheckDone(prev, checkId, day));
-  };
-
-  const saveSet = (set: CheckSet): void => {
-    const previous = units.sets.find((item) => item.id === set.id);
-    setUnits((prev) => {
-      const exists = prev.sets.some((item) => item.id === set.id);
-      return {
-        ...prev,
-        sets: exists
-          ? prev.sets.map((item) => (item.id === set.id ? set : item))
-          : [...prev.sets, set]
-      };
-    });
-    if (previous) {
-      const kept = new Set(set.checks.map((check) => check.id));
-      const removed = previous.checks
-        .filter((check) => !kept.has(check.id))
-        .map((check) => check.id);
-      if (removed.length > 0) {
-        setLogs((prev) => removeChecksLogs(prev, removed));
-      }
-    }
-    setEditorRoute(null);
-    setManagerOpen(false);
-    if (!previous) {
-      setTab('today');
-    }
-  };
-
-  const deleteSet = (setId: string): void => {
-    const target = units.sets.find((item) => item.id === setId);
-    if (!target) {
-      return;
-    }
-    setUnits((prev) => ({ ...prev, sets: prev.sets.filter((item) => item.id !== setId) }));
-    setLogs((prev) => removeSetLogs(target, prev));
-    setEditorRoute(null);
-    setManagerOpen(false);
-  };
-
-  const toggleSet = (setId: string, enabled: boolean): void => {
-    setUnits((prev) => ({
-      ...prev,
-      sets: prev.sets.map((item) => (item.id === setId ? { ...item, enabled } : item))
-    }));
-  };
-
-  const createCategory = (name: string, icon: string): void => {
-    const category = createCheckCategory(name, icon);
-    setUnits((prev) => ({ ...prev, categories: [...prev.categories, category] }));
-  };
-
-  const updateCategory = (category: CheckCategory): void => {
-    setUnits((prev) => ({
-      ...prev,
-      categories: prev.categories.map((item) => (item.id === category.id ? category : item))
-    }));
-  };
-
-  const deleteCategory = (categoryId: string): void => {
-    setUnits((prev) => {
-      const remaining = prev.categories.filter((item) => item.id !== categoryId);
-      if (remaining.length === 0) {
-        return prev;
-      }
-      const fallbackId = remaining[0]?.id ?? '';
-      return {
-        categories: remaining,
-        sets: prev.sets.map((set) =>
-          set.categoryId === categoryId ? { ...set, categoryId: fallbackId } : set
-        )
-      };
-    });
-  };
-
-  const openManager = (): void => setManagerOpen(true);
-
-  const startCreateSet = (categoryId?: string): void => {
-    setManagerOpen(false);
-    setEditorRoute({ kind: 'create', ...(categoryId ? { categoryId } : {}) });
-  };
-
-  const startEditSet = (setId: string): void => {
-    setManagerOpen(false);
-    setEditorRoute({ kind: 'edit', setId });
-  };
-
-  const startAiCreate = (): void => {
-    setManagerOpen(false);
-    setEditorRoute({ kind: 'ai' });
-  };
-
-  // Android 返回键：先关管理弹层 / 编辑页，避免直接退出 App。
+  // Android 返回键：先关 AI / 分类弹层，避免直接退出 App。
   useEffect(() => {
-    if (Platform.OS !== 'android' || (editorRoute === null && !managerOpen)) {
+    if (Platform.OS !== 'android' || (!aiOpen && !categoryOpen)) {
       return;
     }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (managerOpen) {
-        setManagerOpen(false);
+      if (categoryOpen) {
+        setCategoryOpen(false);
         return true;
       }
-      setEditorRoute(null);
+      setAiOpen(false);
       return true;
     });
     return () => subscription.remove();
-  }, [editorRoute, managerOpen]);
+  }, [aiOpen, categoryOpen]);
 
-  const editingSet =
-    editorRoute?.kind === 'edit'
-      ? units.sets.find((item) => item.id === editorRoute.setId) ?? null
-      : null;
+  const saveItem = (item: Item): void => {
+    setItemsState((prev) => {
+      const exists = prev.items.some((entry) => entry.id === item.id);
+      return {
+        ...prev,
+        items: exists
+          ? prev.items.map((entry) => (entry.id === item.id ? item : entry))
+          : [...prev.items, item]
+      };
+    });
+  };
 
-  const headerTitle = editorRoute
-    ? editorRoute.kind === 'ai'
-      ? 'AI 生成 check 集'
-      : editorRoute.kind === 'edit'
-        ? '编辑 check 集'
-        : '新建 check 集'
-    : tabLabel(tab);
-  const headerIcon = editorRoute
-    ? editorRoute.kind === 'ai'
-      ? '✨'
-      : '✎'
-    : tabGlyph(tab);
-  const showGear = editorRoute === null && tab !== 'profile';
+  const addItems = (items: Item[]): void => {
+    setItemsState((prev) => ({ ...prev, items: [...prev.items, ...items] }));
+  };
+
+  const deleteItem = (itemId: string): void => {
+    setItemsState((prev) => ({
+      ...prev,
+      items: prev.items.filter((item) => item.id !== itemId)
+    }));
+  };
+
+  const toggleItem = (itemId: string, day: string): void => {
+    setItemsState((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.id === itemId ? withItemDone(item, day, !item.doneDay) : item
+      )
+    }));
+  };
+
+  const saveSet = (set: ItemSet): void => {
+    setItemsState((prev) => {
+      const exists = prev.sets.some((entry) => entry.id === set.id);
+      return {
+        ...prev,
+        sets: exists
+          ? prev.sets.map((entry) => (entry.id === set.id ? set : entry))
+          : [...prev.sets, set]
+      };
+    });
+  };
+
+  const deleteSet = (setId: string): void => {
+    setItemsState((prev) => ({
+      ...prev,
+      sets: prev.sets.filter((set) => set.id !== setId),
+      items: detachSet(prev.items, setId)
+    }));
+  };
+
+  const saveCategory = (category: ItemCategory): void => {
+    setItemsState((prev) => {
+      const exists = prev.categories.some((entry) => entry.id === category.id);
+      return {
+        ...prev,
+        categories: exists
+          ? prev.categories.map((entry) => (entry.id === category.id ? category : entry))
+          : [...prev.categories, category]
+      };
+    });
+  };
+
+  const deleteCategory = (categoryId: string): void => {
+    setItemsState((prev) => ({
+      ...prev,
+      categories: prev.categories.filter((category) => category.id !== categoryId),
+      items: removeCategory(prev.items, categoryId)
+    }));
+  };
+
+  const createAiSet = (set: ItemSet, items: Item[]): void => {
+    setItemsState((prev) => ({
+      ...prev,
+      sets: [...prev.sets, set],
+      items: [...prev.items, ...items]
+    }));
+    setAiOpen(false);
+    setTab('sets');
+  };
+
+  const openStatistics = (statisticId: string): void => {
+    setStatFocus({ statisticId, token: Date.now() });
+    setTab('stats');
+  };
+
+  const switchTab = (next: Tab): void => {
+    setStatFocus(null);
+    setTab(next);
+  };
+
+  const categoryCounts = (() => {
+    const counts: Record<string, number> = {};
+    for (const item of itemsState.items) {
+      for (const categoryId of item.categoryIds) {
+        if (categoryById(itemsState, categoryId)) {
+          counts[categoryId] = (counts[categoryId] ?? 0) + 1;
+        }
+      }
+    }
+    return counts;
+  })();
+
+  const showChrome = !aiOpen;
 
   return (
     <View style={styles.root}>
-      {editorRoute === null ? (
+      {showChrome ? (
         <View style={styles.header}>
           <View style={styles.brandRow}>
-            <IconBadge icon={headerIcon} accent={accent} size={28} />
+            <IconBadge icon={tabGlyph(tab)} accent={accent} size={28} />
             <UIText variant="h2" style={{ fontSize: 18, lineHeight: 22 }} numberOfLines={1}>
-              {headerTitle}
+              {tabLabel(tab)}
             </UIText>
           </View>
           <View style={styles.headerRight}>
-            {showGear ? (
+            {tab !== 'profile' ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="管理 check 集"
-                onPress={openManager}
+                accessibilityLabel="管理类别"
+                onPress={() => setCategoryOpen(true)}
                 style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}
               >
                 <UIText variant="bodyStrong" tone="muted">
@@ -425,7 +401,7 @@ export function CheckShell({
                 </UIText>
               </Pressable>
             ) : null}
-            <Pressable accessibilityRole="button" onPress={() => setTab('profile')} hitSlop={6}>
+            <Pressable accessibilityRole="button" onPress={() => switchTab('profile')} hitSlop={6}>
               {avatarFrameUrl ? (
                 <AvatarFrameView avatarUrl={avatarUrl} frameAssetUrl={avatarFrameUrl} size={40} />
               ) : (
@@ -462,32 +438,58 @@ export function CheckShell({
       ) : null}
 
       <View style={styles.body}>
-        {editorRoute === null ? (
+        {aiOpen ? (
+          <AiSetPanel
+            authToken={authToken}
+            isGuest={isGuest}
+            onNeedLogin={() => {
+              setAiOpen(false);
+              switchTab('profile');
+            }}
+            onCancel={() => setAiOpen(false)}
+            onCreate={createAiSet}
+          />
+        ) : (
           <>
-            {tab === 'today' ? (
-              <TodayPage
-                units={units}
-                logs={logs}
+            {tab === 'items' ? (
+              <ItemsPage
+                state={itemsState}
+                statistics={statistics}
                 today={today}
-                onToggleCheck={toggleCheck}
-                onOpenManager={openManager}
-                onCreateSet={() => startCreateSet()}
+                onSaveItem={saveItem}
+                onDeleteItem={deleteItem}
+                onToggleItem={toggleItem}
+                onOpenStatistics={openStatistics}
               />
             ) : null}
             {tab === 'calendar' ? (
               <CalendarPage
-                units={units}
-                logs={logs}
+                state={itemsState}
                 today={today}
-                onToggleCheck={toggleCheck}
-                onOpenManager={openManager}
-                onCreateSet={() => startCreateSet()}
+                onToggleItem={toggleItem}
+                onOpenItem={() => switchTab('items')}
+                onCreateItem={() => switchTab('items')}
+              />
+            ) : null}
+            {tab === 'sets' ? (
+              <SetsPage
+                state={itemsState}
+                today={today}
+                onSaveSet={saveSet}
+                onDeleteSet={deleteSet}
+                onSaveItem={saveItem}
+                onAddItems={addItems}
+                onDeleteItem={deleteItem}
+                onToggleItem={toggleItem}
+                onAiCreate={() => setAiOpen(true)}
               />
             ) : null}
             {tab === 'stats' ? (
               <StatisticsPage
                 statistics={statistics}
                 today={today}
+                {...(statFocus ? { focus: statFocus } : {})}
+                onFocusConsumed={() => setStatFocus(null)}
                 onChange={setStatistics}
               />
             ) : null}
@@ -515,52 +517,10 @@ export function CheckShell({
               />
             ) : null}
           </>
-        ) : editorRoute.kind === 'ai' ? (
-          <AiCheckSetPanel
-            units={units}
-            {...(editorRoute.categoryId ? { defaultCategoryId: editorRoute.categoryId } : {})}
-            authToken={authToken}
-            isGuest={isGuest}
-            onNeedLogin={() => {
-              setEditorRoute(null);
-              setTab('profile');
-            }}
-            onCreate={saveSet}
-            onCancel={() => setEditorRoute(null)}
-          />
-        ) : editorRoute.kind === 'edit' ? (
-          editingSet ? (
-            <CheckSetEditor
-              units={units}
-              editing={editingSet}
-              onSave={saveSet}
-              onCancel={() => setEditorRoute(null)}
-              onDelete={(set) => deleteSet(set.id)}
-            />
-          ) : (
-            <View style={styles.missing}>
-              <UIText variant="body" tone="muted">
-                这个 check 集已经被删除了。
-              </UIText>
-              <Pressable accessibilityRole="button" onPress={() => setEditorRoute(null)}>
-                <UIText variant="bodyStrong" color={accent} style={{ marginTop: 10 }}>
-                  返回
-                </UIText>
-              </Pressable>
-            </View>
-          )
-        ) : (
-          <CheckSetEditor
-            units={units}
-            editing={null}
-            {...(editorRoute.categoryId ? { defaultCategoryId: editorRoute.categoryId } : {})}
-            onSave={saveSet}
-            onCancel={() => setEditorRoute(null)}
-          />
         )}
       </View>
 
-      {editorRoute === null ? (
+      {showChrome ? (
         <View style={styles.tabs} testID="bottom-tabs">
           {TABS.map((item) => {
             const active = tab === item.key;
@@ -569,14 +529,14 @@ export function CheckShell({
                 key={item.key}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                onPress={() => setTab(item.key)}
+                onPress={() => switchTab(item.key)}
                 style={({ pressed }) => [styles.tab, pressed && { opacity: 0.65 }]}
               >
                 <View style={[styles.tabIcon, active && { backgroundColor: palette.brandTint }]}>
                   <UIText
                     variant="bodyStrong"
                     color={active ? palette.brand : palette.faint}
-                    style={{ fontSize: 16 }}
+                    style={{ fontSize: 15 }}
                   >
                     {item.glyph}
                   </UIText>
@@ -594,20 +554,13 @@ export function CheckShell({
         </View>
       ) : null}
 
-      {managerOpen ? (
-        <CheckSetManager
-          units={units}
-          logs={logs}
-          today={today}
-          onToggleSet={toggleSet}
-          onEditSet={startEditSet}
-          onCreateSet={() => startCreateSet()}
-          onAiCreate={startAiCreate}
-          onDeleteSet={deleteSet}
-          onCreateCategory={createCategory}
-          onUpdateCategory={updateCategory}
-          onDeleteCategory={deleteCategory}
-          onClose={() => setManagerOpen(false)}
+      {categoryOpen ? (
+        <CategoryManager
+          categories={itemsState.categories}
+          counts={categoryCounts}
+          onSave={saveCategory}
+          onDelete={deleteCategory}
+          onClose={() => setCategoryOpen(false)}
         />
       ) : null}
     </View>
@@ -648,7 +601,6 @@ const styles = StyleSheet.create({
   bannerWrap: { paddingHorizontal: space.xl, paddingTop: 10 },
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
   body: { flex: 1, minHeight: 0, marginTop: 6 },
-  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -657,17 +609,17 @@ const styles = StyleSheet.create({
     marginBottom: Platform.OS === 'ios' ? 12 : 10,
     backgroundColor: palette.surface,
     borderRadius: 24,
-    paddingVertical: 7,
-    paddingHorizontal: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
     borderWidth: 1,
     borderColor: palette.line,
     ...shadow.float
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 3 },
   tabIcon: {
-    width: 34,
-    height: 26,
-    borderRadius: 13,
+    width: 30,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center'
   }

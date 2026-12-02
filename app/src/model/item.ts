@@ -1,0 +1,443 @@
+// 条目（一次性任务）、清单集（项目拆分）与类别。
+//
+// 结构：
+//   类别（条目可多选） ── 条目 ── 清单集（可选归属）
+//
+// 条目完成后钉在 doneDay 上；日历按 doneDay 回看，也可按 dueDay 计划。
+
+export interface ItemCategory {
+  id: string;
+  name: string;
+  icon: string;
+}
+
+/** 清单集：把一个较大的目标拆成若干一次性条目，例如 12 章的笔记/例题/错题。 */
+export interface ItemSet {
+  id: string;
+  name: string;
+  icon: string;
+  description?: string;
+  createdAt?: string;
+}
+
+export interface Item {
+  id: string;
+  title: string;
+  icon?: string;
+  /** 一个条目可以有多个类别 */
+  categoryIds: string[];
+  /** 可选归属清单集 */
+  setId?: string;
+  /** 计划日 YYYY-MM-DD */
+  dueDay?: string;
+  /** 完成日 YYYY-MM-DD；为空表示未完成 */
+  doneDay?: string;
+  note?: string;
+  createdAt: string;
+}
+
+export interface ItemsState {
+  categories: ItemCategory[];
+  sets: ItemSet[];
+  items: Item[];
+}
+
+export const ITEM_TITLE_MAX = 60;
+export const SET_NAME_MAX = 20;
+export const CATEGORY_NAME_MAX = 10;
+
+export const ITEM_ICON_CHOICES: readonly string[] = [
+  '✅',
+  '📌',
+  '📝',
+  '📖',
+  '🧮',
+  '💼',
+  '🧹',
+  '🌱',
+  '🎯',
+  '💡',
+  '🔧',
+  '🎨'
+];
+
+export const SET_ICON_CHOICES: readonly string[] = [
+  '📚',
+  '🗂',
+  '💼',
+  '🎯',
+  '🧩',
+  '🏗️',
+  '🧪',
+  '🎨',
+  '🏃',
+  '🌱'
+];
+
+export const CATEGORY_ICON_CHOICES: readonly string[] = [
+  '💼',
+  '📚',
+  '🌱',
+  '🎯',
+  '🧹',
+  '🏃',
+  '🎨',
+  '🧪',
+  '💡',
+  '🗂'
+];
+
+export const DEFAULT_ITEM_CATEGORIES: readonly ItemCategory[] = [
+  { id: 'cat_work', name: '工作', icon: '💼' },
+  { id: 'cat_study', name: '学习', icon: '📚' },
+  { id: 'cat_life', name: '生活', icon: '🌱' }
+];
+
+let idSeed = 0;
+
+function newId(prefix: string): string {
+  idSeed += 1;
+  return `${prefix}_${Date.now().toString(36)}_${idSeed.toString(36)}_${Math.random()
+    .toString(36)
+    .slice(2, 6)}`;
+}
+
+export function newItemId(): string {
+  return newId('item');
+}
+
+export function newSetId(): string {
+  return newId('set');
+}
+
+export function newCategoryId(): string {
+  return newId('cat');
+}
+
+export function newGoalId(): string {
+  return newId('goal');
+}
+
+function readString(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function validDay(value: unknown): string | undefined {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
+
+export function createItem(input: {
+  title: string;
+  categoryIds?: readonly string[];
+  setId?: string;
+  dueDay?: string;
+  note?: string;
+  icon?: string;
+}): Item {
+  return {
+    id: newItemId(),
+    title: input.title.trim().slice(0, ITEM_TITLE_MAX) || '未命名条目',
+    categoryIds: [...new Set(input.categoryIds ?? [])],
+    ...(input.setId ? { setId: input.setId } : {}),
+    ...(input.dueDay ? { dueDay: input.dueDay } : {}),
+    ...(input.note ? { note: input.note } : {}),
+    ...(input.icon ? { icon: input.icon } : {}),
+    createdAt: new Date().toISOString()
+  };
+}
+
+export function createItemSet(input: {
+  name: string;
+  icon: string;
+  description?: string;
+}): ItemSet {
+  return {
+    id: newSetId(),
+    name: input.name.trim().slice(0, SET_NAME_MAX) || '未命名清单集',
+    icon: input.icon || '📚',
+    ...(input.description ? { description: input.description.slice(0, 80) } : {}),
+    createdAt: new Date().toISOString()
+  };
+}
+
+export function createItemCategory(name: string, icon: string): ItemCategory {
+  return {
+    id: newCategoryId(),
+    name: name.trim().slice(0, CATEGORY_NAME_MAX) || '未命名类别',
+    icon: icon || '🗂'
+  };
+}
+
+export function createDefaultItemsState(): ItemsState {
+  return {
+    categories: DEFAULT_ITEM_CATEGORIES.map((category) => ({ ...category })),
+    sets: [],
+    items: []
+  };
+}
+
+export function withItemDone(item: Item, day: string, done: boolean): Item {
+  if (done) {
+    if (item.doneDay === day) {
+      return item;
+    }
+    return { ...item, doneDay: day };
+  }
+  if (!item.doneDay) {
+    return item;
+  }
+  const next = { ...item };
+  delete next.doneDay;
+  return next;
+}
+
+export function toggleItemDone(item: Item, day: string): Item {
+  return withItemDone(item, day, !item.doneDay);
+}
+
+export function itemCategories(
+  state: ItemsState,
+  item: Item
+): ItemCategory[] {
+  return item.categoryIds.flatMap((id) => {
+    const category = state.categories.find((entry) => entry.id === id);
+    return category ? [category] : [];
+  });
+}
+
+export function categoryById(
+  state: ItemsState,
+  categoryId: string
+): ItemCategory | undefined {
+  return state.categories.find((category) => category.id === categoryId);
+}
+
+export function setById(state: ItemsState, setId: string): ItemSet | undefined {
+  return state.sets.find((set) => set.id === setId);
+}
+
+export function itemsOfSet(state: ItemsState, setId: string): Item[] {
+  return sortItems(state.items.filter((item) => item.setId === setId));
+}
+
+export function countItemsOfSet(state: ItemsState, setId: string): {
+  done: number;
+  total: number;
+} {
+  const items = state.items.filter((item) => item.setId === setId);
+  return {
+    done: items.filter((item) => Boolean(item.doneDay)).length,
+    total: items.length
+  };
+}
+
+export function itemsForCategory(items: readonly Item[], categoryId: string): Item[] {
+  if (!categoryId) {
+    return [...items];
+  }
+  if (categoryId === '__none__') {
+    return items.filter((item) => item.categoryIds.length === 0);
+  }
+  return items.filter((item) => item.categoryIds.includes(categoryId));
+}
+
+/** 未完成在前；计划日近的在前；已完成按完成日倒序。 */
+export function sortItems(items: readonly Item[]): Item[] {
+  return [...items].sort((a, b) => {
+    const aDone = a.doneDay ? 1 : 0;
+    const bDone = b.doneDay ? 1 : 0;
+    if (aDone !== bDone) {
+      return aDone - bDone;
+    }
+    if (aDone === 0) {
+      const aDue = a.dueDay ?? '9999-99-99';
+      const bDue = b.dueDay ?? '9999-99-99';
+      if (aDue !== bDue) {
+        return aDue < bDue ? -1 : 1;
+      }
+      return b.createdAt.localeCompare(a.createdAt);
+    }
+    const aDay = a.doneDay ?? '';
+    const bDay = b.doneDay ?? '';
+    if (aDay !== bDay) {
+      return bDay < aDay ? -1 : 1;
+    }
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+}
+
+export function completedOn(items: readonly Item[], day: string): Item[] {
+  return items.filter((item) => item.doneDay === day);
+}
+
+export function plannedOn(items: readonly Item[], day: string): Item[] {
+  return items.filter((item) => item.dueDay === day && !item.doneDay);
+}
+
+export function monthCompletedByDay(
+  items: readonly Item[],
+  month: string
+): Record<string, number> {
+  const prefix = `${month}-`;
+  const result: Record<string, number> = {};
+  for (const item of items) {
+    if (item.doneDay && item.doneDay.startsWith(prefix)) {
+      result[item.doneDay] = (result[item.doneDay] ?? 0) + 1;
+    }
+  }
+  return result;
+}
+
+export function completedDays(items: readonly Item[]): Set<string> {
+  return new Set(items.flatMap((item) => (item.doneDay ? [item.doneDay] : [])));
+}
+
+/** 连续完成天数：从今天往前数，只要当天完成过任意条目就 +1。 */
+export function completionStreak(items: readonly Item[], today: string): number {
+  const days = completedDays(items);
+  let cursor = today;
+  let streak = 0;
+  while (days.has(cursor)) {
+    streak += 1;
+    const date = new Date(`${cursor}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - 1);
+    cursor = date.toISOString().slice(0, 10);
+  }
+  return streak;
+}
+
+export function itemSummary(items: readonly Item[], today: string): {
+  total: number;
+  open: number;
+  done: number;
+  todayDone: number;
+} {
+  return {
+    total: items.length,
+    open: items.filter((item) => !item.doneDay).length,
+    done: items.filter((item) => Boolean(item.doneDay)).length,
+    todayDone: items.filter((item) => item.doneDay === today).length
+  };
+}
+
+export function removeCategory(items: readonly Item[], categoryId: string): Item[] {
+  return items.map((item) =>
+    item.categoryIds.includes(categoryId)
+      ? { ...item, categoryIds: item.categoryIds.filter((id) => id !== categoryId) }
+      : item
+  );
+}
+
+export function detachSet(items: readonly Item[], setId: string): Item[] {
+  return items.map((item) => {
+    if (item.setId !== setId) {
+      return item;
+    }
+    const next = { ...item };
+    delete next.setId;
+    return next;
+  });
+}
+
+export function normalizeItemsState(raw: unknown): ItemsState {
+  const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const categories: ItemCategory[] = [];
+  const seenCategories = new Set<string>();
+  for (const entry of Array.isArray(record.categories) ? record.categories : []) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const category = entry as Record<string, unknown>;
+    const name = readString(category.name, CATEGORY_NAME_MAX);
+    if (!name) {
+      continue;
+    }
+    let id = readString(category.id, 64) || newCategoryId();
+    if (seenCategories.has(id)) {
+      id = newCategoryId();
+    }
+    seenCategories.add(id);
+    categories.push({
+      id,
+      name,
+      icon: readString(category.icon, 8) || '🗂'
+    });
+  }
+  if (categories.length === 0) {
+    categories.push(...DEFAULT_ITEM_CATEGORIES.map((category) => ({ ...category })));
+  }
+
+  const sets: ItemSet[] = [];
+  const seenSets = new Set<string>();
+  for (const entry of Array.isArray(record.sets) ? record.sets : []) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const set = entry as Record<string, unknown>;
+    const name = readString(set.name, SET_NAME_MAX);
+    if (!name) {
+      continue;
+    }
+    let id = readString(set.id, 64) || newSetId();
+    if (seenSets.has(id)) {
+      id = newSetId();
+    }
+    seenSets.add(id);
+    sets.push({
+      id,
+      name,
+      icon: readString(set.icon, 8) || '📚',
+      ...(readString(set.description, 80)
+        ? { description: readString(set.description, 80) }
+        : {}),
+      ...(typeof set.createdAt === 'string' && set.createdAt
+        ? { createdAt: set.createdAt }
+        : {})
+    });
+  }
+
+  const categoryIds = new Set(categories.map((category) => category.id));
+  const setIds = new Set(sets.map((set) => set.id));
+  const items: Item[] = [];
+  const seenItems = new Set<string>();
+  for (const entry of Array.isArray(record.items) ? record.items : []) {
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
+    const item = entry as Record<string, unknown>;
+    const title = readString(item.title, ITEM_TITLE_MAX);
+    if (!title) {
+      continue;
+    }
+    let id = readString(item.id, 64) || newItemId();
+    if (seenItems.has(id)) {
+      id = newItemId();
+    }
+    seenItems.add(id);
+    const rawCategoryIds = Array.isArray(item.categoryIds) ? item.categoryIds : [];
+    const categoryList = [...new Set(rawCategoryIds)]
+      .filter((value): value is string => typeof value === 'string')
+      .filter((value) => categoryIds.has(value));
+    const setId = readString(item.setId, 64);
+    const dueDay = validDay(item.dueDay);
+    const doneDay = validDay(item.doneDay);
+    const note = readString(item.note, 120);
+    const icon = readString(item.icon, 8);
+    items.push({
+      id,
+      title,
+      categoryIds: categoryList,
+      ...(setId && setIds.has(setId) ? { setId } : {}),
+      ...(dueDay ? { dueDay } : {}),
+      ...(doneDay ? { doneDay } : {}),
+      ...(note ? { note } : {}),
+      ...(icon ? { icon } : {}),
+      createdAt:
+        typeof item.createdAt === 'string' && item.createdAt
+          ? item.createdAt
+          : new Date().toISOString()
+    });
+  }
+
+  return { categories, sets, items };
+}
