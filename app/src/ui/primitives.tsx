@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -615,7 +616,19 @@ export function Sheet({
   maxWidth?: number;
 }): React.JSX.Element {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => {
+        // 键盘弹出时，返回键先收键盘，避免误关整个表单。
+        if (Keyboard.isVisible()) {
+          Keyboard.dismiss();
+          return;
+        }
+        onClose();
+      }}
+    >
       <Pressable style={styles.sheetMask} onPress={onClose}>
         <Pressable style={[styles.sheetCard, { maxWidth }]} onPress={(event) => event.stopPropagation()}>
           <View style={styles.sheetHandle} />
