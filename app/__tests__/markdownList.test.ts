@@ -76,6 +76,17 @@ describe('Markdown 清单解析', () => {
     ]);
     expect(parsed.items.every((item) => item.done === false)).toBe(true);
   });
+
+  test('中文输入法的全角标点也能识别', () => {
+    const parsed = parseMarkdownList(
+      '＃ 清单\n＃ ＃ 分组\n＊ 【x】 已完成\n＊ ［　］ 未完成\n＞ 备注'
+    );
+    expect(parsed.name).toBe('清单');
+    expect(parsed.items.map((item) => item.title)).toEqual(['已完成', '未完成']);
+    expect(parsed.items.map((item) => item.done)).toEqual([true, false]);
+    expect(parsed.items[0]?.sectionPath).toEqual(['分组']);
+    expect(parsed.items[1]?.note).toBe('备注');
+  });
 });
 
 describe('Markdown 清单导出', () => {

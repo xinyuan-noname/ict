@@ -4,16 +4,20 @@ import {
   STATISTIC_ICON_CHOICES,
   STATISTIC_KIND_LABEL,
   STATISTIC_PERIODS,
+  STAT_CHART_PERIODS,
   createStatistic,
   goalProgress,
   goalStatusText,
   goalsOf,
   normalizeTarget,
   periodGoalLabel,
+  statChartRangeLabel,
+  statisticChartBuckets,
   statisticDisplayValue,
   withGoal,
   withStatisticValue,
   withoutGoal,
+  type StatChartPeriod,
   type StatGoal,
   type Statistic,
   type StatisticAggregate,
@@ -22,6 +26,7 @@ import {
 } from '../../model/statistic';
 import { showDialog } from '../../components/AppDialog';
 import { FieldLabel, IconChoiceGrid } from '../items/itemUi';
+import { StatChart } from './StatChart';
 import {
   AppButton,
   IconBadge,
@@ -56,6 +61,7 @@ export function StatisticsPage({
   const deep = feature.custom.deep;
 
   const [recordId, setRecordId] = useState('');
+  const [chartPeriod, setChartPeriod] = useState<StatChartPeriod>('day');
   const [valueText, setValueText] = useState('');
   const [recordError, setRecordError] = useState('');
   const [goalStatId, setGoalStatId] = useState('');
@@ -299,12 +305,17 @@ export function StatisticsPage({
 
   return (
     <PageScroll>
-      <Surface tone="soft" style={styles.introCard}>
-        <UIText variant="bodyStrong">记录数值，设定日 / 周 / 季目标</UIText>
-        <UIText variant="caption" tone="muted" style={{ marginTop: 4, lineHeight: 18 }}>
-          默认身高、体重、饮水、运动，可随时关闭；目标会作为提醒出现在条目页，但数值仍在这里记录。
-        </UIText>
-      </Surface>
+      <Segmented
+        options={STAT_CHART_PERIODS}
+        value={chartPeriod}
+        onChange={setChartPeriod}
+        accent={accent}
+        compact
+        style={{ marginTop: 4 }}
+      />
+      <UIText variant="caption" tone="muted" style={{ marginTop: 8, marginBottom: 4 }}>
+        按日 / 周 / 月 / 季回看记录趋势；数值仍在每张卡片里记录。
+      </UIText>
 
       <SectionHeader
         title="我的统计"
@@ -312,7 +323,7 @@ export function StatisticsPage({
         actionLabel="＋ 自定义统计"
         onAction={openCustom}
         accent={accent}
-        style={{ marginTop: 20 }}
+        style={{ marginTop: 8 }}
       />
 
       {active.length === 0 ? (
@@ -329,6 +340,10 @@ export function StatisticsPage({
         active.map((statistic) => {
           const display = statisticDisplayValue(statistic, today);
           const goals = goalsOf(statistic);
+          const chartTarget =
+            chartPeriod === 'month'
+              ? undefined
+              : statistic.goals.find((goal) => goal.period === chartPeriod)?.target;
           return (
             <Surface key={statistic.id} style={styles.card}>
               <View style={styles.cardHead}>
@@ -359,6 +374,19 @@ export function StatisticsPage({
                   : statistic.aggregate === 'latest'
                     ? '还没有任何记录'
                     : '今天还没记录'}
+              </UIText>
+
+              <StatChart
+                buckets={statisticChartBuckets(statistic, chartPeriod, today)}
+                kind={statistic.kind}
+                unit={statistic.unit}
+                accent={accent}
+                {...(chartTarget !== undefined ? { target: chartTarget } : {})}
+              />
+              <UIText variant="caption" tone="faint" style={{ marginTop: 2 }}>
+                {statChartRangeLabel(chartPeriod)} · 按
+                {chartPeriod === 'day' ? '天' : chartPeriod === 'week' ? '周' : chartPeriod === 'month' ? '月' : '季'}
+                汇总
               </UIText>
 
               <View style={styles.goalsBlock}>
@@ -694,7 +722,6 @@ export function StatisticsPage({
 }
 
 const styles = StyleSheet.create({
-  introCard: { paddingVertical: 14 },
   card: { marginBottom: 10 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   valueBox: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },

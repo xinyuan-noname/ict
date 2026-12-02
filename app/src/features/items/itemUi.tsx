@@ -128,11 +128,11 @@ export function CategoryFilterBar({
   onChange
 }: {
   categories: readonly ItemCategory[];
-  value: string;
+  value: readonly string[];
   counts: Record<string, number>;
   total: number;
   hasUncategorized: boolean;
-  onChange: (categoryId: string) => void;
+  onChange: (categoryIds: string[]) => void;
 }): React.JSX.Element {
   const options = [
     { id: '', label: '全部', icon: '', count: total },
@@ -146,6 +146,15 @@ export function CategoryFilterBar({
       ? [{ id: '__none__', label: '未分类', icon: '·', count: counts.__none__ ?? 0 }]
       : [])
   ];
+  const toggle = (id: string): void => {
+    if (!id) {
+      onChange([]);
+      return;
+    }
+    onChange(
+      value.includes(id) ? value.filter((entry) => entry !== id) : [...value, id]
+    );
+  };
   return (
     <ScrollView
       horizontal
@@ -154,13 +163,13 @@ export function CategoryFilterBar({
       style={{ marginBottom: 12 }}
     >
       {options.map((option) => {
-        const active = option.id === value;
+        const active = option.id ? value.includes(option.id) : value.length === 0;
         return (
           <Pressable
             key={option.id || 'all'}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            onPress={() => onChange(option.id)}
+            onPress={() => toggle(option.id)}
             style={[
               styles.filterChip,
               active && { backgroundColor: palette.brand, borderColor: palette.brand }
@@ -226,6 +235,48 @@ export function CategoryMultiPicker({
               color={active ? palette.brand : palette.muted}
               style={{ fontWeight: active ? '700' : '500' }}
             >
+              {category.icon} {category.name}
+            </UIText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** 清单共享一个条目类别：单选。 */
+export function CategorySinglePicker({
+  categories,
+  value,
+  onChange
+}: {
+  categories: readonly ItemCategory[];
+  value: string;
+  onChange: (categoryId: string) => void;
+}): React.JSX.Element {
+  return (
+    <View style={styles.wrap}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: value === '' }}
+        onPress={() => onChange('')}
+        style={[styles.choice, value === '' && styles.choiceActive]}
+      >
+        <UIText variant="caption" color={value === '' ? palette.brand : palette.muted}>
+          不设类别
+        </UIText>
+      </Pressable>
+      {categories.map((category) => {
+        const active = value === category.id;
+        return (
+          <Pressable
+            key={category.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(category.id)}
+            style={[styles.choice, active && styles.choiceActive]}
+          >
+            <UIText variant="caption" color={active ? palette.brand : palette.muted}>
               {category.icon} {category.name}
             </UIText>
           </Pressable>

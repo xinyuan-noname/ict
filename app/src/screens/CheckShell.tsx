@@ -261,13 +261,20 @@ export function CheckShell({
   }, [aiOpen, categoryOpen]);
 
   const saveItem = (item: Item): void => {
+    const set = item.setId
+      ? itemsState.sets.find((entry) => entry.id === item.setId)
+      : undefined;
+    const nextItem =
+      set?.categoryId && !item.categoryIds.includes(set.categoryId)
+        ? { ...item, categoryIds: [...item.categoryIds, set.categoryId] }
+        : item;
     setItemsState((prev) => {
-      const exists = prev.items.some((entry) => entry.id === item.id);
+      const exists = prev.items.some((entry) => entry.id === nextItem.id);
       return {
         ...prev,
         items: exists
-          ? prev.items.map((entry) => (entry.id === item.id ? item : entry))
-          : [...prev.items, item]
+          ? prev.items.map((entry) => (entry.id === nextItem.id ? nextItem : entry))
+          : [...prev.items, nextItem]
       };
     });
   };
@@ -293,14 +300,25 @@ export function CheckShell({
   };
 
   const saveSet = (set: ItemSet): void => {
+    const previous = itemsState.sets.find((entry) => entry.id === set.id);
     setItemsState((prev) => {
       const exists = prev.sets.some((entry) => entry.id === set.id);
-      return {
-        ...prev,
-        sets: exists
-          ? prev.sets.map((entry) => (entry.id === set.id ? set : entry))
-          : [...prev.sets, set]
-      };
+      const sets = exists
+        ? prev.sets.map((entry) => (entry.id === set.id ? set : entry))
+        : [...prev.sets, set];
+      const items = prev.items.map((item) => {
+        if (item.setId !== set.id) {
+          return item;
+        }
+        let categoryIds = item.categoryIds.filter(
+          (id) => id !== previous?.categoryId || id === set.categoryId
+        );
+        if (set.categoryId && !categoryIds.includes(set.categoryId)) {
+          categoryIds = [...categoryIds, set.categoryId];
+        }
+        return { ...item, categoryIds };
+      });
+      return { ...prev, sets, items };
     });
   };
 
@@ -324,6 +342,14 @@ export function CheckShell({
     setItemsState((prev) => ({
       ...prev,
       categories: prev.categories.filter((category) => category.id !== categoryId),
+      sets: prev.sets.map((set) => {
+        if (set.categoryId !== categoryId) {
+          return set;
+        }
+        const next = { ...set };
+        delete next.categoryId;
+        return next;
+      }),
       items: removeCategory(prev.items, categoryId)
     }));
   };

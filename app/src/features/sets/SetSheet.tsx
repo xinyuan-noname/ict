@@ -1,28 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
   SET_ICON_CHOICES,
   SET_NAME_MAX,
+  type ItemCategory,
   type ItemSet
 } from '../../model/item';
+import { DateField } from '../../ui/DateField';
 import { AppButton, Sheet, UIText } from '../../ui/primitives';
 import { palette, radius } from '../../ui/theme';
-import { FieldLabel, IconChoiceGrid } from '../items/itemUi';
+import { CategorySinglePicker, FieldLabel, IconChoiceGrid } from '../items/itemUi';
 
 export interface SetDraft {
   name: string;
   icon: string;
   description: string;
+  categoryId: string;
+  deadline: string;
 }
 
 export function SetSheet({
   visible,
   set,
+  categories,
   onClose,
   onSubmit
 }: {
   visible: boolean;
   set: ItemSet | null;
+  categories: readonly ItemCategory[];
   onClose: () => void;
   onSubmit: (draft: SetDraft) => void;
 }): React.JSX.Element {
@@ -30,6 +36,8 @@ export function SetSheet({
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('📚');
   const [description, setDescription] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [deadline, setDeadline] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -39,6 +47,8 @@ export function SetSheet({
     setName(set?.name ?? '');
     setIcon(set?.icon ?? '📚');
     setDescription(set?.description ?? '');
+    setCategoryId(set?.categoryId ?? '');
+    setDeadline(set?.deadline ?? '');
     setError('');
   }, [visible, set]);
 
@@ -51,7 +61,9 @@ export function SetSheet({
     onSubmit({
       name: nextName.slice(0, SET_NAME_MAX),
       icon,
-      description: description.trim().slice(0, 80)
+      description: description.trim().slice(0, 80),
+      categoryId,
+      deadline
     });
   };
 
@@ -69,7 +81,7 @@ export function SetSheet({
       }
     >
       <UIText variant="caption" tone="muted" style={styles.intro}>
-        清单用来拆分一个较大的目标（如 12 章复习、项目交付），条目仍然可以单独在条目页管理。
+        清单用来拆分一个较大的目标，条目仍然可以单独在条目页管理。清单里的条目会共享这里选的类别。
       </UIText>
       <View style={styles.field}>
         <FieldLabel label="名称" hint={`${SET_NAME_MAX} 字以内`} />
@@ -90,6 +102,34 @@ export function SetSheet({
       <View style={styles.field}>
         <FieldLabel label="图标" />
         <IconChoiceGrid icons={SET_ICON_CHOICES} value={icon} onChange={setIcon} />
+      </View>
+      <View style={styles.field}>
+        <FieldLabel label="共享类别" hint="清单里的条目都会带上" />
+        <CategorySinglePicker
+          categories={categories}
+          value={categoryId}
+          onChange={setCategoryId}
+        />
+      </View>
+      <View style={styles.field}>
+        <FieldLabel label="完成时间" hint="可留空；过期后不再显示条目" />
+        <DateField
+          value={deadline}
+          onChange={setDeadline}
+          accent={palette.brand}
+          placeholder="选择完成时间"
+        />
+        {deadline ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setDeadline('')}
+            style={({ pressed }) => [styles.clearDate, pressed && { opacity: 0.6 }]}
+          >
+            <UIText variant="caption" color={palette.muted}>
+              清除完成时间
+            </UIText>
+          </Pressable>
+        ) : null}
       </View>
       <View style={styles.field}>
         <FieldLabel label="说明" hint="可选" />
@@ -123,5 +163,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
     color: palette.ink
-  }
+  },
+  clearDate: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 2 }
 });

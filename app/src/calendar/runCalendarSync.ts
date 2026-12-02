@@ -1,4 +1,6 @@
 import { loadItemsState } from '../check/itemStore';
+import { activeItems } from '../model/item';
+import { businessToday } from '../model/waterGoal';
 import {
   isCalendarSyncSupported,
   requestCalendarPermission,
@@ -33,7 +35,7 @@ export async function runCalendarSync(
   }
   try {
     const itemsState = await loadItemsState();
-    const events = buildCalendarEvents(itemsState.items);
+    const events = buildCalendarEvents(activeItems(itemsState, businessToday()));
     const summary = await syncCalendarEvents(events);
     const at = new Date().toISOString();
     await saveCalendarSyncState({

@@ -104,7 +104,8 @@ describe('五部分信息架构', () => {
     expect(text).toContain('体重');
     expect(text).toContain('饮水');
     expect(text).toContain('运动');
-    expect(text).toContain('记录数值，设定日 / 周 / 季目标');
+    expect(text).toContain('按日 / 周 / 月 / 季回看记录趋势');
+    expect(text).toContain('最近 7 天');
     expect(text).not.toContain('每日记录');
   });
 

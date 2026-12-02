@@ -83,13 +83,13 @@ describe('条目 / 清单 / 统计 闭环', () => {
     await wait(300);
 
     expect(root.textContent ?? '').toContain('读完第一章');
-    expect(root.textContent ?? '').toContain('待完成');
+    expect(root.textContent ?? '').toContain('全部 1');
 
     const check = document.querySelector('[aria-label="完成 读完第一章"]') as HTMLElement | null;
     expect(check).toBeTruthy();
     check?.click();
     await wait(250);
-    expect(root.textContent ?? '').toContain('今日完成');
+    expect(root.textContent ?? '').toContain('✓ 完成');
 
     tab(root, '日历')?.click();
     await wait(300);
@@ -104,6 +104,49 @@ describe('条目 / 清单 / 统计 闭环', () => {
     buttonByText('删除这条目', true)?.click();
     await wait(300);
     expect(root.textContent ?? '').toContain('还没有条目');
+  });
+
+  test('类别筛选支持多选并取并集', async () => {
+    const root = mountShell();
+    await wait(300);
+
+    buttonByText('＋ 新建条目')?.click();
+    await wait(200);
+    const firstInput = document.querySelector(
+      'input[placeholder="如：完成第一章·笔记"]'
+    ) as HTMLInputElement | null;
+    if (firstInput) {
+      typeInto(firstInput, '学习条目');
+    }
+    lastButtonByText('📚 学习')?.click();
+    await wait(100);
+    buttonByText('添加条目', true)?.click();
+    await wait(300);
+
+    buttonByText('＋ 新建条目')?.click();
+    await wait(200);
+    const secondInput = document.querySelector(
+      'input[placeholder="如：完成第一章·笔记"]'
+    ) as HTMLInputElement | null;
+    if (secondInput) {
+      typeInto(secondInput, '工作条目');
+    }
+    lastButtonByText('💼 工作')?.click();
+    await wait(100);
+    buttonByText('添加条目', true)?.click();
+    await wait(300);
+
+    buttonByText('📚 学习')?.click();
+    await wait(150);
+    buttonByText('💼 工作')?.click();
+    await wait(200);
+    expect(root.textContent ?? '').toContain('学习条目');
+    expect(root.textContent ?? '').toContain('工作条目');
+
+    buttonByText('📚 学习')?.click();
+    await wait(200);
+    expect(root.textContent ?? '').not.toContain('学习条目');
+    expect(root.textContent ?? '').toContain('工作条目');
   });
 
   test('新建清单并按章节批量生成条目', async () => {

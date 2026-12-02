@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
+  activeItems,
   categoryById,
   createItem,
-  itemSummary,
-  itemsForCategory,
+  itemsForCategories,
   setById,
   sortItems,
   type Item,
@@ -20,7 +20,6 @@ import {
   PageScroll,
   ProgressBar,
   SectionHeader,
-  StatTile,
   Surface,
   UIText
 } from '../../ui/primitives';
@@ -48,16 +47,15 @@ export function ItemsPage({
 }: ItemsPageProps): React.JSX.Element {
   const { feature } = useTheme();
   const accent = feature.custom.main;
-  const deep = feature.custom.deep;
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState<string[]>([]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
 
-  const summary = itemSummary(state.items, today);
   const reminders = goalReminders(statistics, today);
+  const active = useMemo(() => activeItems(state, today), [state, today]);
   const counts = useMemo(() => {
     const result: Record<string, number> = {};
-    for (const item of state.items) {
+    for (const item of active) {
       if (item.categoryIds.length === 0) {
         result.__none__ = (result.__none__ ?? 0) + 1;
         continue;
@@ -67,28 +65,26 @@ export function ItemsPage({
       }
     }
     return result;
-  }, [state.items]);
+  }, [active]);
   const visibleItems = useMemo(
-    () => sortItems(itemsForCategory(state.items, filter)),
-    [state.items, filter]
+    () => sortItems(itemsForCategories(active, filter)),
+    [active, filter]
   );
-  const defaultCategoryId = filter && filter !== '__none__' ? filter : undefined;
+  const defaultCategoryId =
+    filter.length === 1 && filter[0] !== '__none__' ? filter[0] : undefined;
 
-  // 类别被删除 / 未分类条目清空后，筛选回落到「全部」。
+  // 类别被删除 / 未分类条目清空后，把失效的筛选去掉。
   useEffect(() => {
-    if (!filter) {
-      return;
-    }
-    if (filter === '__none__') {
-      if ((counts.__none__ ?? 0) === 0) {
-        setFilter('');
-      }
-      return;
-    }
-    if (!state.categories.some((category) => category.id === filter)) {
-      setFilter('');
-    }
-  }, [filter, counts.__none__, state.categories]);
+    setFilter((prev) => {
+      const next = prev.filter((id) => {
+        if (id === '__none__') {
+          return (counts.__none__ ?? 0) > 0;
+        }
+        return state.categories.some((category) => category.id === id);
+      });
+      return next.length === prev.length ? prev : next;
+    });
+  }, [counts.__none__, state.categories]);
 
   const openCreate = (): void => {
     setEditing(null);
@@ -158,28 +154,17 @@ export function ItemsPage({
   return (
     <>
       <PageScroll>
-        <Surface tone="soft" style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <StatTile value={summary.open} label="待完成" accent={deep} />
-            <StatTile value={summary.todayDone} label="今日完成" accent={deep} />
-            <StatTile value={summary.total} label="全部条目" accent={deep} />
-          </View>
-          <UIText variant="caption" tone="muted" style={{ marginTop: 6 }}>
-            条目是一次性任务；清单负责把大目标拆成条目。
-          </UIText>
-        </Surface>
-
         <SectionHeader
           title="类别筛选"
-          caption="一个条目可以有多个类别"
+          caption="一个条目可以有多个类别；筛选也可以多选"
           accent={accent}
-          style={{ marginTop: 20 }}
+          style={{ marginTop: 4 }}
         />
         <CategoryFilterBar
           categories={state.categories}
           value={filter}
           counts={counts}
-          total={state.items.length}
+          total={active.length}
           hasUncategorized={(counts.__none__ ?? 0) > 0}
           onChange={setFilter}
         />
@@ -253,7 +238,7 @@ export function ItemsPage({
         />
 
         {visibleItems.length === 0 ? (
-          state.items.length === 0 ? (
+          active.length === 0 ? (
             <Surface tone="soft" style={styles.emptyCard}>
               <IconBadge icon="✅" accent={accent} size={48} />
               <UIText variant="h2" style={{ marginTop: 12 }}>
@@ -324,8 +309,6 @@ export function ItemsPage({
 }
 
 const styles = StyleSheet.create({
-  summaryCard: { paddingVertical: 14 },
-  summaryRow: { flexDirection: 'row', gap: 8 },
   reminderRow: {
     flexDirection: 'row',
     alignItems: 'center',

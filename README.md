@@ -18,11 +18,12 @@ Android Release 已指向 `http://119.3.209.2`，当前为临时 HTTP 演示；�
 `check` 是一个跨端「条目 + 清单 + 日历 + 统计」App：
 
 - **一次性条目**：一条条目就是一件可以一次完成的事（如「完成第一章·笔记」），完成即结束，不再每天重复。
-- **多个类别**：每个条目可以选多个类别；条目页顶部按类别筛选，并支持「未分类」。
+- **多个类别**：每个条目可以选多个类别；条目页顶部的类别筛选也支持多选取并集，并支持「未分类」。
 - **清单**：把一个目标拆成若干条目。例如 12 章复习 → 每章「笔记 / 例题 / 错题」；一个项目 → 需求 / 设计 / 开发 / 测试 / 演示。支持按章节批量生成；删除清单会连同其中的条目一起删除。
-- **Markdown 导入 / 导出**：清单可导出 `.md`，保留 H2/H3 分组与 `[x]` 完成状态；也可导入 `.md` 或直接粘贴 Markdown——`#` 是清单名、`##` 是分组、`- [ ]` 是条目、`- [x]` 是已完成。示例：`D:\project\STUDY\english.md` 可直接导入为 44 条、7 个分组的清单。Web 可直接选择/下载文件，手机端用粘贴与系统分享。
-- **日历**：按计划日与完成日回看；点条目可以补记完成或取消，月视图显示完成点阵、活跃天数与连续完成。
-- **统计**：默认身高、体重、饮水、运动，可随时开关；记录数值，并创建日 / 周 / 季目标。目标会作为提醒出现在条目页，数值仍在统计页记录。
+- **清单共享类别与完成时间**：每个清单可设一个共享类别，清单里的条目自动带上；可设完成时间，过期后清单进入「已结束」，其条目不再进入条目与日历。
+- **Markdown 导入 / 导出**：清单可导出 `.md`，保留 H2/H3 分组与 `[x]` 完成状态；也可导入 `.md` 或直接粘贴 Markdown——`#` 是清单名、`##` 是分组、`- [ ]` 是条目、`- [x]` 是已完成。示例：`D:\project\STUDY\english.md` 可直接导入为 44 条、7 个分组的清单。中文输入法的全角 `＃＊－［］＞` 也能识别。Web 可直接选择/下载文件，手机端用粘贴与系统分享。
+- **日历**：按计划日与完成日回看；点条目可以补记完成或取消，月视图显示完成点阵、活跃天数与连续完成。计划日已过且未完成的条目会在日历里红色预警，一键补完成。
+- **统计**：默认身高、体重、饮水、运动，可随时开关；统计页是管理页，可记录数值、设日 / 周 / 季目标，并按日 / 周 / 月 / 季查看柱状图 + 折线趋势（带目标线）。目标会作为提醒出现在条目页，数值仍在统计页记录。
 - **自定义统计**：可新增花销、阅读等统计，选择「达到 / 限额」与「累计 / 取最新值」。
 - **AI 生成清单**：输入项目目标后由 Ollama 拆成条目，先展示规划思路与追问，确认后才保存。
 - **类别管理**：顶部齿轮统一管理类别，删除类别只解除关联，不删除条目。
@@ -132,10 +133,10 @@ adb install -r .\app\build\outputs\apk\release\app-release.apk
 ```text
 app/src/
   app/          应用外壳（宽屏产品叙事 + 手机预览）、导航守卫
-  features/items/      条目页、条目编辑、类别多选、AI 草稿映射
-  features/calendar/   日历：计划日 / 完成日回看
-  features/sets/       清单列表与详情、章节批量生成、Markdown 导入/导出、AI 生成清单
-  features/stats/      统计：默认四项、开关、日/周/季目标、数值记录
+  features/items/      条目页、条目编辑、多选类别筛选、AI 草稿映射
+  features/calendar/   日历：计划日 / 完成日回看、过期预警
+  features/sets/       清单列表与详情、共享类别 / 完成时间、章节批量生成、Markdown 导入/导出、AI 生成清单
+  features/stats/      统计管理、日/周/月/季图表、目标、数值记录
   features/categories/ 类别管理弹层
   features/custom/     AI 规划展示组件（思路时间线、问答）
   features/profile/    我的（身体档案、华为日历、账号）
@@ -161,10 +162,11 @@ db/             RDS for MySQL schema 基线
 
 1. 「条目」→「＋ 新建条目」：写标题，选多个类别，可选清单与计划日。
 2. 勾圆圈完成；点标题编辑或删除。
-3. 「清单」→ 新建清单 → 添加条目，或用「按章节批量生成」一次生成 12 章 × 3 条；也可以「导入 Markdown」或让 AI 生成。
+3. 「清单」→ 新建清单（可设共享类别与完成时间）→ 添加条目，或用「按章节批量生成」一次生成 12 章 × 3 条；也可以「导入 Markdown」或让 AI 生成。
 4. 「清单」详情右上角「导出 Markdown」可下载 `.md`，分组和完成状态会保留。
-5. 「统计」→ 默认身高 / 体重 / 饮水 / 运动，可开关；点「记录」写数值，点「＋ 目标」设每天 / 每周 / 每季目标。
+5. 「统计」→ 记录身高 / 体重 / 饮水 / 运动，可设日 / 周 / 季目标；顶部切换「日 / 周 / 月 / 季」看柱状图与折线趋势。
 6. 统计目标会出现在条目页「统计提醒」里，点提醒跳到统计页记录。
+7. 计划日已过且未完成的条目会在日历顶部的红色预警里，点一下即可补完成。
 
 ### 新增一个云资源探活
 
@@ -191,7 +193,7 @@ cd ..
 npm run check:contracts
 ```
 
-当前基线：前端 180 个单元测试 + 35 个 Web 交互测试通过，Go 全包测试通过，Webpack 生产构建通过。
+当前基线：前端 188 个单元测试 + 36 个 Web 交互测试通过，Go 全包测试通过，Webpack 生产构建通过。
 
 ## 截图
 
@@ -199,7 +201,9 @@ npm run check:contracts
 |---|---|---|---|
 | ![条目](docs/screenshots/check-items.png) | ![日历](docs/screenshots/check-calendar.png) | ![清单](docs/screenshots/check-sets.png) | ![统计](docs/screenshots/check-stats.png) |
 
-更多：[清单详情（章节拆分）](docs/screenshots/check-set-detail.png) · [日 / 周 / 季目标](docs/screenshots/check-goal-sheet.png) · [类别管理](docs/screenshots/check-categories.png)
+更多：[清单详情（共享类别 / 完成时间）](docs/screenshots/check-set-detail.png) · [新建清单（共享类别 / 完成时间）](docs/screenshots/check-set-sheet.png) · [日 / 周 / 季目标](docs/screenshots/check-goal-sheet.png) · [类别管理](docs/screenshots/check-categories.png)
+
+统计图表：[周](docs/screenshots/check-stats-week.png) · [月](docs/screenshots/check-stats-month.png) · [季](docs/screenshots/check-stats-quarter.png)
 
 Markdown 导入 / 导出：
 

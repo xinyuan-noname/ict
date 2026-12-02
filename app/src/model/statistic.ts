@@ -6,6 +6,8 @@ import { newGoalId } from './item';
 
 export type StatisticKind = 'reach' | 'limit';
 export type StatisticPeriod = 'day' | 'week' | 'quarter';
+/** 图表时间粒度：日 / 周 / 月 / 季 */
+export type StatChartPeriod = StatisticPeriod | 'month';
 /** 周/季目标按累计值，还是取区间内最新一次记录 */
 export type StatisticAggregate = 'sum' | 'latest';
 
@@ -48,6 +50,20 @@ export const STATISTIC_KIND_LABEL: Record<StatisticKind, string> = {
   reach: '达到',
   limit: '限额'
 };
+
+export const STAT_CHART_PERIODS: readonly {
+  key: StatChartPeriod;
+  label: string;
+}[] = [
+  { key: 'day', label: '日' },
+  { key: 'week', label: '周' },
+  { key: 'month', label: '月' },
+  { key: 'quarter', label: '季' }
+];
+
+export function statChartPeriodLabel(period: StatChartPeriod): string {
+  return STAT_CHART_PERIODS.find((entry) => entry.key === period)?.label ?? '日';
+}
 
 export const STATISTIC_ICON_CHOICES: readonly string[] = [
   '📏',
@@ -209,6 +225,196 @@ export function statisticLatestRecord(
     return { value: 0, hasValue: false };
   }
   return { value: statistic.records[last] ?? 0, hasValue: true, day: last };
+}
+
+function addDays(day: string, amount: number): string {
+  const date = dateDay(day);
+  if (!date) {
+    return day;
+  }
+  date.setUTCDate(date.getUTCDate() + amount);
+  return isoDay(date);
+}
+
+function monthStart(day: string): string {
+  return `${day.slice(0, 8)}01`;
+}
+
+function addMonths(day: string, amount: number): string {
+  const date = dateDay(day);
+  if (!date) {
+    return day;
+  }
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + amount);
+  return isoDay(date);
+}
+
+function rangeValue(
+  statistic: Statistic,
+  start: string,
+  end: string
+): PeriodValue {
+  const days = Object.keys(statistic.records)
+    .filter((day) => day >= start && day <= end)
+    .sort();
+  if (days.length === 0) {
+    return { value: 0, hasValue: false };
+  }
+  if (statistic.aggregate === 'latest') {
+    const last = days[days.length - 1];
+    if (!last) {
+      return { value: 0, hasValue: false };
+    }
+    return { value: statistic.records[last] ?? 0, hasValue: true, day: last };
+  }
+  return {
+    value: days.reduce((sum, day) => sum + (statistic.records[day] ?? 0), 0),
+    hasValue: true,
+    day: days[days.length - 1]
+  };
+}
+
+export interface StatChartBucket {
+  key: string;
+  label: string;
+  start: string;
+  end: string;
+  value: number;
+  hasValue: boolean;
+  /** 该桶是否达到 / 未超本周期目标 */
+  met?: boolean;
+}
+
+const CHART_DEFAULT_COUNT: Record<StatChartPeriod, number> = {
+  day: 7,
+  week: 6,
+  month: 6,
+  quarter: 4
+};
+
+export function statChartBucketCount(period: StatChartPeriod): number {
+  return CHART_DEFAULT_COUNT[period];
+}
+
+/** 统计卡片下方的柱状 / 折线数据：按日、周、月、季聚合。 */
+export function statisticChartBuckets(
+  statistic: Statistic,
+  period: StatChartPeriod,
+  today: string,
+  count = CHART_DEFAULT_COUNT[period]
+): StatChartBucket[] {
+  const date = dateDay(today);
+  if (!date) {
+    return [];
+  }
+  const target =
+    period === 'month'
+      ? undefined
+      : statistic.goals.find((goal) => goal.period === period)?.target;
+  const buckets: StatChartBucket[] = [];
+
+  if (period === 'day') {
+    for (let offset = count - 1; offset >= 0; offset -= 1) {
+      const start = addDays(today, -offset);
+      const value = rangeValue(statistic, start, start);
+      buckets.push({
+        key: start,
+        label: String(Number(start.slice(8))),
+        start,
+        end: start,
+        ...value,
+        ...(target !== undefined && value.hasValue
+          ? {
+              met:
+                statistic.kind === 'reach'
+                  ? value.value >= target
+                  : value.value <= target
+            }
+          : {})
+      });
+    }
+    return buckets;
+  }
+
+  if (period === 'week') {
+    const weekStart = statPeriodStart('week', today);
+    for (let offset = count - 1; offset >= 0; offset -= 1) {
+      const start = addDays(weekStart, -7 * offset);
+      const end = addDays(start, 6);
+      const value = rangeValue(statistic, start, end);
+      buckets.push({
+        key: start,
+        label: `${Number(start.slice(5, 7))}/${Number(start.slice(8))}`,
+        start,
+        end,
+        ...value,
+        ...(target !== undefined && value.hasValue
+          ? {
+              met:
+                statistic.kind === 'reach'
+                  ? value.value >= target
+                  : value.value <= target
+            }
+          : {})
+      });
+    }
+    return buckets;
+  }
+
+  if (period === 'month') {
+    const start = monthStart(today);
+    for (let offset = count - 1; offset >= 0; offset -= 1) {
+      const bucketStart = addMonths(start, -offset);
+      const end = addDays(addMonths(bucketStart, 1), -1);
+      const value = rangeValue(statistic, bucketStart, end);
+      buckets.push({
+        key: bucketStart,
+        label: `${Number(bucketStart.slice(5, 7))}月`,
+        start: bucketStart,
+        end,
+        ...value
+      });
+    }
+    return buckets;
+  }
+
+  const quarterStart = statPeriodStart('quarter', today);
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const bucketStart = addMonths(quarterStart, -3 * offset);
+    const end = addDays(addMonths(bucketStart, 3), -1);
+    const value = rangeValue(statistic, bucketStart, end);
+    buckets.push({
+      key: bucketStart,
+      label: `Q${Math.floor(Number(bucketStart.slice(5, 7)) / 3) + 1}`,
+      start: bucketStart,
+      end,
+      ...value,
+      ...(target !== undefined && value.hasValue
+        ? {
+            met:
+              statistic.kind === 'reach'
+                ? value.value >= target
+                : value.value <= target
+          }
+        : {})
+    });
+  }
+  return buckets;
+}
+
+export function statChartRangeLabel(period: StatChartPeriod): string {
+  const count = CHART_DEFAULT_COUNT[period];
+  if (period === 'day') {
+    return `最近 ${count} 天`;
+  }
+  if (period === 'week') {
+    return `最近 ${count} 周`;
+  }
+  if (period === 'month') {
+    return `最近 ${count} 个月`;
+  }
+  return `最近 ${count} 季`;
 }
 
 /** 卡片右上角的大数字：累计型显示今天，latest 型显示最新一次。 */

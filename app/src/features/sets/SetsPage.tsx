@@ -6,6 +6,7 @@ import {
   createItem,
   createItemSet,
   groupItemsBySection,
+  isSetActive,
   itemsOfSet,
   setById,
   type Item,
@@ -26,6 +27,7 @@ import {
   AppButton,
   IconBadge,
   PageScroll,
+  Pill,
   ProgressBar,
   SectionHeader,
   Surface,
@@ -43,6 +45,11 @@ export interface SetsPageProps {
   onDeleteItem: (itemId: string) => void;
   onToggleItem: (itemId: string, day: string) => void;
   onAiCreate: () => void;
+}
+
+function formatDayShort(day: string): string {
+  const [, month, date] = day.split('-');
+  return `${Number(month)}月${Number(date)}日`;
 }
 
 /** 清单：把一个目标拆成若干一次性条目（如 12 章的笔记/例题/错题）。 */
@@ -77,6 +84,79 @@ export function SetsPage({
   const progress = selectedSet
     ? countItemsOfSet(state, selectedSet.id)
     : { done: 0, total: 0 };
+  const selectedCategory = selectedSet?.categoryId
+    ? categoryById(state, selectedSet.categoryId)
+    : undefined;
+  const selectedActive = selectedSet ? isSetActive(selectedSet, today) : true;
+  const activeSets = state.sets.filter((set) => isSetActive(set, today));
+  const expiredSets = state.sets.filter((set) => !isSetActive(set, today));
+
+  const renderSetCard = (set: ItemSet, expired: boolean): React.JSX.Element => {
+    const totals = countItemsOfSet(state, set.id);
+    const category = set.categoryId ? categoryById(state, set.categoryId) : undefined;
+    const meta = [
+      category ? `${category.icon} ${category.name}` : '',
+      set.deadline
+        ? `${expired ? '已结束' : '截止'} ${formatDayShort(set.deadline)}`
+        : ''
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <Pressable
+        key={set.id}
+        accessibilityRole="button"
+        accessibilityLabel={`打开清单 ${set.name}`}
+        onPress={() => setSelectedSetId(set.id)}
+        style={({ pressed }) => [pressed && { opacity: 0.8 }]}
+      >
+        <Surface style={[styles.setCard, expired && { opacity: 0.62 }]}>
+          <View style={styles.setHead}>
+            <IconBadge
+              icon={set.icon}
+              accent={expired ? palette.muted : accent}
+              size={40}
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <UIText variant="bodyStrong" numberOfLines={1}>
+                {set.name}
+              </UIText>
+              <UIText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
+                {totals.total} 条 · 已完成 {totals.done}
+                {set.description ? ` · ${set.description}` : ''}
+              </UIText>
+              {meta ? (
+                <UIText
+                  variant="caption"
+                  color={expired ? palette.danger : palette.muted}
+                  numberOfLines={1}
+                  style={{ marginTop: 1 }}
+                >
+                  {meta}
+                </UIText>
+              ) : null}
+            </View>
+            <UIText variant="bodyStrong" tone="faint">
+              ›
+            </UIText>
+          </View>
+          <View style={{ marginTop: 10 }}>
+            <ProgressBar
+              ratio={totals.total > 0 ? totals.done / totals.total : 0}
+              color={
+                expired
+                  ? palette.faint
+                  : totals.total > 0 && totals.done === totals.total
+                    ? palette.success
+                    : accent
+              }
+              height={6}
+            />
+          </View>
+        </Surface>
+      </Pressable>
+    );
+  };
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !selectedSetId) {
@@ -111,12 +191,24 @@ export function SetsPage({
       } else {
         delete next.description;
       }
+      if (draft.categoryId) {
+        next.categoryId = draft.categoryId;
+      } else {
+        delete next.categoryId;
+      }
+      if (draft.deadline) {
+        next.deadline = draft.deadline;
+      } else {
+        delete next.deadline;
+      }
       onSaveSet(next);
     } else {
       const created = createItemSet({
         name: draft.name,
         icon: draft.icon,
-        ...(draft.description ? { description: draft.description } : {})
+        ...(draft.description ? { description: draft.description } : {}),
+        ...(draft.categoryId ? { categoryId: draft.categoryId } : {}),
+        ...(draft.deadline ? { deadline: draft.deadline } : {})
       });
       onSaveSet(created);
       setSelectedSetId(created.id);
@@ -136,11 +228,15 @@ export function SetsPage({
   };
 
   const submitItem = (draft: ItemDraft): void => {
+    const sharedCategoryId = selectedSet?.categoryId;
+    const mergedCategoryIds = sharedCategoryId
+      ? [...new Set([...draft.categoryIds, sharedCategoryId])]
+      : draft.categoryIds;
     if (editingItem) {
       const next: Item = {
         ...editingItem,
         title: draft.title,
-        categoryIds: draft.categoryIds
+        categoryIds: mergedCategoryIds
       };
       if (draft.setId) {
         next.setId = draft.setId;
@@ -162,7 +258,7 @@ export function SetsPage({
       onSaveItem(
         createItem({
           title: draft.title,
-          categoryIds: draft.categoryIds,
+          categoryIds: mergedCategoryIds,
           ...(draft.setId ? { setId: draft.setId } : {}),
           ...(draft.dueDay ? { dueDay: draft.dueDay } : {}),
           ...(draft.note ? { note: draft.note } : {})
@@ -178,14 +274,22 @@ export function SetsPage({
       return;
     }
     const created = draft.titles.map((title) =>
-      createItem({ title, setId: selectedSet.id })
+      createItem({
+        title,
+        setId: selectedSet.id,
+        categoryIds: selectedSet.categoryId ? [selectedSet.categoryId] : []
+      })
     );
     onAddItems(created);
     setChapterOpen(false);
   };
 
   const importMarkdown = (input: ImportMarkdownInput): void => {
-    const set = createItemSet({ name: input.name, icon: '📄' });
+    const set = createItemSet({
+      name: input.name,
+      icon: '📄',
+      ...(input.categoryIds[0] ? { categoryId: input.categoryIds[0] } : {})
+    });
     const created = input.items.map((parsed) =>
       createItem({
         title: parsed.title,
@@ -267,6 +371,23 @@ export function SetsPage({
                 <UIText variant="caption" tone="muted" style={{ marginTop: 3 }}>
                   {progress.total} 条条目 · 已完成 {progress.done}
                 </UIText>
+                {selectedCategory || selectedSet.deadline ? (
+                  <View style={styles.metaRow}>
+                    {selectedCategory ? (
+                      <Pill
+                        label={`${selectedCategory.icon} ${selectedCategory.name}`}
+                        accent={accent}
+                      />
+                    ) : null}
+                    {selectedSet.deadline ? (
+                      <Pill
+                        label={`${selectedActive ? '截止' : '已结束'} ${formatDayShort(selectedSet.deadline)}`}
+                        accent={selectedActive ? accent : palette.danger}
+                        tone="outline"
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
               <View style={styles.progressNum}>
                 <UIText variant="h2" color={deep}>
@@ -369,6 +490,7 @@ export function SetsPage({
         <SetSheet
           visible={setSheetOpen}
           set={editingSet}
+          categories={state.categories}
           onClose={() => {
             setSetSheetOpen(false);
             setEditingSet(null);
@@ -386,6 +508,7 @@ export function SetsPage({
           categories={state.categories}
           sets={state.sets}
           defaultSetId={selectedSet.id}
+          {...(selectedSet.categoryId ? { defaultCategoryId: selectedSet.categoryId } : {})}
           onClose={() => {
             setItemSheetOpen(false);
             setEditingItem(null);
@@ -454,43 +577,32 @@ export function SetsPage({
           </Surface>
         ) : (
           <>
-            {state.sets.map((set) => {
-              const totals = countItemsOfSet(state, set.id);
-              return (
-                <Pressable
-                  key={set.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`打开清单 ${set.name}`}
-                  onPress={() => setSelectedSetId(set.id)}
-                  style={({ pressed }) => [pressed && { opacity: 0.8 }]}
-                >
-                  <Surface style={styles.setCard}>
-                    <View style={styles.setHead}>
-                      <IconBadge icon={set.icon} accent={accent} size={40} />
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <UIText variant="bodyStrong" numberOfLines={1}>
-                          {set.name}
-                        </UIText>
-                        <UIText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
-                          {totals.total} 条 · 已完成 {totals.done}
-                          {set.description ? ` · ${set.description}` : ''}
-                        </UIText>
-                      </View>
-                      <UIText variant="bodyStrong" tone="faint">
-                        ›
-                      </UIText>
-                    </View>
-                    <View style={{ marginTop: 10 }}>
-                      <ProgressBar
-                        ratio={totals.total > 0 ? totals.done / totals.total : 0}
-                        color={totals.total > 0 && totals.done === totals.total ? palette.success : accent}
-                        height={6}
-                      />
-                    </View>
-                  </Surface>
-                </Pressable>
-              );
-            })}
+            {activeSets.map((set) => renderSetCard(set, false))}
+            {activeSets.length === 0 ? (
+              <Surface tone="soft" style={styles.emptyCard}>
+                <UIText variant="body" tone="muted">
+                  没有进行中的清单。
+                </UIText>
+                <AppButton
+                  label="＋ 新建清单"
+                  accent={accent}
+                  size="sm"
+                  onPress={openCreateSet}
+                  style={{ marginTop: 10 }}
+                />
+              </Surface>
+            ) : null}
+            {expiredSets.length > 0 ? (
+              <>
+                <SectionHeader
+                  title="已结束"
+                  caption="完成时间已过；这些条目不再进入条目与日历"
+                  accent={palette.muted}
+                  style={{ marginTop: 18 }}
+                />
+                {expiredSets.map((set) => renderSetCard(set, true))}
+              </>
+            ) : null}
             <View style={styles.actionRow}>
               <AppButton
                 label="导入 Markdown"
@@ -518,6 +630,7 @@ export function SetsPage({
       <SetSheet
         visible={setSheetOpen}
         set={editingSet}
+        categories={state.categories}
         onClose={() => {
           setSetSheetOpen(false);
           setEditingSet(null);
@@ -548,6 +661,7 @@ const styles = StyleSheet.create({
   },
   back: { paddingVertical: 4 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   sectionTitle: { fontWeight: '800', marginTop: 14, marginBottom: 6 },
   setCard: { marginBottom: 10 },
   setHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },

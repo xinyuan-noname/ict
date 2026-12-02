@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
+  activeItems,
   categoryById,
   completedOn,
   completionStreak,
   monthCompletedByDay,
+  overdueItems,
   plannedOn,
   setById,
   type Item,
@@ -58,9 +60,15 @@ export function CalendarPage({
   const [selectedDay, setSelectedDay] = useState<string>(today);
 
   const cells = useMemo(() => monthCells(month), [month]);
+  const sourceItems = useMemo(() => activeItems(state, today), [state, today]);
   const doneByDay = useMemo(
-    () => monthCompletedByDay(state.items, month),
-    [state.items, month]
+    () => monthCompletedByDay(sourceItems, month),
+    [sourceItems, month]
+  );
+  const overdue = useMemo(() => overdueItems(sourceItems, today), [sourceItems, today]);
+  const overdueDays = useMemo(
+    () => new Set(overdue.flatMap((item) => (item.dueDay ? [item.dueDay] : []))),
+    [overdue]
   );
   const weeks = useMemo(() => {
     const rows: (typeof cells)[] = [];
@@ -72,12 +80,12 @@ export function CalendarPage({
 
   const monthTotal = Object.values(doneByDay).reduce((sum, value) => sum + value, 0);
   const activeDays = Object.values(doneByDay).filter((value) => value > 0).length;
-  const streak = completionStreak(state.items, today);
+  const streak = completionStreak(sourceItems, today);
   const currentMonth = monthOf(today);
   const canGoNext = month < currentMonth;
   const selectedFuture = isFutureDay(selectedDay, today);
-  const completed = completedOn(state.items, selectedDay);
-  const planned = plannedOn(state.items, selectedDay);
+  const completed = completedOn(sourceItems, selectedDay);
+  const planned = plannedOn(sourceItems, selectedDay);
 
   const categoryOf = (item: Item): ItemCategory[] =>
     item.categoryIds.flatMap((id) => {
@@ -197,6 +205,14 @@ export function CalendarPage({
                     >
                       {cell.date}
                     </UIText>
+                    {overdueDays.has(cell.day) ? (
+                      <View
+                        style={[
+                          styles.overdueDot,
+                          { backgroundColor: selected ? palette.white : palette.danger }
+                        ]}
+                      />
+                    ) : null}
                     <View style={styles.dotRow}>
                       {Array.from({ length: Math.min(done, 4) }).map((_, index) => (
                         <View
@@ -244,6 +260,50 @@ export function CalendarPage({
           </View>
         ) : null}
       </Surface>
+
+      {overdue.length > 0 ? (
+        <Surface tone="soft" style={styles.overdueCard}>
+          <View style={styles.overdueHead}>
+            <UIText variant="bodyStrong" color={palette.danger}>
+              ⚠ {overdue.length} 条条目已过期
+            </UIText>
+            <UIText variant="caption" tone="muted">
+              计划日已过，仍在待完成
+            </UIText>
+          </View>
+          {overdue.slice(0, 4).map((item) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={`完成过期条目 ${item.title}`}
+              onPress={() => onToggleItem(item.id, today)}
+              style={({ pressed }) => [styles.overdueRow, pressed && { opacity: 0.65 }]}
+            >
+              <View style={styles.overdueMark}>
+                <UIText variant="caption" color={palette.white} style={{ fontWeight: '800' }}>
+                  !
+                </UIText>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <UIText variant="small" numberOfLines={1}>
+                  {item.title}
+                </UIText>
+                <UIText variant="caption" color={palette.danger}>
+                  计划 {dayLabel(item.dueDay ?? today)} · 点此完成
+                </UIText>
+              </View>
+              <UIText variant="caption" tone="faint">
+                完成 ›
+              </UIText>
+            </Pressable>
+          ))}
+          {overdue.length > 4 ? (
+            <UIText variant="caption" tone="muted" style={{ marginTop: 4 }}>
+              还有 {overdue.length - 4} 条，去条目页查看。
+            </UIText>
+          ) : null}
+        </Surface>
+      ) : null}
 
       <SectionHeader
         title={`${dayLabel(selectedDay)} · ${weekdayLabel(selectedDay)}`}
@@ -361,10 +421,37 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     marginHorizontal: 1,
     borderRadius: 12,
-    minHeight: 42
+    minHeight: 42,
+    position: 'relative'
   },
   cellDate: { fontSize: 12, lineHeight: 17 },
   dotRow: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 8, marginTop: 2 },
+  overdueDot: {
+    position: 'absolute',
+    top: 6,
+    right: 7,
+    width: 5,
+    height: 5,
+    borderRadius: 3
+  },
+  overdueCard: { marginTop: 12, paddingVertical: 12 },
+  overdueHead: { gap: 2, marginBottom: 8 },
+  overdueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: palette.line
+  },
+  overdueMark: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: palette.danger,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   dot: { width: 4, height: 4, borderRadius: 2 },
   dotMore: { fontSize: 7, lineHeight: 8, fontWeight: '800' },
   monthStats: {

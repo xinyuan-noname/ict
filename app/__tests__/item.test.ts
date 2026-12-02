@@ -1,13 +1,17 @@
 import {
+  activeItems,
   completionStreak,
   countItemsOfSet,
   createDefaultItemsState,
   createItem,
   createItemSet,
   deleteSetWithItems,
+  isSetActive,
+  itemsForCategories,
   itemsForCategory,
   monthCompletedByDay,
   normalizeItemsState,
+  overdueItems,
   plannedOn,
   removeCategory,
   sortItems,
@@ -193,5 +197,67 @@ describe('条目数据清洗', () => {
     expect(state.items[0]?.setId).toBeUndefined();
     expect(state.items[0]?.dueDay).toBeUndefined();
     expect(state.items[0]?.doneDay).toBe('2026-12-02');
+  });
+});
+
+describe('多选筛选、清单完成时间与过期', () => {
+  test('多选类别筛选取并集，未分类可以一起选', () => {
+    const items = [
+      item({ id: 'a', categoryIds: ['c1'] }),
+      item({ id: 'b', categoryIds: ['c2'] }),
+      item({ id: 'c', categoryIds: [] })
+    ];
+    expect(itemsForCategories(items, ['c1', 'c2']).map((entry) => entry.id)).toEqual([
+      'a',
+      'b'
+    ]);
+    expect(
+      itemsForCategories(items, ['__none__', 'c1']).map((entry) => entry.id)
+    ).toEqual(['a', 'c']);
+    expect(itemsForCategories(items, [])).toHaveLength(3);
+  });
+
+  test('完成时间当天仍有效，次日清单与条目从条目/日历隐藏', () => {
+    const set = createItemSet({
+      name: '期末复习',
+      icon: '📚',
+      categoryId: 'cat_study',
+      deadline: '2026-12-02'
+    });
+    const state = {
+      categories: [...DEFAULT_ITEM_CATEGORIES],
+      sets: [set],
+      items: [item({ setId: set.id })]
+    };
+    expect(isSetActive(set, '2026-12-02')).toBe(true);
+    expect(isSetActive(set, '2026-12-03')).toBe(false);
+    expect(activeItems(state, '2026-12-02')).toHaveLength(1);
+    expect(activeItems(state, '2026-12-03')).toHaveLength(0);
+    expect(set.categoryId).toBe('cat_study');
+  });
+
+  test('过期条目 = 未完成且计划日早于今天', () => {
+    const items = [
+      item({ id: 'late', dueDay: '2026-12-01' }),
+      item({ id: 'today', dueDay: '2026-12-02' }),
+      item({ id: 'done', dueDay: '2026-12-01', doneDay: '2026-12-01' }),
+      item({ id: 'later', dueDay: '2026-12-03' })
+    ];
+    expect(overdueItems(items, '2026-12-02').map((entry) => entry.id)).toEqual(['late']);
+  });
+
+  test('清洗数据保留清单共享类别与完成时间，未知类别会去掉', () => {
+    const state = normalizeItemsState({
+      categories: [{ id: 'c1', name: '学习', icon: '📚' }],
+      sets: [
+        { id: 's1', name: '清单', categoryId: 'c1', deadline: '2026-12-31' },
+        { id: 's2', name: '清单2', categoryId: 'missing', deadline: 'bad' }
+      ],
+      items: []
+    });
+    expect(state.sets[0]?.categoryId).toBe('c1');
+    expect(state.sets[0]?.deadline).toBe('2026-12-31');
+    expect(state.sets[1]?.categoryId).toBeUndefined();
+    expect(state.sets[1]?.deadline).toBeUndefined();
   });
 });

@@ -29,11 +29,33 @@ function oneLine(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
 }
 
+/** 中文输入法常把 # * - [ ] > 打成全角；只替换 Markdown 语法字符，保留中文括号与标题。 */
+export function normalizeMarkdownPunctuation(markdown: string): string {
+  const map: Record<string, string> = {
+    '＃': '#',
+    '＊': '*',
+    '＋': '+',
+    '－': '-',
+    '［': '[',
+    '］': ']',
+    '【': '[',
+    '】': ']',
+    '＞': '>',
+    'ｘ': 'x',
+    'Ｘ': 'X',
+    '　': ' '
+  };
+  return String(markdown ?? '').replace(
+    /[＃＊＋－［］【】＞ｘＸ　]/g,
+    (char) => map[char] ?? char
+  );
+}
+
 export function parseMarkdownList(
   markdown: string,
   fallbackName = ''
 ): ParsedMarkdownList {
-  const lines = String(markdown ?? '')
+  const lines = normalizeMarkdownPunctuation(markdown)
     .replace(/\r\n?/g, '\n')
     .split('\n');
   let name = '';
@@ -58,9 +80,10 @@ export function parseMarkdownList(
       continue;
     }
 
-    const heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(trimmed);
+    const heading = /^(#(?:\s*#){0,5})\s*(.*)$/.exec(trimmed);
     if (heading) {
-      const level = heading[1]?.length ?? 1;
+      const hashes = (heading[1] ?? '').match(/#/g) ?? [];
+      const level = hashes.length;
       const text = oneLine(heading[2] ?? '');
       if (level === 1) {
         if (!name) {
@@ -90,7 +113,7 @@ export function parseMarkdownList(
     if (bullet) {
       let content = (bullet[1] ?? '').trim();
       let done = false;
-      const box = /^\[([ xX])\]\s*(.*)$/.exec(content);
+      const box = /^\[\s*([ xX])\s*\]\s*(.*)$/.exec(content);
       if (box) {
         done = (box[1] ?? '').toLowerCase() === 'x';
         content = (box[2] ?? '').trim();

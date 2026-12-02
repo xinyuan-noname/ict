@@ -24,7 +24,7 @@
 
 ### 当前状态（务必如实阅读）
 
-- **已实现**：本地可运行的完整 App（一次性条目、多类别筛选、清单拆分、Markdown 导入/导出、日历回看、默认统计与日/周/季目标、AI 生成清单）、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
+- **已实现**：本地可运行的完整 App（一次性条目、多类别多选筛选、清单拆分与共享类别 / 完成时间、Markdown 导入/导出、日历回看与过期预警、统计管理 + 日/周/月/季图表、日/周/季目标、AI 生成清单）、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
 - **移动端**：x86_64 / arm64-v8a APK 已构建；x86_64 已安装到 Android 15 模拟器，验证条目、日历、清单、统计、我的与类别管理；arm64 已安装到华为 PPA-AL20，完成华为账号授权并登录成功（服务端 `login_success`，用户 `hid36683688`）。
 - **云上待执行**：RDS / DCS 实例需要账号与代金券，仓库内提供开通与部署步骤；`/v1/health` 在未配置时返回 `not_configured`，不会伪造“已连接”。
 - **数据面**：为了无云环境也能评审，当前默认使用 `server/data/*.json` 文件存储；`server/internal/port` 已把仓储接口与实现分离，`db/schema.sql` 是迁移到 RDS 的字段基线。
@@ -83,11 +83,12 @@
 2. **新建条目**：「＋ 新建条目」，填标题、选多个类别、可选计划日；完成后在日历可见。
 3. **清单拆分**：底部「清单」→ 新建「专业课 12 章复习」→「按章节批量生成」12 章 × 笔记/例题/错题 = 36 条。
 4. **Markdown 导入 / 导出**：清单 →「导入 Markdown」→ 选择或粘贴 `english.md`（44 条 / 7 个分组）→ 详情右上「导出 Markdown」。
-5. **日历回看**：底部「日历」→ 查看本月完成点阵，点昨天补记一条。
-6. **统计目标**：底部「统计」→ 给饮水设「每天 2000 ml」→ 记录今天 1500 ml → 回条目页看「统计提醒」。
+5. **日历回看**：底部「日历」→ 查看本月完成点阵与顶部「已过期」红色预警；点过期条目可补完成。
+6. **统计目标与图表**：底部「统计」→ 记录今天 1500 ml → 设「每天 2000 ml」→ 切换日/周/月/季看柱状图、折线趋势与目标线 → 回条目页看「统计提醒」。
 7. **AI 生成**：登录后「清单」→「AI 帮我拆分清单」→ 规划思路 + 问答 → 预览确认。
 8. **我的 → 系统与云端**：展示 API / RDS / Redis / 华为账号 / MaaS 状态与 CodeArts 五步闭环。
 9. **宽屏演示**：1440px 下展示左侧产品叙事 + 右侧手机实时预览，适合投屏。
+10. **清单过期**：清单设完成时间 → 过期后进「已结束」，条目不再进入条目/日历。
 
 截图：
 
@@ -95,10 +96,14 @@
 - `docs/screenshots/check-calendar.png`
 - `docs/screenshots/check-sets.png`
 - `docs/screenshots/check-set-detail.png`
+- `docs/screenshots/check-set-sheet.png`
 - `docs/screenshots/check-markdown-import.png`
 - `docs/screenshots/check-markdown-imported.png`
 - `docs/screenshots/check-markdown-export.png`
 - `docs/screenshots/check-stats.png`
+- `docs/screenshots/check-stats-week.png`
+- `docs/screenshots/check-stats-month.png`
+- `docs/screenshots/check-stats-quarter.png`
 - `docs/screenshots/check-goal-sheet.png`
 - `docs/screenshots/check-categories.png`
 - `docs/screenshots/android-login-success.png`

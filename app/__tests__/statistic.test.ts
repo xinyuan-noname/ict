@@ -7,7 +7,9 @@ import {
   normalizeStatistics,
   periodGoalLabel,
   periodLabel,
+  statChartRangeLabel,
   statPeriodStart,
+  statisticChartBuckets,
   statisticDisplayValue,
   statisticPeriodValue,
   withGoal,
@@ -225,3 +227,63 @@ describe('数值记录与清洗', () => {
     expect(exercise?.goals[0]?.target).toBe(30);
   });
 });
+
+describe('统计图表聚合', () => {
+  test('日 / 周 / 月 / 季的柱状数据与目标线', () => {
+    const stat: Statistic = {
+      ...water({
+        '2026-11-26': 100,
+        '2026-12-01': 500,
+        '2026-12-02': 1500
+      }),
+      goals: [
+        { id: 'g_day', period: 'day', target: 1000 },
+        { id: 'g_week', period: 'week', target: 1500 }
+      ]
+    };
+    const days = statisticChartBuckets(stat, 'day', '2026-12-02');
+    expect(days).toHaveLength(7);
+    expect(days[0]?.label).toBe('26');
+    expect(days[0]?.value).toBe(100);
+    expect(days[5]?.value).toBe(500);
+    expect(days[6]?.value).toBe(1500);
+    expect(days[6]?.met).toBe(true);
+
+    const weeks = statisticChartBuckets(stat, 'week', '2026-12-02');
+    expect(weeks).toHaveLength(6);
+    expect(weeks[weeks.length - 1]?.label).toBe('11/30');
+    expect(weeks[weeks.length - 1]?.value).toBe(2000);
+    expect(weeks[weeks.length - 1]?.met).toBe(true);
+
+    const months = statisticChartBuckets(stat, 'month', '2026-12-02');
+    expect(months).toHaveLength(6);
+    expect(months[months.length - 1]?.label).toBe('12月');
+    expect(months[months.length - 1]?.value).toBe(2000);
+    expect(months[months.length - 1]?.met).toBeUndefined();
+
+    const quarters = statisticChartBuckets(stat, 'quarter', '2026-12-02');
+    expect(quarters).toHaveLength(4);
+    expect(quarters[quarters.length - 1]?.label).toBe('Q4');
+    expect(quarters[quarters.length - 1]?.value).toBe(2100);
+  });
+
+  test('取最新值按桶内最后一次记录', () => {
+    const stat: Statistic = weight({
+      '2026-12-01': 70,
+      '2026-12-02': 68
+    });
+    const days = statisticChartBuckets(stat, 'day', '2026-12-02');
+    expect(days[5]?.value).toBe(70);
+    expect(days[6]?.value).toBe(68);
+    const months = statisticChartBuckets(stat, 'month', '2026-12-02');
+    expect(months[months.length - 1]?.value).toBe(68);
+  });
+
+  test('周期文案', () => {
+    expect(statChartRangeLabel('day')).toBe('最近 7 天');
+    expect(statChartRangeLabel('week')).toBe('最近 6 周');
+    expect(statChartRangeLabel('month')).toBe('最近 6 个月');
+    expect(statChartRangeLabel('quarter')).toBe('最近 4 季');
+  });
+});
+

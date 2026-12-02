@@ -17,6 +17,10 @@ export interface ItemSet {
   name: string;
   icon: string;
   description?: string;
+  /** 清单共享的条目类别；清单里的条目会带上它 */
+  categoryId?: string;
+  /** 完成时间 YYYY-MM-DD；过了这一天清单与条目不再出现在条目/日历 */
+  deadline?: string;
   createdAt?: string;
 }
 
@@ -160,12 +164,16 @@ export function createItemSet(input: {
   name: string;
   icon: string;
   description?: string;
+  categoryId?: string;
+  deadline?: string;
 }): ItemSet {
   return {
     id: newSetId(),
     name: input.name.trim().slice(0, SET_NAME_MAX) || '未命名清单',
     icon: input.icon || '📚',
     ...(input.description ? { description: input.description.slice(0, 80) } : {}),
+    ...(input.categoryId ? { categoryId: input.categoryId } : {}),
+    ...(input.deadline ? { deadline: input.deadline } : {}),
     createdAt: new Date().toISOString()
   };
 }
@@ -268,13 +276,51 @@ export function countItemsOfSet(state: ItemsState, setId: string): {
 }
 
 export function itemsForCategory(items: readonly Item[], categoryId: string): Item[] {
-  if (!categoryId) {
+  return itemsForCategories(items, categoryId ? [categoryId] : []);
+}
+
+/** 多选类别：取并集；`__none__` 表示未分类。 */
+export function itemsForCategories(
+  items: readonly Item[],
+  categoryIds: readonly string[]
+): Item[] {
+  const selected = new Set(categoryIds);
+  if (selected.size === 0) {
     return [...items];
   }
-  if (categoryId === '__none__') {
-    return items.filter((item) => item.categoryIds.length === 0);
+  const includeUncategorized = selected.has('__none__');
+  return items.filter(
+    (item) =>
+      item.categoryIds.some((id) => selected.has(id)) ||
+      (includeUncategorized && item.categoryIds.length === 0)
+  );
+}
+
+/** 清单完成时间当天仍有效；过了这一天视为已结束。 */
+export function isSetActive(set: ItemSet, today: string): boolean {
+  return !set.deadline || today <= set.deadline;
+}
+
+/** 条目是否仍应出现在条目 / 日历：未归属清单，或所属清单未结束。 */
+export function isItemActive(
+  item: Item,
+  sets: readonly ItemSet[],
+  today: string
+): boolean {
+  if (!item.setId) {
+    return true;
   }
-  return items.filter((item) => item.categoryIds.includes(categoryId));
+  const set = sets.find((entry) => entry.id === item.setId);
+  return set ? isSetActive(set, today) : false;
+}
+
+export function activeItems(state: ItemsState, today: string): Item[] {
+  return state.items.filter((item) => isItemActive(item, state.sets, today));
+}
+
+/** 未完成且计划日早于今天。 */
+export function overdueItems(items: readonly Item[], today: string): Item[] {
+  return items.filter((item) => !item.doneDay && item.dueDay && item.dueDay < today);
 }
 
 /** 未完成在前；计划日近的在前；已完成按完成日倒序。 */
@@ -417,6 +463,8 @@ export function normalizeItemsState(raw: unknown): ItemsState {
       id = newSetId();
     }
     seenSets.add(id);
+    const categoryId = readString(set.categoryId, 64);
+    const deadline = validDay(set.deadline);
     sets.push({
       id,
       name,
@@ -424,6 +472,8 @@ export function normalizeItemsState(raw: unknown): ItemsState {
       ...(readString(set.description, 80)
         ? { description: readString(set.description, 80) }
         : {}),
+      ...(categoryId ? { categoryId } : {}),
+      ...(deadline ? { deadline } : {}),
       ...(typeof set.createdAt === 'string' && set.createdAt
         ? { createdAt: set.createdAt }
         : {})
@@ -431,7 +481,15 @@ export function normalizeItemsState(raw: unknown): ItemsState {
   }
 
   const categoryIds = new Set(categories.map((category) => category.id));
-  const setIds = new Set(sets.map((set) => set.id));
+  const normalizedSets = sets.map((set) => {
+    if (set.categoryId && !categoryIds.has(set.categoryId)) {
+      const next = { ...set };
+      delete next.categoryId;
+      return next;
+    }
+    return set;
+  });
+  const setIds = new Set(normalizedSets.map((set) => set.id));
   const items: Item[] = [];
   const seenItems = new Set<string>();
   for (const entry of Array.isArray(record.items) ? record.items : []) {
@@ -479,5 +537,5 @@ export function normalizeItemsState(raw: unknown): ItemsState {
     });
   }
 
-  return { categories, sets, items };
+  return { categories, sets: normalizedSets, items };
 }
