@@ -48,7 +48,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-e97e6f1 feat: 清单命名统一，删除清单时一并删除条目
+b4c299a feat: 清单 Markdown 导入导出与分组
 ```
 
 ## 2. 首次使用
