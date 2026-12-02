@@ -1,7 +1,7 @@
-// 条目（一次性任务）、清单集（项目拆分）与类别。
+// 条目（一次性任务）、清单（项目拆分）与类别。
 //
 // 结构：
-//   类别（条目可多选） ── 条目 ── 清单集（可选归属）
+//   类别（条目可多选） ── 条目 ── 清单（可选归属）
 //
 // 条目完成后钉在 doneDay 上；日历按 doneDay 回看，也可按 dueDay 计划。
 
@@ -11,7 +11,7 @@ export interface ItemCategory {
   icon: string;
 }
 
-/** 清单集：把一个较大的目标拆成若干一次性条目，例如 12 章的笔记/例题/错题。 */
+/** 清单：把一个较大的目标拆成若干一次性条目，例如 12 章的笔记/例题/错题。 */
 export interface ItemSet {
   id: string;
   name: string;
@@ -26,7 +26,7 @@ export interface Item {
   icon?: string;
   /** 一个条目可以有多个类别 */
   categoryIds: string[];
-  /** 可选归属清单集 */
+  /** 可选归属清单 */
   setId?: string;
   /** 计划日 YYYY-MM-DD */
   dueDay?: string;
@@ -153,7 +153,7 @@ export function createItemSet(input: {
 }): ItemSet {
   return {
     id: newSetId(),
-    name: input.name.trim().slice(0, SET_NAME_MAX) || '未命名清单集',
+    name: input.name.trim().slice(0, SET_NAME_MAX) || '未命名清单',
     icon: input.icon || '📚',
     ...(input.description ? { description: input.description.slice(0, 80) } : {}),
     createdAt: new Date().toISOString()
@@ -328,15 +328,13 @@ export function removeCategory(items: readonly Item[], categoryId: string): Item
   );
 }
 
-export function detachSet(items: readonly Item[], setId: string): Item[] {
-  return items.map((item) => {
-    if (item.setId !== setId) {
-      return item;
-    }
-    const next = { ...item };
-    delete next.setId;
-    return next;
-  });
+/** 删除清单时，清单里的条目一并删除。 */
+export function deleteSetWithItems(state: ItemsState, setId: string): ItemsState {
+  return {
+    categories: state.categories,
+    sets: state.sets.filter((set) => set.id !== setId),
+    items: state.items.filter((item) => item.setId !== setId)
+  };
 }
 
 export function normalizeItemsState(raw: unknown): ItemsState {

@@ -103,7 +103,7 @@ export function ItemSheet({
       footer={<AppButton label={editing ? '保存修改' : '添加条目'} fullWidth onPress={submit} />}
     >
       <UIText variant="caption" tone="muted" style={styles.intro}>
-        条目是一次性任务；可以设多个类别，也可以归入某个清单集。
+        条目是一次性任务；可以设多个类别，也可以归入某个清单。
       </UIText>
 
       <View style={styles.field}>
@@ -129,7 +129,7 @@ export function ItemSheet({
       </View>
 
       <View style={styles.field}>
-        <FieldLabel label="清单集" hint="可选" />
+        <FieldLabel label="清单" hint="可选" />
         <SetPicker sets={sets} value={setId} onChange={setSetId} />
       </View>
 

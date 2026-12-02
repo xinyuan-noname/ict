@@ -39,7 +39,7 @@ export interface SetsPageProps {
   onAiCreate: () => void;
 }
 
-/** 清单集：把一个目标拆成若干一次性条目（如 12 章的笔记/例题/错题）。 */
+/** 清单：把一个目标拆成若干一次性条目（如 12 章的笔记/例题/错题）。 */
 export function SetsPage({
   state,
   today,
@@ -181,8 +181,8 @@ export function SetsPage({
       return;
     }
     showDialog({
-      title: '删除清单集',
-      message: `「${selectedSet.name}」里的条目会保留在条目页，只解除归属。`,
+      title: '删除清单',
+      message: `「${selectedSet.name}」里的 ${progress.total} 条条目会一并删除，且不可恢复。`,
       confirmText: '删除',
       destructive: true,
       onConfirm: () => {
@@ -204,7 +204,7 @@ export function SetsPage({
               style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}
             >
               <UIText variant="bodyStrong" color={palette.brand}>
-                ‹ 清单集
+                ‹ 清单
               </UIText>
             </Pressable>
             <Pressable
@@ -214,7 +214,7 @@ export function SetsPage({
               style={({ pressed }) => [pressed && { opacity: 0.6 }]}
             >
               <UIText variant="caption" color={deep} style={{ fontWeight: '700' }}>
-                编辑清单集
+                编辑清单
               </UIText>
             </Pressable>
           </View>
@@ -284,7 +284,7 @@ export function SetsPage({
             <Surface tone="soft" style={styles.emptyCard}>
               <IconBadge icon="🧩" accent={accent} size={44} />
               <UIText variant="small" tone="muted" align="center" style={{ marginTop: 10, lineHeight: 19 }}>
-                把清单集拆成一条条可完成的条目；{'\n'}也可以从条目页把已有条目归入这里。
+                把清单拆成一条条可完成的条目；{'\n'}也可以从条目页把已有条目归入这里。
               </UIText>
             </Surface>
           ) : (
@@ -311,11 +311,11 @@ export function SetsPage({
             style={({ pressed }) => [styles.deleteRow, pressed && { opacity: 0.6 }]}
           >
             <UIText variant="caption" color={palette.danger} style={{ fontWeight: '700' }}>
-              删除这个清单集
+              删除这个清单
             </UIText>
           </Pressable>
           <UIText variant="caption" tone="faint" align="center" style={styles.footerHint}>
-            删除清单集不会删除条目，只会解除归属。
+            删除清单会同时删除其中的条目。
           </UIText>
         </PageScroll>
 
@@ -358,7 +358,7 @@ export function SetsPage({
     <>
       <PageScroll>
         <SectionHeader
-          title="清单集"
+          title="清单"
           caption="把一个目标拆成若干一次性条目"
           actionLabel="＋ 新建"
           onAction={openCreateSet}
@@ -370,13 +370,13 @@ export function SetsPage({
           <Surface tone="soft" style={styles.emptyCard}>
             <IconBadge icon="📚" accent={accent} size={48} />
             <UIText variant="h2" style={{ marginTop: 12 }}>
-              还没有清单集
+              还没有清单
             </UIText>
             <UIText variant="small" tone="muted" align="center" style={{ marginTop: 5, lineHeight: 19 }}>
               比如「专业课 12 章复习」：{'\n'}每章拆成笔记、例题、错题三条条目。
             </UIText>
             <AppButton
-              label="＋ 新建清单集"
+              label="＋ 新建清单"
               accent={accent}
               onPress={openCreateSet}
               fullWidth
@@ -399,7 +399,7 @@ export function SetsPage({
                 <Pressable
                   key={set.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`打开清单集 ${set.name}`}
+                  accessibilityLabel={`打开清单 ${set.name}`}
                   onPress={() => setSelectedSetId(set.id)}
                   style={({ pressed }) => [pressed && { opacity: 0.8 }]}
                 >
@@ -431,7 +431,7 @@ export function SetsPage({
               );
             })}
             <AppButton
-              label="✨ AI 帮我拆分清单集"
+              label="✨ AI 帮我拆分清单"
               variant="secondary"
               accent={accent}
               onPress={onAiCreate}
@@ -442,7 +442,7 @@ export function SetsPage({
         )}
 
         <UIText variant="caption" tone="faint" align="center" style={styles.footerHint}>
-          清单集只是条目的归属，条目仍然在条目页统一查看和筛选。
+          清单只是条目的归属，条目仍然在条目页统一查看和筛选。
         </UIText>
       </PageScroll>
 

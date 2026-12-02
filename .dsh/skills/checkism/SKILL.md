@@ -1,32 +1,32 @@
 ---
 name: checkism-app
-description: 开发、排查与交付 checkism（华为 ICT 每日 check App）时使用：一次性条目、多类别筛选、清单集拆分、日历回看、默认统计与日/周/季目标、AI 生成清单集、统一 UI、构建部署和验收约束。
+description: 开发、排查与交付 checkism（华为 ICT 每日 check App）时使用：一次性条目、多类别筛选、清单拆分、日历回看、默认统计与日/周/季目标、AI 生成清单、统一 UI、构建部署和验收约束。
 ---
 
 # checkism App
 
-checkism 是华为 ICT 参赛项目：React Native 条目 / 清单集 / 日历 / 统计 App + Go 后端 + 华为云 ECS 部署。
+checkism 是华为 ICT 参赛项目：React Native 条目 / 清单 / 日历 / 统计 App + Go 后端 + 华为云 ECS 部署。
 
 ## 1. 当前信息架构
 
 底部 Tab 固定为：
 
 ```text
-条目 | 日历 | 清单集 | 统计 | 我的
+条目 | 日历 | 清单 | 统计 | 我的
 ```
 
 规则：
 
 - **条目是一次性任务**：一条条目就是一件可以一次完成的事（如「完成第一章·笔记」），完成即结束，不再每天重复。
 - **条目可多类别**：`categoryIds` 是数组；条目页顶部按类别筛选，支持「全部 / 某类别 / 未分类」。
-- **清单集是拆分容器**：把一个目标拆成若干条目。例如 12 章复习 → 每章「笔记 / 例题 / 错题」；支持按章节批量生成。
-- **条目可归入一个清单集，也可以不归入**；清单集只是归属，不是层级。
-- **日历与清单集是分开的两个 tab**；日历按计划日（dueDay）与完成日（doneDay）回看。
+- **清单是拆分容器**：把一个目标拆成若干条目。例如 12 章复习 → 每章「笔记 / 例题 / 错题」；支持按章节批量生成。
+- **条目可归入一个清单，也可以不归入**；清单只是归属，不是层级。
+- **日历与清单是分开的两个 tab**；日历按计划日（dueDay）与完成日（doneDay）回看。
 - **统计默认身高 / 体重 / 饮水 / 运动**，可随时开关；可创建日 / 周 / 季目标。
 - **统计目标只作为条目页的「统计提醒」**；数值仍在统计页记录，达标判断也在统计页计算。
 - **不再有「今日」tab、临时项、check 最小单位、check 集分类**；旧数据一次性迁移成条目。
-- 类别管理在页头齿轮（无障碍名 `管理类别`）；清单集与条目在各自页面创建。
-- AI 生成清单集：先预览条目与规划思路，确认后才保存。
+- 类别管理在页头齿轮（无障碍名 `管理类别`）；清单与条目在各自页面创建。
+- AI 生成清单：先预览条目与规划思路，确认后才保存。
 
 ## 2. 数据模型与关键文件
 
@@ -35,18 +35,18 @@ app/src/model/item.ts               Item / ItemSet / ItemCategory / ItemsState +
 app/src/model/statistic.ts          Statistic / StatGoal / 周期起点 / 目标进度 / 默认四项
 app/src/model/goalReminder.ts       统计目标 → 条目页提醒行
 app/src/model/calendarMonth.ts      月视图 42 格、月份加减、日期文案（UTC）
-app/src/model/legacyItemsMigration.ts  旧 checkUnits / customPlans → 条目与清单集
+app/src/model/legacyItemsMigration.ts  旧 checkUnits / customPlans → 条目与清单
 app/src/check/itemStore.ts          local.items.v1 + 旧数据迁移
 app/src/check/statisticStore.ts     local.statistics.v2（读 v1 迁移）
 app/src/features/items/ItemsPage.tsx
 app/src/features/items/ItemSheet.tsx
-app/src/features/items/itemUi.tsx   ItemRow / 类别筛选 / 多选类别 / 清单集选择
+app/src/features/items/itemUi.tsx   ItemRow / 类别筛选 / 多选类别 / 清单选择
 app/src/features/items/aiDraft.ts   plan.skills → 条目标题 + 条目语言规划步骤
 app/src/features/calendar/CalendarPage.tsx
 app/src/features/sets/SetsPage.tsx
 app/src/features/sets/SetSheet.tsx
 app/src/features/sets/ChapterSheet.tsx  按章节批量生成
-app/src/features/sets/AiSetPanel.tsx    AI 生成清单集
+app/src/features/sets/AiSetPanel.tsx    AI 生成清单
 app/src/features/stats/StatisticsPage.tsx
 app/src/features/categories/CategoryManager.tsx
 app/src/screens/CheckShell.tsx      五 tab、加载/持久化、类别弹层、AI 路由
@@ -55,8 +55,7 @@ app/src/screens/CheckShell.tsx      五 tab、加载/持久化、类别弹层、
 关键约束：
 
 - 条目 id 全局唯一；条目完成后 `doneDay` 有值，取消完成会删除该字段。
-- 清单集删除只解除条目的 `setId`，**不删除条目**。
-- 类别删除只从 `categoryIds` 里移除，**不删除条目**。
+- 删除清单会**连同其中的条目一起删除**（不可恢复）；类别删除只从 `categoryIds` 里移除，不删除条目。
 - 统计目标不产生条目记录；条目页的提醒由 `goalReminder` 实时推导，不写入条目存储。
 - 日期一律用 `businessToday()`（UTC+8 业务日），不要硬编码。
 
@@ -66,8 +65,8 @@ app/src/screens/CheckShell.tsx      五 tab、加载/持久化、类别弹层、
 - 类别筛选：全部、每个类别（带数量）、有未分类时的「未分类」；多类别条目会出现在多个筛选下。
 - 「统计提醒」：来自启用的统计目标，显示周期、目标、当前值/目标、进度；点击跳到统计 tab 并自动打开该统计的记录 Sheet。
 - 条目列表：未完成在前，按计划日升序；已完成按完成日倒序。
-- 一行包含：完成圆圈、标题、清单集、完成日/计划日、类别、备注。
-- 新建/编辑条目用 Sheet：标题、多选类别、可选清单集、可选计划日（`DateField`）、备注、删除。
+- 一行包含：完成圆圈、标题、清单、完成日/计划日、类别、备注。
+- 新建/编辑条目用 Sheet：标题、多选类别、可选清单、可选计划日（`DateField`）、备注、删除。
 - 文件：`ItemsPage.tsx`、`ItemSheet.tsx`、`itemUi.tsx`。
 
 ## 4. 日历
@@ -81,16 +80,16 @@ app/src/screens/CheckShell.tsx      五 tab、加载/持久化、类别弹层、
   - 未来日期不能打卡，只展示计划。
 - 文件：`features/calendar/CalendarPage.tsx`、`model/calendarMonth.ts`。
 
-## 5. 清单集
+## 5. 清单
 
-- 列表页：每个清单集卡片显示名称、说明、`x/y` 条目与进度条；顶部「＋ 新建」。
-- 详情页（仍在清单集 tab 内）：
-  - 返回、编辑清单集、进度百分比；
-  - 「＋ 添加条目」：打开条目 Sheet，默认归属当前清单集；
+- 列表页：每个清单卡片显示名称、说明、`x/y` 条目与进度条；顶部「＋ 新建」。
+- 详情页（仍在清单 tab 内）：
+  - 返回、编辑清单、进度百分比；
+  - 「＋ 添加条目」：打开条目 Sheet，默认归属当前清单；
   - 「按章节批量生成」：章节数、单位、前缀、每章条目（默认 `笔记 例题 错题`），生成如「完成第1章·笔记」；
   - 条目列表与完成勾选；
-  - 删除清单集：只解除归属，条目保留。
-- 新建/编辑清单集 Sheet：名称、图标、说明；重名不拦截。
+  - 删除清单：清单里的条目一并删除；
+- 新建/编辑清单 Sheet：名称、图标、说明；重名不拦截。
 - 文件：`SetsPage.tsx`、`SetSheet.tsx`、`ChapterSheet.tsx`、`AiSetPanel.tsx`。
 
 ## 6. 统计
@@ -119,7 +118,7 @@ type StatisticAggregate = 'sum' | 'latest';
 - **页面不出现「每日记录」字样**；基础四项是默认统计，不是内置清单。
 - 文件：`features/stats/StatisticsPage.tsx`、`model/statistic.ts`、`model/goalReminder.ts`。
 
-## 7. AI 生成清单集
+## 7. AI 生成清单
 
 接口沿用：
 
@@ -129,17 +128,17 @@ POST /v1/custom-plans/generate
 
 流程：
 
-1. 清单集页 →「✨ AI 帮我拆分清单集」。
+1. 清单页 →「✨ AI 帮我拆分清单」。
 2. 描述项目（或点预设：12 章复习 / 课程项目 / 毕业论文 / 搬家）。
 3. 客户端显示加载中的规划时间线（理解目标 → 拆成条目 → 控制数量 → 可执行性检查）。
 4. 服务端返回 `plan.skills`；`planToItemTitles` 把每条 skill 映射为一条条目标题（去重）。
-5. 预览：清单集名称、条目列表（可删除、可追加）、`buildItemReasoning` 规划步骤、`PlanQa` 问答。
+5. 预览：清单名称、条目列表（可删除、可追加）、`buildItemReasoning` 规划步骤、`PlanQa` 问答。
 6. 回答后带 `basePlan` + `answers` 再调一次；更新条目草稿与规划步骤。
-7. 点「创建清单集」后才写入清单集与条目。
+7. 点「创建清单」后才写入清单与条目。
 
 约束：
 
-- 游客 / 未登录：显示登录门槛，不调用 API；游客仍可手动创建清单集。
+- 游客 / 未登录：显示登录门槛，不调用 API；游客仍可手动创建清单。
 - 不使用服务端旧版「一级 / 二级清单 / 设计阶段」reasoning；客户端用条目语言重新生成。
 - 生成结果绝不直接落库，必须预览确认。
 - 文件：`features/sets/AiSetPanel.tsx`、`features/items/aiDraft.ts`、`api/customPlanApi.ts`、`features/custom/PlanThinking.tsx`、`PlanQa.tsx`。
@@ -148,8 +147,8 @@ POST /v1/custom-plans/generate
 
 - 通用组件入口：`app/src/ui/primitives.tsx`；沿用 `Surface / SectionHeader / Pill / AppButton / StatTile / Segmented / ProgressBar / Sheet`。
 - 条目行统一 `ItemRow`；类别筛选统一 `CategoryFilterBar`；多选类别统一 `CategoryMultiPicker`。
-- 底部弹层用于：新建/编辑条目、新建/编辑清单集、章节批量生成、统计记录、统计目标、自定义统计、类别管理。
-- 清单集详情与 AI 页是整页，不使用弹窗。
+- 底部弹层用于：新建/编辑条目、新建/编辑清单、章节批量生成、统计记录、统计目标、自定义统计、类别管理。
+- 清单详情与 AI 页是整页，不使用弹窗。
 - 弹层里不要 `autoFocus`：键盘会遮住底部按钮。
 - 删除确认用 `components/AppDialog` 的 `showDialog`（Web 上 `Alert.alert` 不可靠；华为日历是 Android-only 例外）。
 - 主色统一 `feature.custom`；类别图标用 emoji，不新增平行卡片语言。
@@ -168,9 +167,9 @@ local.calendarSync.v1    华为日历同步状态
 兼容 / 迁移来源，不要随意清空：
 
 ```text
-local.checkUnits.v1      上一版 check 集 + check → 迁移为清单集 + 条目
+local.checkUnits.v1      上一版 check 集 + check → 迁移为清单 + 条目
 local.checkLogs.v1       旧多天打卡 → 只取最近完成日
-local.customPlans.v2     更早的一级/二级清单 → 清单集 + 条目
+local.customPlans.v2     更早的一级/二级清单 → 清单 + 条目
 local.statistics.v1      旧 target → 每日目标；补齐身高/体重默认项
 local.checkSettings.v1
 local.checkCategories.v1
@@ -264,9 +263,9 @@ Release APK 构建成功
 
 UI 改动后至少验证：
 
-- 底部只有「条目 / 日历 / 清单集 / 统计 / 我的」。
+- 底部只有「条目 / 日历 / 清单 / 统计 / 我的」。
 - 条目可新建、多选类别、按类别筛选、勾选完成、删除。
-- 清单集可新建；详情可添加条目、按章节批量生成（12×3=36 条）。
+- 清单可新建；详情可添加条目、按章节批量生成（12×3=36 条）。
 - 日历能看计划日与完成日；过去日期可补记，未来日期不可点。
 - 统计默认身高/体重/饮水/运动；可开关；记录数值；可设日/周/季目标。
 - 统计目标出现在条目页「统计提醒」；点击能跳到统计页并打开记录。
@@ -278,10 +277,10 @@ UI 改动后至少验证：
 
 - 弹层底部按钮会被键盘遮挡：Sheet 内不要自动聚焦输入框。
 - `Sheet` 用 Modal，Web 测试里要查 `document.body` 而不是 `#root`。
-- 条目编辑时清空计划日/清单集/备注要显式 `delete`，不能只靠条件展开（否则旧值残留）。
+- 条目编辑时清空计划日/清单/备注要显式 `delete`，不能只靠条件展开（否则旧值残留）。
 - 日历给上下月补格也能点：点完要同步切换月份。
 - 未来日期不允许打卡；`isFutureDay` 用 ISO 字符串比较。
-- 删除清单集必须只解除 `setId`，不能连带删除条目。
+- 删除清单必须连同其条目一起删除，避免留下无归属条目。
 - 统计目标只做提醒，不要把它写成条目完成记录；否则数值与完成状态会出现两份真相。
 - 统计默认四项不能删除，只能关闭；`normalizeStatistics` 会在缺失时补齐。
 - 不要用固定日期值或硬编码当前业务日；用 `businessToday()`。
@@ -304,7 +303,7 @@ UI 改动后至少验证：
 
 ## 15. 最近迭代
 
-- 2026-12-02（三）：条目 / 清单集 / 日历 / 统计五部分。条目改为一次性任务，可多类别与顶部筛选；清单集作为项目拆分容器，支持 12 章批量生成；临时项与「今日」移除；统计默认身高/体重/饮水/运动，可开关，支持日/周/季目标并把提醒放进条目页；「每日记录」区块移除。
+- 2026-12-02（三）：条目 / 清单 / 日历 / 统计五部分。条目改为一次性任务，可多类别与顶部筛选；清单作为项目拆分容器，支持 12 章批量生成；临时项与「今日」移除；统计默认身高/体重/饮水/运动，可开关，支持日/周/季目标并把提醒放进条目页；「每日记录」区块移除。
 - 2026-12-02（二）：最小单位 check；清单改为 check 集 + check 集分类，取消一级/二级与四种类型/周期/截止；底部改为「今日 / 日历 / 统计 / 我的」；洞察改为统计；新增月历回看；AI 改为生成 check 集并先预览后保存。
 - 2026-11-30：类型收敛为完成型/限额型；完成型条目可设进度、详情无快速记录、洞察按条目；清单页去掉新建入口；设置改弹层、AI 优化收进弹层。
 - 2026-11-29：超过型份额（天/周/月/季）+ 周/月/季洞察趋势；清单表单按类型重做；设置支持一级/二级开关、编辑和 AI 迭代。

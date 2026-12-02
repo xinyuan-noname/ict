@@ -7,7 +7,7 @@ function truncate(value: string, max: number): string {
 }
 
 /**
- * AI 返回的 plan.skills 映射为清单集里的一次性条目。
+ * AI 返回的 plan.skills 映射为清单里的一次性条目。
  * 服务端仍以 skills 作为 JSON 结构，新架构里每条 skill 就是一条条目。
  */
 export function planToItemTitles(plan: CustomPlan): string[] {
@@ -24,7 +24,7 @@ export function planToItemTitles(plan: CustomPlan): string[] {
   return titles;
 }
 
-/** 预览页的规划步骤：清单集 / 条目语言，不出现一级/二级清单。 */
+/** 预览页的规划步骤：清单 / 条目语言，不出现一级/二级清单。 */
 export function buildItemReasoning(
   plan: CustomPlan,
   need: string,
@@ -43,7 +43,7 @@ export function buildItemReasoning(
       detail:
         titles.length > 0
           ? `拆成 ${titles.length} 条一次性条目：${titles.join(' / ')}；每条完成后即结束，不重复打卡。`
-          : '先把目标拆成可以一次完成的小条目，再归入清单集。'
+          : '先把目标拆成可以一次完成的小条目，再归入清单。'
     },
     {
       key: 'scope',

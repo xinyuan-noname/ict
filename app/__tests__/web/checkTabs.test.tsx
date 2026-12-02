@@ -48,7 +48,7 @@ function tabByLabel(root: HTMLElement, label: string): HTMLElement | undefined {
 }
 
 describe('五部分信息架构', () => {
-  test('底部是 条目 / 日历 / 清单集 / 统计 / 我的', async () => {
+  test('底部是 条目 / 日历 / 清单 / 统计 / 我的', async () => {
     const root = mountShell();
     await wait(300);
 
@@ -57,7 +57,7 @@ describe('五部分信息架构', () => {
     const text = bar.textContent ?? '';
     expect(text).toContain('条目');
     expect(text).toContain('日历');
-    expect(text).toContain('清单集');
+    expect(text).toContain('清单');
     expect(text).toContain('统计');
     expect(text).toContain('我的');
     expect(text).not.toContain('今日');
@@ -74,7 +74,7 @@ describe('五部分信息架构', () => {
     expect(text).not.toContain('临时项');
   });
 
-  test('日历与清单集是分开的两页', async () => {
+  test('日历与清单是分开的两页', async () => {
     const root = mountShell();
     await wait(300);
 
@@ -85,11 +85,11 @@ describe('五部分信息架构', () => {
     expect(text).toContain('连续完成');
     expect(text).toContain('还没有条目');
 
-    tabByLabel(root, '清单集')?.click();
+    tabByLabel(root, '清单')?.click();
     await wait(250);
     text = root.textContent ?? '';
-    expect(text).toContain('清单集');
-    expect(text).toContain('还没有清单集');
+    expect(text).toContain('清单');
+    expect(text).toContain('还没有清单');
     expect(text).toContain('每章拆成');
   });
 

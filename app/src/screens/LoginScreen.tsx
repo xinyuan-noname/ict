@@ -28,7 +28,7 @@ export interface LoginScreenProps {
 
 const FEATURES = [
   { icon: '✅', name: '一次性条目', hint: '完成就结束', color: '#1F9D63' },
-  { icon: '🧩', name: '清单集', hint: '拆分大目标', color: '#3B6FD4' },
+  { icon: '🧩', name: '清单', hint: '拆分大目标', color: '#3B6FD4' },
   { icon: '🗓', name: '日历回看', hint: '计划与完成', color: '#B7791F' },
   { icon: '📊', name: '统计目标', hint: '日周季目标', color: '#0F8B8D' }
 ];
@@ -70,7 +70,7 @@ export function LoginScreen({
               check
             </UIText>
             <UIText variant="caption" tone="muted">
-              条目 · 清单集 · 日历 · 统计
+              条目 · 清单 · 日历 · 统计
             </UIText>
           </View>
         </View>
@@ -81,7 +81,7 @@ export function LoginScreen({
             今天，也从{'\n'}一件小事开始。
           </UIText>
           <UIText variant="body" tone="muted" style={styles.heroText}>
-            把要做的事拆成一条条一次性条目，归入清单集；日历回看，统计记录每日数值。
+            把要做的事拆成一条条一次性条目，归入清单；日历回看，统计记录每日数值。
           </UIText>
         </View>
 

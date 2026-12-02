@@ -59,7 +59,7 @@ function typeInto(input: HTMLInputElement, value: string): void {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-describe('条目 / 清单集 / 统计 闭环', () => {
+describe('条目 / 清单 / 统计 闭环', () => {
   test('新建条目、勾选完成、在日历可见、可删除', async () => {
     const root = mountShell();
     await wait(300);
@@ -102,11 +102,11 @@ describe('条目 / 清单集 / 统计 闭环', () => {
     expect(root.textContent ?? '').toContain('还没有条目');
   });
 
-  test('新建清单集并按章节批量生成条目', async () => {
+  test('新建清单并按章节批量生成条目', async () => {
     const root = mountShell();
     await wait(300);
 
-    tab(root, '清单集')?.click();
+    tab(root, '清单')?.click();
     await wait(250);
     buttonByText('＋ 新建')?.click();
     await wait(250);
@@ -117,7 +117,7 @@ describe('条目 / 清单集 / 统计 闭环', () => {
     if (nameInput) {
       typeInto(nameInput, '专业课 12 章复习');
     }
-    buttonByText('创建清单集', true)?.click();
+    buttonByText('创建清单', true)?.click();
     await wait(300);
 
     expect(root.textContent ?? '').toContain('专业课 12 章复习');
@@ -133,6 +133,16 @@ describe('条目 / 清单集 / 统计 闭环', () => {
     expect(text).toContain('36 条条目');
     expect(text).toContain('完成第1章·笔记');
     expect(text).toContain('完成第12章·错题');
+
+    // 删除清单时，里面的条目一并删除。
+    buttonByText('删除这个清单', true)?.click();
+    await wait(350);
+    expect(root.textContent ?? '').toContain('还没有清单');
+    expect(root.textContent ?? '').not.toContain('完成第1章·笔记');
+
+    tab(root, '条目')?.click();
+    await wait(250);
+    expect(root.textContent ?? '').toContain('还没有条目');
   });
 
   test('统计目标进入条目提醒，数值仍在统计页记录', async () => {
@@ -184,10 +194,10 @@ describe('条目 / 清单集 / 统计 闭环', () => {
     expect(root.textContent ?? '').toContain('1500 / 2000 ml');
   });
 
-  test('游客点 AI 生成清单集会提示登录', async () => {
+  test('游客点 AI 生成清单会提示登录', async () => {
     const root = mountShell();
     await wait(300);
-    tab(root, '清单集')?.click();
+    tab(root, '清单')?.click();
     await wait(250);
     buttonByText('✨ AI 帮我拆分')?.click();
     await wait(300);

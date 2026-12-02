@@ -253,7 +253,7 @@ export function SetPicker({
         style={[styles.choice, value === '' && styles.choiceActive]}
       >
         <UIText variant="caption" color={value === '' ? palette.brand : palette.muted}>
-          不归入清单集
+          不归入清单
         </UIText>
       </Pressable>
       {sets.map((set) => {

@@ -11,19 +11,19 @@
 
 Android Release 已指向 `http://119.3.209.2`，当前为临时 HTTP 演示；正式版本应切换 HTTPS 域名。
 >
-> 一条目一件事；清单集把大目标拆成条目；日历回看计划与完成；统计把日 / 周 / 季目标放进待办。
+> 一条目一件事；清单把大目标拆成条目；日历回看计划与完成；统计把日 / 周 / 季目标放进待办。
 
 ## 这是什么
 
-`check` 是一个跨端「条目 + 清单集 + 日历 + 统计」App：
+`check` 是一个跨端「条目 + 清单 + 日历 + 统计」App：
 
 - **一次性条目**：一条条目就是一件可以一次完成的事（如「完成第一章·笔记」），完成即结束，不再每天重复。
 - **多个类别**：每个条目可以选多个类别；条目页顶部按类别筛选，并支持「未分类」。
-- **清单集**：把一个目标拆成若干条目。例如 12 章复习 → 每章「笔记 / 例题 / 错题」；一个项目 → 需求 / 设计 / 开发 / 测试 / 演示。支持按章节批量生成。
+- **清单**：把一个目标拆成若干条目。例如 12 章复习 → 每章「笔记 / 例题 / 错题」；一个项目 → 需求 / 设计 / 开发 / 测试 / 演示。支持按章节批量生成；删除清单会连同其中的条目一起删除。
 - **日历**：按计划日与完成日回看；点条目可以补记完成或取消，月视图显示完成点阵、活跃天数与连续完成。
 - **统计**：默认身高、体重、饮水、运动，可随时开关；记录数值，并创建日 / 周 / 季目标。目标会作为提醒出现在条目页，数值仍在统计页记录。
 - **自定义统计**：可新增花销、阅读等统计，选择「达到 / 限额」与「累计 / 取最新值」。
-- **AI 生成清单集**：输入项目目标后由 Ollama 拆成条目，先展示规划思路与追问，确认后才保存。
+- **AI 生成清单**：输入项目目标后由 Ollama 拆成条目，先展示规划思路与追问，确认后才保存。
 - **类别管理**：顶部齿轮统一管理类别，删除类别只解除关联，不删除条目。
 - **华为日历**：把有日期且未完成的条目写进系统日历「checkism 待办」；入口在「我的 → 日历」，仅 Android 可用。
 - **积分与头像框**：签到积分、像素头像框兑换与装备。
@@ -94,7 +94,7 @@ cd D:\ict_build\app\android
 adb install -r .\app\build\outputs\apk\release\app-release.apk
 ```
 
-已在 Android 15 模拟器验证条目、日历、清单集、统计、我的与类别管理；完整说明见 [docs/native-build.md](docs/native-build.md)。
+已在 Android 15 模拟器验证条目、日历、清单、统计、我的与类别管理；完整说明见 [docs/native-build.md](docs/native-build.md)。
 
 ## 赛题一交付索引
 
@@ -133,13 +133,13 @@ app/src/
   app/          应用外壳（宽屏产品叙事 + 手机预览）、导航守卫
   features/items/      条目页、条目编辑、类别多选、AI 草稿映射
   features/calendar/   日历：计划日 / 完成日回看
-  features/sets/       清单集列表与详情、章节批量生成、AI 生成清单集
+  features/sets/       清单列表与详情、章节批量生成、AI 生成清单
   features/stats/      统计：默认四项、开关、日/周/季目标、数值记录
   features/categories/ 类别管理弹层
   features/custom/     AI 规划展示组件（思路时间线、问答）
   features/profile/    我的（身体档案、华为日历、账号）
   ui/           设计令牌 + 基础组件 + 圆环
-  model/        条目 / 清单集 / 类别、统计与目标、日历月视图、迁移
+  model/        条目 / 清单 / 类别、统计与目标、日历月视图、迁移
   check/        本地存储：条目、统计、迁移
   screens/      登录 / 主壳 / 签到 / 系统与云端
   api/          接口客户端（超时、错误分流、traceId）
@@ -158,9 +158,9 @@ db/             RDS for MySQL schema 基线
 
 ### 日常使用（不需要改代码）
 
-1. 「条目」→「＋ 新建条目」：写标题，选多个类别，可选清单集与计划日。
+1. 「条目」→「＋ 新建条目」：写标题，选多个类别，可选清单与计划日。
 2. 勾圆圈完成；点标题编辑或删除。
-3. 「清单集」→ 新建清单集 → 添加条目，或用「按章节批量生成」一次生成 12 章 × 3 条。
+3. 「清单」→ 新建清单 → 添加条目，或用「按章节批量生成」一次生成 12 章 × 3 条。
 4. 「统计」→ 默认身高 / 体重 / 饮水 / 运动，可开关；点「记录」写数值，点「＋ 目标」设每天 / 每周 / 每季目标。
 5. 统计目标会出现在条目页「统计提醒」里，点提醒跳到统计页记录。
 
@@ -193,11 +193,11 @@ npm run check:contracts
 
 ## 截图
 
-| 条目 | 日历 | 清单集 | 统计 |
+| 条目 | 日历 | 清单 | 统计 |
 |---|---|---|---|
-| ![条目](docs/screenshots/check-items.png) | ![日历](docs/screenshots/check-calendar.png) | ![清单集](docs/screenshots/check-sets.png) | ![统计](docs/screenshots/check-stats.png) |
+| ![条目](docs/screenshots/check-items.png) | ![日历](docs/screenshots/check-calendar.png) | ![清单](docs/screenshots/check-sets.png) | ![统计](docs/screenshots/check-stats.png) |
 
-更多：[清单集详情（章节拆分）](docs/screenshots/check-set-detail.png) · [日 / 周 / 季目标](docs/screenshots/check-goal-sheet.png) · [类别管理](docs/screenshots/check-categories.png)
+更多：[清单详情（章节拆分）](docs/screenshots/check-set-detail.png) · [日 / 周 / 季目标](docs/screenshots/check-goal-sheet.png) · [类别管理](docs/screenshots/check-categories.png)
 
 Android 实机/模拟器：
 

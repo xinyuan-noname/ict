@@ -36,7 +36,7 @@ const logs = {
 };
 
 describe('旧 check 集迁移到条目', () => {
-  test('旧 check 集 → 清单集，旧 check → 条目，保留类别与最近完成日', () => {
+  test('旧 check 集 → 清单，旧 check → 条目，保留类别与最近完成日', () => {
     const state = migrateCheckUnitsToItems(legacyUnits, logs);
     expect(state).not.toBeNull();
     expect(state?.categories.map((category) => category.name)).toEqual(['日常', '学习']);
@@ -64,7 +64,7 @@ describe('旧 check 集迁移到条目', () => {
 });
 
 describe('旧 customPlans 迁移到条目', () => {
-  test('旧清单 → 清单集，旧二级清单 → 条目', () => {
+  test('旧清单 → 清单，旧二级清单 → 条目', () => {
     const state = migrateCustomPlansToItems([
       {
         plan: {

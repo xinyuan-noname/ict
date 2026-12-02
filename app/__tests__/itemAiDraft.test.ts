@@ -30,12 +30,12 @@ function plan(overrides: Partial<CustomPlan> = {}): CustomPlan {
   };
 }
 
-describe('AI 清单集草稿', () => {
+describe('AI 清单草稿', () => {
   test('每条 skill 变成一条条目并去重', () => {
     expect(planToItemTitles(plan())).toEqual(['第一章·笔记', '第一章·例题']);
   });
 
-  test('规划步骤用清单集 / 条目语言', () => {
+  test('规划步骤用清单 / 条目语言', () => {
     const steps = buildItemReasoning(plan(), '我要复习 12 章');
     expect(steps.map((step) => step.key)).toEqual(['goal', 'items', 'scope', 'check']);
     const text = steps.map((step) => `${step.title} ${step.detail}`).join('\n');

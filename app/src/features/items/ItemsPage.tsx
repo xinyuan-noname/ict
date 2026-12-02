@@ -165,7 +165,7 @@ export function ItemsPage({
             <StatTile value={summary.total} label="全部条目" accent={deep} />
           </View>
           <UIText variant="caption" tone="muted" style={{ marginTop: 6 }}>
-            条目是一次性任务；清单集负责把大目标拆成条目。
+            条目是一次性任务；清单负责把大目标拆成条目。
           </UIText>
         </Surface>
 

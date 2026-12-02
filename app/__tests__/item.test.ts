@@ -4,7 +4,7 @@ import {
   createDefaultItemsState,
   createItem,
   createItemSet,
-  detachSet,
+  deleteSetWithItems,
   itemsForCategory,
   monthCompletedByDay,
   normalizeItemsState,
@@ -54,7 +54,7 @@ describe('条目模型', () => {
     expect(createItem({ title: '   ' }).title).toBe('未命名条目');
   });
 
-  test('新建清单集与完成状态切换不修改原对象', () => {
+  test('新建清单与完成状态切换不修改原对象', () => {
     const set = createItemSet({ name: ' 12 章复习 ', icon: '📚', description: '专业课' });
     expect(set.name).toBe('12 章复习');
     expect(set.description).toBe('专业课');
@@ -93,7 +93,7 @@ describe('条目模型', () => {
     expect(itemsForCategory(items, '__none__').map((entry) => entry.id)).toEqual(['c']);
   });
 
-  test('清单集进度只统计归属该集合的条目', () => {
+  test('清单进度只统计归属该集合的条目', () => {
     const state = {
       categories: createDefaultItemsState().categories,
       sets: [createItemSet({ name: '复习', icon: '📚' })],
@@ -131,7 +131,7 @@ describe('条目模型', () => {
     expect(completionStreak(items, '2026-12-05')).toBe(0);
   });
 
-  test('删除类别只移除关联，不删除条目；删除清单集只解除归属', () => {
+  test('删除类别只移除关联，不删除条目；删除清单会一并删除条目', () => {
     const items = [
       item({ id: 'a', categoryIds: ['cat_study', 'cat_work'] }),
       item({ id: 'b', setId: 'set_x' })
@@ -140,8 +140,20 @@ describe('条目模型', () => {
     expect(withoutCategory[0]?.categoryIds).toEqual(['cat_work']);
     expect(withoutCategory).toHaveLength(2);
 
-    const detached = detachSet(items, 'set_x');
-    expect(detached[1]?.setId).toBeUndefined();
+    const state = {
+      categories: createDefaultItemsState().categories,
+      sets: [createItemSet({ name: '待删清单', icon: '📚' })],
+      items
+    };
+    const setId = state.sets[0]!.id;
+    const withSet = {
+      ...state,
+      items: [items[0]!, { ...items[1]!, setId }]
+    };
+    const deleted = deleteSetWithItems(withSet, setId);
+    expect(deleted.sets).toEqual([]);
+    expect(deleted.items.map((entry) => entry.id)).toEqual(['a']);
+    expect(deleted.categories).toEqual(state.categories);
   });
 });
 

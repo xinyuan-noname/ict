@@ -87,7 +87,7 @@ export interface AiSetPanelProps {
   onCreate: (set: ItemSet, items: Item[]) => void;
 }
 
-/** AI 生成清单集：先生成条目草稿与规划思路，确认后才保存。 */
+/** AI 生成清单：先生成条目草稿与规划思路，确认后才保存。 */
 export function AiSetPanel({
   authToken,
   isGuest,
@@ -126,7 +126,7 @@ export function AiSetPanel({
 
   const applyPlan = (nextPlan: CustomPlan, nextNeed: string): void => {
     setPlan(nextPlan);
-    setSetName((nextPlan.title?.trim() || 'AI 清单集').slice(0, SET_NAME_MAX));
+    setSetName((nextPlan.title?.trim() || 'AI 清单').slice(0, SET_NAME_MAX));
     setTitles(planToItemTitles(nextPlan));
     setReasoning(buildItemReasoning(nextPlan, nextNeed));
     setQuestions(buildFallbackQuestions(nextPlan.skills[0]?.name));
@@ -190,7 +190,7 @@ export function AiSetPanel({
       });
       await waitForThinking(startedAt);
       setPlan(result.plan);
-      setSetName((result.plan.title?.trim() || setName || 'AI 清单集').slice(0, SET_NAME_MAX));
+      setSetName((result.plan.title?.trim() || setName || 'AI 清单').slice(0, SET_NAME_MAX));
       setTitles(planToItemTitles(result.plan));
       setReasoning(buildItemReasoning(result.plan, need, answerList));
       setQuestions(result.questions.length > 0 ? result.questions : questions);
@@ -219,7 +219,7 @@ export function AiSetPanel({
   const confirmCreate = (): void => {
     const name = setName.trim().slice(0, SET_NAME_MAX);
     if (!name) {
-      setError('给这个清单集起个名字');
+      setError('给这个清单起个名字');
       return;
     }
     const validTitles = titles.filter((title) => title.trim());
@@ -262,7 +262,7 @@ export function AiSetPanel({
         </UIText>
       </Pressable>
       <UIText variant="title" style={{ flex: 1, textAlign: 'center' }}>
-        AI 生成清单集
+        AI 生成清单
       </UIText>
       <View style={{ width: 46 }} />
     </View>
@@ -278,7 +278,7 @@ export function AiSetPanel({
             AI 生成需要登录
           </UIText>
           <UIText variant="small" tone="muted" align="center" style={{ marginTop: 5, lineHeight: 19 }}>
-            登录后可以让 AI 把项目拆成清单集；游客也可以手动创建。
+            登录后可以让 AI 把项目拆成清单；游客也可以手动创建。
           </UIText>
           <AppButton
             label="去登录"
@@ -309,7 +309,7 @@ export function AiSetPanel({
           <Surface>
             <UIText variant="bodyStrong">描述要完成的项目</UIText>
             <UIText variant="caption" tone="muted" style={{ marginTop: 4, lineHeight: 17 }}>
-              AI 会把项目拆成一条条可以一次完成的条目，并生成一个清单集。
+              AI 会把项目拆成一条条可以一次完成的条目，并生成一个清单。
             </UIText>
             <TextInput
               value={need}
@@ -343,7 +343,7 @@ export function AiSetPanel({
               ))}
             </View>
             <AppButton
-              label="让 AI 拆成清单集"
+              label="让 AI 拆成清单"
               accent={accent}
               fullWidth
               loading={busy}
@@ -376,12 +376,12 @@ export function AiSetPanel({
           <PlanThinking
             steps={reasoning}
             accent={accent}
-            title="AI 的清单集思路"
+            title="AI 的清单思路"
             subtitle="这是可复核的规划步骤，不是模型的隐藏思考"
           />
 
           <Surface style={{ marginTop: 14 }}>
-            <FieldLabel label="清单集名称" hint={`${SET_NAME_MAX} 字以内`} />
+            <FieldLabel label="清单名称" hint={`${SET_NAME_MAX} 字以内`} />
             <TextInput
               value={setName}
               onChangeText={(next) => {
@@ -457,7 +457,7 @@ export function AiSetPanel({
           ) : null}
 
           <AppButton
-            label="创建清单集"
+            label="创建清单"
             accent={accent}
             fullWidth
             loading={creating}

@@ -45,7 +45,7 @@ export function SetSheet({
   const submit = (): void => {
     const nextName = name.trim();
     if (!nextName) {
-      setError('先给清单集起个名字');
+      setError('先给清单起个名字');
       return;
     }
     onSubmit({
@@ -59,17 +59,17 @@ export function SetSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={editing ? '编辑清单集' : '新建清单集'}
+      title={editing ? '编辑清单' : '新建清单'}
       footer={
         <AppButton
-          label={editing ? '保存修改' : '创建清单集'}
+          label={editing ? '保存修改' : '创建清单'}
           fullWidth
           onPress={submit}
         />
       }
     >
       <UIText variant="caption" tone="muted" style={styles.intro}>
-        清单集用来拆分一个较大的目标（如 12 章复习、项目交付），条目仍然可以单独在条目页管理。
+        清单用来拆分一个较大的目标（如 12 章复习、项目交付），条目仍然可以单独在条目页管理。
       </UIText>
       <View style={styles.field}>
         <FieldLabel label="名称" hint={`${SET_NAME_MAX} 字以内`} />
@@ -96,7 +96,7 @@ export function SetSheet({
         <TextInput
           value={description}
           onChangeText={setDescription}
-          placeholder="这个清单集要完成什么"
+          placeholder="这个清单要完成什么"
           placeholderTextColor={palette.faint}
           maxLength={80}
           style={styles.input}

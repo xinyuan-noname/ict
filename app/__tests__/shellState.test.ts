@@ -1,11 +1,11 @@
 import { INITIAL_TAB, TABS, tabGlyph, tabLabel, type Tab } from '../src/navigation/shellState';
 
 describe('底部导航', () => {
-  test('固定为 条目 / 日历 / 清单集 / 统计 / 我的', () => {
+  test('固定为 条目 / 日历 / 清单 / 统计 / 我的', () => {
     expect(TABS.map((item) => item.label)).toEqual([
       '条目',
       '日历',
-      '清单集',
+      '清单',
       '统计',
       '我的'
     ]);
@@ -29,10 +29,10 @@ describe('底部导航', () => {
     const labels = TABS.map((item) => item.label);
     expect(labels).not.toContain('洞察');
     expect(labels).not.toContain('今日');
-    expect(labels).toContain('清单集');
+    expect(labels).toContain('清单');
   });
 
-  test('位置语义：日历与清单集分开，统计在清单集之后', () => {
+  test('位置语义：日历与清单分开，统计在清单之后', () => {
     const keys = TABS.map((item) => item.key as Tab);
     expect(keys[0]).toBe('items');
     expect(keys[1]).toBe('calendar');

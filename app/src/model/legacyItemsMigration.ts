@@ -11,7 +11,7 @@ import {
 /**
  * 一次性迁移：把上一版的「check 集 + 每日打卡」与更早的「一级/二级清单」转成条目。
  *
- * - 旧 check 集 → 清单集
+ * - 旧 check 集 → 清单
  * - 旧 check → 条目（保留标题、图标、类别、完成日）
  * - 旧 check 的多天记录无法映射成一次性条目，只取最近一次完成日
  */
@@ -130,7 +130,7 @@ export function migrateCheckUnitsToItems(
   return { categories, sets, items };
 }
 
-/** 更早的 customPlans.v2：每份旧清单 → 清单集，旧二级清单 → 条目。 */
+/** 更早的 customPlans.v2：每份旧清单 → 清单，旧二级清单 → 条目。 */
 export function migrateCustomPlansToItems(plansRaw: unknown): ItemsState | null {
   if (!Array.isArray(plansRaw) || plansRaw.length === 0) {
     return null;
@@ -151,7 +151,7 @@ export function migrateCustomPlansToItems(plansRaw: unknown): ItemsState | null 
     if (!plan) {
       continue;
     }
-    const name = readString(plan.title, SET_NAME_MAX) || '我的清单集';
+    const name = readString(plan.title, SET_NAME_MAX) || '我的清单';
     index += 1;
     const setId = readString(plan.id, 64) || uid('set', index);
     sets.push({

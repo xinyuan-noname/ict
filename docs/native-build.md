@@ -101,8 +101,8 @@ adb -s emulator-5554 shell am start -n com.checkism.app/.MainActivity
 
 ### 当前验证结果
 
-- x86_64 APK 已成功安装到 `emulator-5554`（Android 15），条目、日历、清单集、统计、我的与类别管理均可正常操作。
-- 条目 / 清单集 / 统计的目标与完成流程由 Web 真实挂载交互测试覆盖（见 README 验证基线）。
+- x86_64 APK 已成功安装到 `emulator-5554`（Android 15），条目、日历、清单、统计、我的与类别管理均可正常操作。
+- 条目 / 清单 / 统计的目标与完成流程由 Web 真实挂载交互测试覆盖（见 README 验证基线）。
 - arm64-v8a APK 已成功构建并安装到华为 `PPA-AL20`（`6VPYD21608214977`）。
 - arm64-v8a Release APK（约 16.8 MB，内嵌 JS）已安装到同一台华为手机；无需 Metro 即可启动。
 - Account Kit 真实模块已接入；华为 PPA-AL20 真机点击「华为账号登录」已拉起华为账号登录页，授权后客户端日志出现 `authorization code received, length=272`，服务端返回 `login_success`，手机进入已登录主页（`hid36683688`）。该页面带安全标记，`adb screencap` 截图为空，可用 `uiautomator dump` 查看页面文本。

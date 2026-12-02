@@ -3,7 +3,7 @@ import { Alert, AppState, BackHandler, Platform, Pressable, StyleSheet, View } f
 import {
   categoryById,
   createDefaultItemsState,
-  detachSet,
+  deleteSetWithItems,
   removeCategory,
   withItemDone,
   type Item,
@@ -305,11 +305,7 @@ export function CheckShell({
   };
 
   const deleteSet = (setId: string): void => {
-    setItemsState((prev) => ({
-      ...prev,
-      sets: prev.sets.filter((set) => set.id !== setId),
-      items: detachSet(prev.items, setId)
-    }));
+    setItemsState((prev) => deleteSetWithItems(prev, setId));
   };
 
   const saveCategory = (category: ItemCategory): void => {
