@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
+  scheduleText,
   type Item,
   type ItemCategory,
   type ItemSet
@@ -96,6 +97,20 @@ export function ItemRow({
             </UIText>
           ) : null}
         </View>
+        {item.scheduleDays && item.scheduleDays.length > 0 ? (
+          <UIText
+            variant="caption"
+            color={done ? palette.muted : palette.brand}
+            numberOfLines={2}
+            style={{ marginTop: 2 }}
+          >
+            安排 {scheduleText(item)}
+          </UIText>
+        ) : item.setId ? (
+          <UIText variant="caption" tone="faint" style={{ marginTop: 2 }}>
+            未安排 · 不在条目页显示
+          </UIText>
+        ) : null}
         {item.note ? (
           <UIText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 2 }}>
             {item.note}

@@ -24,7 +24,7 @@
 
 ### 当前状态（务必如实阅读）
 
-- **已实现**：本地可运行的完整 App（一次性条目、多类别多选筛选、清单拆分与共享类别 / 完成时间、Markdown 导入/导出、日历回看与过期预警、统计管理 + 日/周/月/季图表、日/周/季目标、AI 生成清单）、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
+- **已实现**：本地可运行的完整 App（一次性条目、多类别多选筛选、清单拆分与共享类别 / 完成时间、清单条目按天/时段安排、Markdown 导入/导出、日历回看与过期预警、统计子项导航 + 日/周/月/季图表、日/周/季目标、AI 生成清单、随页设置）、Go 服务端、契约、测试、Web 构建、Docker/Compose/Nginx 部署文件、RDS schema、云资源健康探活、系统与云端页面。
 - **移动端**：x86_64 / arm64-v8a APK 已构建；x86_64 已安装到 Android 15 模拟器，验证条目、日历、清单、统计、我的与类别管理；arm64 已安装到华为 PPA-AL20，完成华为账号授权并登录成功（服务端 `login_success`，用户 `hid36683688`）。
 - **云上待执行**：RDS / DCS 实例需要账号与代金券，仓库内提供开通与部署步骤；`/v1/health` 在未配置时返回 `not_configured`，不会伪造“已连接”。
 - **数据面**：为了无云环境也能评审，当前默认使用 `server/data/*.json` 文件存储；`server/internal/port` 已把仓储接口与实现分离，`db/schema.sql` 是迁移到 RDS 的字段基线。
@@ -79,28 +79,35 @@
 
 推荐演示路径（3 分钟）：
 
-1. **游客进入**：打开 `?demo=guest`，展示条目汇总、类别筛选与勾选。
+1. **游客进入**：打开 `?demo=guest`，展示条目类别多选筛选与安排日。
 2. **新建条目**：「＋ 新建条目」，填标题、选多个类别、可选计划日；完成后在日历可见。
-3. **清单拆分**：底部「清单」→ 新建「专业课 12 章复习」→「按章节批量生成」12 章 × 笔记/例题/错题 = 36 条。
+3. **清单拆分与安排**：底部「清单」→ 新建「专业课 12 章复习」→「按章节批量生成」12 章 × 笔记/例题/错题 = 36 条，开始日期今天、时段全天；条目页只显示今天这一章。
 4. **Markdown 导入 / 导出**：清单 →「导入 Markdown」→ 选择或粘贴 `english.md`（44 条 / 7 个分组）→ 详情右上「导出 Markdown」。
-5. **日历回看**：底部「日历」→ 查看本月完成点阵与顶部「已过期」红色预警；点过期条目可补完成。
-6. **统计目标与图表**：底部「统计」→ 记录今天 1500 ml → 设「每天 2000 ml」→ 切换日/周/月/季看柱状图、折线趋势与目标线 → 回条目页看「统计提醒」。
-7. **AI 生成**：登录后「清单」→「AI 帮我拆分清单」→ 规划思路 + 问答 → 预览确认。
-8. **我的 → 系统与云端**：展示 API / RDS / Redis / 华为账号 / MaaS 状态与 CodeArts 五步闭环。
-9. **宽屏演示**：1440px 下展示左侧产品叙事 + 右侧手机实时预览，适合投屏。
-10. **清单过期**：清单设完成时间 → 过期后进「已结束」，条目不再进入条目/日历。
+5. **日历回看与安排**：底部「日历」→ 按早上 / 下午 / 晚上 / 全天分组；顶部「已过期」红色预警；「＋ 安排」把清单条目追加到某天。
+6. **统计子项与图表**：底部「统计」→ 顶部切换身高 / 体重 / 饮水 / 运动 / 阅读 → 左右切换日/周/月/季 → 柱状图、折线趋势与目标线；条目页不再显示统计提醒。
+7. **随页设置**：依次点顶部齿轮，展示条目类别 / 日历设置 / 清单设置 / 统计设置各不同。
+8. **AI 生成**：登录后「清单」→「AI 帮我拆分清单」→ 规划思路 + 问答 → 预览确认。
+9. **我的 → 系统与云端**：展示 API / RDS / Redis / 华为账号 / MaaS 状态与 CodeArts 五步闭环。
+10. **宽屏演示**：1440px 下展示左侧产品叙事 + 右侧手机实时预览，适合投屏。
+11. **清单过期**：清单设完成时间 → 过期后进「已结束」，条目不再进入条目/日历。
 
 截图：
 
 - `docs/screenshots/check-items.png`
 - `docs/screenshots/check-calendar.png`
+- `docs/screenshots/check-calendar-month.png`
+- `docs/screenshots/check-calendar-settings.png`
+- `docs/screenshots/check-arrange.png`
 - `docs/screenshots/check-sets.png`
 - `docs/screenshots/check-set-detail.png`
 - `docs/screenshots/check-set-sheet.png`
+- `docs/screenshots/check-item-schedule.png`
+- `docs/screenshots/check-chapter-sheet.png`
 - `docs/screenshots/check-markdown-import.png`
 - `docs/screenshots/check-markdown-imported.png`
 - `docs/screenshots/check-markdown-export.png`
 - `docs/screenshots/check-stats.png`
+- `docs/screenshots/check-stats-nav.png`
 - `docs/screenshots/check-stats-week.png`
 - `docs/screenshots/check-stats-month.png`
 - `docs/screenshots/check-stats-quarter.png`

@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import {
+  ITEM_SLOTS,
   ITEM_TITLE_MAX,
   type Item,
   type ItemCategory,
-  type ItemSet
+  type ItemSet,
+  type ItemSlot
 } from '../../model/item';
 import { showDialog } from '../../components/AppDialog';
 import { DateField } from '../../ui/DateField';
-import { AppButton, Sheet, UIText } from '../../ui/primitives';
+import { AppButton, Segmented, Sheet, UIText } from '../../ui/primitives';
 import { palette, radius } from '../../ui/theme';
 import { CategoryMultiPicker, FieldLabel, SetPicker } from './itemUi';
 
@@ -16,6 +18,8 @@ export interface ItemDraft {
   title: string;
   categoryIds: string[];
   setId: string;
+  scheduleDays: string[];
+  slot: ItemSlot;
   dueDay: string;
   note: string;
 }
@@ -45,6 +49,8 @@ export function ItemSheet({
   const [title, setTitle] = useState('');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [setId, setSetId] = useState('');
+  const [scheduleDays, setScheduleDays] = useState<string[]>([]);
+  const [slot, setSlot] = useState<ItemSlot>('anytime');
   const [dueDay, setDueDay] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -62,6 +68,8 @@ export function ItemSheet({
           : []
     );
     setSetId(item?.setId ?? defaultSetId ?? '');
+    setScheduleDays(item?.scheduleDays ?? []);
+    setSlot(item?.slot ?? 'anytime');
     setDueDay(item?.dueDay ?? '');
     setNote(item?.note ?? '');
     setError('');
@@ -77,6 +85,8 @@ export function ItemSheet({
       title: nextTitle.slice(0, ITEM_TITLE_MAX),
       categoryIds,
       setId,
+      scheduleDays: setId ? scheduleDays : [],
+      slot,
       dueDay,
       note: note.trim().slice(0, 120)
     });
@@ -154,6 +164,54 @@ export function ItemSheet({
         ) : null}
       </View>
 
+      {setId ? (
+        <View style={styles.field}>
+          <FieldLabel label="安排" hint="只有安排的日期才出现在条目页" />
+          {scheduleDays.length === 0 ? (
+            <UIText variant="caption" color={palette.danger} style={{ marginBottom: 8 }}>
+              未安排：保存后不会出现在条目页，可在清单或日历里安排。
+            </UIText>
+          ) : (
+            <View style={styles.scheduleWrap}>
+              {scheduleDays.map((day) => (
+                <Pressable
+                  key={day}
+                  accessibilityRole="button"
+                  accessibilityLabel={`移除安排 ${day}`}
+                  onPress={() => setScheduleDays((prev) => prev.filter((entry) => entry !== day))}
+                  style={styles.scheduleChip}
+                >
+                  <UIText variant="caption" color={palette.brand}>
+                    {Number(day.slice(5, 7))}月{Number(day.slice(8))}日 ✕
+                  </UIText>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          <Segmented
+            options={ITEM_SLOTS}
+            value={slot}
+            onChange={setSlot}
+            accent={palette.brand}
+            compact
+            style={{ marginBottom: 8 }}
+          />
+          <DateField
+            value=""
+            onChange={(day) => {
+              if (!day) {
+                return;
+              }
+              setScheduleDays((prev) =>
+                prev.includes(day) ? prev : [...prev, day].sort()
+              );
+            }}
+            accent={palette.brand}
+            placeholder="添加安排日期"
+          />
+        </View>
+      ) : null}
+
       <View style={styles.field}>
         <FieldLabel label="备注" hint="可选" />
         <TextInput
@@ -201,5 +259,14 @@ const styles = StyleSheet.create({
     color: palette.ink
   },
   clearDate: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 2 },
+  scheduleWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
+  scheduleChip: {
+    borderWidth: 1,
+    borderColor: `${palette.brand}55`,
+    backgroundColor: `${palette.brand}0d`,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5
+  },
   deleteRow: { alignSelf: 'center', paddingVertical: 12 }
 });

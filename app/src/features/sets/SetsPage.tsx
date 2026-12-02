@@ -38,6 +38,7 @@ import { palette, useTheme } from '../../ui/theme';
 export interface SetsPageProps {
   state: ItemsState;
   today: string;
+  showEnded: boolean;
   onSaveSet: (set: ItemSet) => void;
   onDeleteSet: (setId: string) => void;
   onSaveItem: (item: Item) => void;
@@ -56,6 +57,7 @@ function formatDayShort(day: string): string {
 export function SetsPage({
   state,
   today,
+  showEnded,
   onSaveSet,
   onDeleteSet,
   onSaveItem,
@@ -238,6 +240,13 @@ export function SetsPage({
         title: draft.title,
         categoryIds: mergedCategoryIds
       };
+      if (draft.scheduleDays.length > 0) {
+        next.scheduleDays = draft.scheduleDays;
+        next.slot = draft.slot;
+      } else {
+        delete next.scheduleDays;
+        delete next.slot;
+      }
       if (draft.setId) {
         next.setId = draft.setId;
       } else {
@@ -259,6 +268,9 @@ export function SetsPage({
         createItem({
           title: draft.title,
           categoryIds: mergedCategoryIds,
+          ...(draft.scheduleDays.length > 0
+            ? { scheduleDays: draft.scheduleDays, slot: draft.slot }
+            : {}),
           ...(draft.setId ? { setId: draft.setId } : {}),
           ...(draft.dueDay ? { dueDay: draft.dueDay } : {}),
           ...(draft.note ? { note: draft.note } : {})
@@ -273,13 +285,15 @@ export function SetsPage({
     if (!selectedSet) {
       return;
     }
-    const created = draft.titles.map((title) =>
-      createItem({
+    const created = draft.titles.map((title, index) => {
+      const day = draft.scheduleDays[index] ?? '';
+      return createItem({
         title,
         setId: selectedSet.id,
-        categoryIds: selectedSet.categoryId ? [selectedSet.categoryId] : []
-      })
-    );
+        categoryIds: selectedSet.categoryId ? [selectedSet.categoryId] : [],
+        ...(day ? { scheduleDays: [day], slot: draft.slot } : {})
+      });
+    });
     onAddItems(created);
     setChapterOpen(false);
   };
@@ -499,6 +513,7 @@ export function SetsPage({
         />
         <ChapterSheet
           visible={chapterOpen}
+          today={today}
           onClose={() => setChapterOpen(false)}
           onGenerate={generateChapters}
         />
@@ -592,7 +607,7 @@ export function SetsPage({
                 />
               </Surface>
             ) : null}
-            {expiredSets.length > 0 ? (
+            {showEnded && expiredSets.length > 0 ? (
               <>
                 <SectionHeader
                   title="已结束"

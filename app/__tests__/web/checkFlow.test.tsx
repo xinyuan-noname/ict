@@ -181,6 +181,18 @@ describe('条目 / 清单 / 统计 闭环', () => {
     expect(text).toContain('完成第1章·笔记');
     expect(text).toContain('完成第12章·错题');
 
+    // 批量生成会按天安排：条目页只显示今天这一章。
+    tab(root, '条目')?.click();
+    await wait(250);
+    const todayText = root.textContent ?? '';
+    expect(todayText).toContain('完成第1章·笔记');
+    expect(todayText).toContain('安排');
+    expect(todayText).not.toContain('完成第2章·笔记');
+    tab(root, '清单')?.click();
+    await wait(250);
+    buttonByText('专业课 12 章复习')?.click();
+    await wait(250);
+
     // 删除清单时，里面的条目一并删除。
     buttonByText('删除这个清单', true)?.click();
     await wait(350);
@@ -192,15 +204,64 @@ describe('条目 / 清单 / 统计 闭环', () => {
     expect(root.textContent ?? '').toContain('还没有条目');
   });
 
-  test('统计目标进入条目提醒，数值仍在统计页记录', async () => {
+  test('日历可以把清单条目安排到某天某个时段', async () => {
+    const root = mountShell();
+    await wait(300);
+    tab(root, '清单')?.click();
+    await wait(250);
+    buttonByText('＋ 新建')?.click();
+    await wait(250);
+    const nameInput = document.querySelector(
+      'input[placeholder="如：专业课 12 章复习"]'
+    ) as HTMLInputElement | null;
+    if (nameInput) {
+      typeInto(nameInput, '安排测试清单');
+    }
+    buttonByText('创建清单', true)?.click();
+    await wait(300);
+    buttonByText('按章节批量生成')?.click();
+    await wait(250);
+    buttonByText('生成 36 条条目', true)?.click();
+    await wait(400);
+
+    tab(root, '日历')?.click();
+    await wait(300);
+    buttonByText('＋ 安排')?.click();
+    await wait(300);
+    expect(document.body.textContent ?? '').toContain('安排到');
+
+    const target = document.querySelector(
+      '[aria-label="安排 完成第2章·笔记"]'
+    ) as HTMLElement | null;
+    expect(target).toBeTruthy();
+    target?.click();
+    await wait(150);
+    buttonByText('下午', true)?.click();
+    await wait(100);
+    expect(document.body.textContent ?? '').toContain('保存安排（1 条）');
+    buttonByText('保存安排（1 条）', true)?.click();
+    await wait(400);
+
+    const calendarText = root.textContent ?? '';
+    expect(calendarText).toContain('下午');
+    expect(calendarText).toContain('完成第2章·笔记');
+
+    tab(root, '条目')?.click();
+    await wait(250);
+    expect(root.textContent ?? '').toContain('完成第2章·笔记');
+  });
+
+  test('统计目标与数值记录，条目页不再显示统计提醒', async () => {
     const root = mountShell();
     await wait(300);
     tab(root, '统计')?.click();
     await wait(250);
 
+    buttonByText('💧 饮水')?.click();
+    await wait(250);
     const goalButtons = buttons().filter((el) => (el.textContent ?? '') === '＋ 目标');
-    expect(goalButtons.length).toBe(4);
-    goalButtons[2]?.click();
+    expect(goalButtons.length).toBe(1);
+    goalButtons[0]?.click();
     await wait(250);
 
     const targetInput = document.querySelector(
@@ -216,12 +277,7 @@ describe('条目 / 清单 / 统计 闭环', () => {
     expect(root.textContent ?? '').toContain('每天 2000 ml');
     expect(root.textContent ?? '').toContain('本周期还没记录');
 
-    tab(root, '条目')?.click();
-    await wait(250);
-    expect(root.textContent ?? '').toContain('统计提醒');
-    expect(root.textContent ?? '').toContain('饮水 · 今日 2000 ml');
-
-    (document.querySelector('[aria-label="打开统计 饮水"]') as HTMLElement | null)?.click();
+    buttonByText('记录', true)?.click();
     await wait(300);
     expect(document.body.textContent ?? '').toContain('记录 · 饮水');
 
@@ -238,7 +294,8 @@ describe('条目 / 清单 / 统计 闭环', () => {
 
     tab(root, '条目')?.click();
     await wait(250);
-    expect(root.textContent ?? '').toContain('1500 / 2000 ml');
+    expect(root.textContent ?? '').not.toContain('统计提醒');
+    expect(root.textContent ?? '').not.toContain('饮水 · 今日 2000 ml');
   });
 
   test('导入 Markdown 清单并导出 Markdown', async () => {

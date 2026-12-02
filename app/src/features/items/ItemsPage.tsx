@@ -1,49 +1,43 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import {
   activeItems,
   categoryById,
   createItem,
   itemsForCategories,
+  itemsVisibleOn,
   setById,
   sortItems,
   type Item,
   type ItemsState
 } from '../../model/item';
-import { goalReminders } from '../../model/goalReminder';
-import type { Statistic } from '../../model/statistic';
 import { ItemSheet, type ItemDraft } from './ItemSheet';
 import { CategoryFilterBar, ItemRow } from './itemUi';
 import {
   AppButton,
   IconBadge,
   PageScroll,
-  ProgressBar,
   SectionHeader,
   Surface,
   UIText
 } from '../../ui/primitives';
-import { palette, useTheme } from '../../ui/theme';
+import { useTheme } from '../../ui/theme';
 
 export interface ItemsPageProps {
   state: ItemsState;
-  statistics: Statistic[];
   today: string;
   onSaveItem: (item: Item) => void;
   onDeleteItem: (itemId: string) => void;
   onToggleItem: (itemId: string, day: string) => void;
-  onOpenStatistics: (statisticId: string) => void;
 }
 
 /** 条目：全部一次性任务；顶部按类别筛选，统计目标以提醒形式放在这里。 */
 export function ItemsPage({
   state,
-  statistics,
   today,
   onSaveItem,
   onDeleteItem,
-  onToggleItem,
-  onOpenStatistics
+  onToggleItem
 }: ItemsPageProps): React.JSX.Element {
   const { feature } = useTheme();
   const accent = feature.custom.main;
@@ -51,8 +45,10 @@ export function ItemsPage({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
 
-  const reminders = goalReminders(statistics, today);
-  const active = useMemo(() => activeItems(state, today), [state, today]);
+  const active = useMemo(
+    () => itemsVisibleOn(activeItems(state, today), today),
+    [state, today]
+  );
   const counts = useMemo(() => {
     const result: Record<string, number> = {};
     for (const item of active) {
@@ -112,6 +108,13 @@ export function ItemsPage({
         title: draft.title,
         categoryIds: draft.categoryIds
       };
+      if (draft.scheduleDays.length > 0) {
+        next.scheduleDays = draft.scheduleDays;
+        next.slot = draft.slot;
+      } else {
+        delete next.scheduleDays;
+        delete next.slot;
+      }
       if (draft.setId) {
         next.setId = draft.setId;
       } else {
@@ -136,6 +139,9 @@ export function ItemsPage({
         createItem({
           title: draft.title,
           categoryIds: draft.categoryIds,
+          ...(draft.scheduleDays.length > 0
+            ? { scheduleDays: draft.scheduleDays, slot: draft.slot }
+            : {}),
           ...(draft.setId ? { setId: draft.setId } : {}),
           ...(draft.dueDay ? { dueDay: draft.dueDay } : {}),
           ...(draft.note ? { note: draft.note } : {}),
@@ -169,61 +175,6 @@ export function ItemsPage({
           onChange={setFilter}
         />
 
-        {reminders.length > 0 ? (
-          <>
-            <SectionHeader
-              title="统计提醒"
-              caption="来自统计目标；数值在统计页记录"
-              accent={accent}
-              style={{ marginTop: 8 }}
-            />
-            <Surface padding={0} style={{ overflow: 'hidden' }}>
-              {reminders.map((reminder, index) => (
-                <Pressable
-                  key={`${reminder.statistic.id}_${reminder.goal.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`打开统计 ${reminder.statistic.name}`}
-                  onPress={() => onOpenStatistics(reminder.statistic.id)}
-                  style={({ pressed }) => [
-                    styles.reminderRow,
-                    index < reminders.length - 1 && styles.rowBorder,
-                    pressed && { opacity: 0.7 }
-                  ]}
-                >
-                  <IconBadge
-                    icon={reminder.statistic.icon}
-                    accent={reminder.met ? palette.success : accent}
-                    size={32}
-                  />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <UIText variant="bodyStrong" numberOfLines={1}>
-                      {reminder.title}
-                    </UIText>
-                    <UIText
-                      variant="caption"
-                      color={reminder.met ? palette.success : palette.muted}
-                      numberOfLines={1}
-                      style={{ marginTop: 2, fontWeight: reminder.met ? '700' : '400' }}
-                    >
-                      {reminder.detail}
-                    </UIText>
-                    <View style={{ marginTop: 6 }}>
-                      <ProgressBar
-                        ratio={reminder.ratio}
-                        color={reminder.met ? palette.success : accent}
-                        height={4}
-                      />
-                    </View>
-                  </View>
-                  <UIText variant="caption" tone="faint">
-                    记录 ›
-                  </UIText>
-                </Pressable>
-              ))}
-            </Surface>
-          </>
-        ) : null}
-
         <SectionHeader
           title="条目"
           caption={
@@ -234,7 +185,7 @@ export function ItemsPage({
           actionLabel="＋ 新建条目"
           onAction={openCreate}
           accent={accent}
-          style={{ marginTop: 22 }}
+          style={{ marginTop: 10 }}
         />
 
         {visibleItems.length === 0 ? (
@@ -245,7 +196,8 @@ export function ItemsPage({
                 还没有条目
               </UIText>
               <UIText variant="small" tone="muted" align="center" style={{ marginTop: 5, lineHeight: 19 }}>
-                把要做的事写成一条条目，可以选多个类别。
+                把要做的事写成一条条目，可以选多个类别。{'\n'}
+                清单里的条目要先安排日期，才会出现在这里。
               </UIText>
               <AppButton
                 label="＋ 新建条目"
@@ -309,15 +261,6 @@ export function ItemsPage({
 }
 
 const styles = StyleSheet.create({
-  reminderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    backgroundColor: palette.surface
-  },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: palette.line },
   emptyCard: { alignItems: 'center', paddingVertical: 26 },
   footerHint: { marginTop: 18, marginBottom: 4, lineHeight: 17 }
 });

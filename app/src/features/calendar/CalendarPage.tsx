@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
+  ITEM_SLOTS,
   activeItems,
   categoryById,
   completedOn,
@@ -8,6 +9,7 @@ import {
   monthCompletedByDay,
   overdueItems,
   plannedOn,
+  scheduledOn,
   setById,
   type Item,
   type ItemCategory,
@@ -25,6 +27,7 @@ import {
   weekdayLabel
 } from '../../model/calendarMonth';
 import { ItemRow } from '../items/itemUi';
+import { ArrangeSheet } from './ArrangeSheet';
 import {
   AppButton,
   IconBadge,
@@ -40,24 +43,31 @@ import { palette, radius, space, useTheme } from '../../ui/theme';
 export interface CalendarPageProps {
   state: ItemsState;
   today: string;
+  showCompleted: boolean;
+  showOverdue: boolean;
   onToggleItem: (itemId: string, day: string) => void;
   onOpenItem: (itemId: string) => void;
   onCreateItem: () => void;
+  onSaveItem: (item: Item) => void;
 }
 
 /** 日历：按天回看完成的条目，也可以给计划日的条目补完成。 */
 export function CalendarPage({
   state,
   today,
+  showCompleted,
+  showOverdue,
   onToggleItem,
   onOpenItem,
-  onCreateItem
+  onCreateItem,
+  onSaveItem
 }: CalendarPageProps): React.JSX.Element {
   const { feature } = useTheme();
   const accent = feature.custom.main;
   const deep = feature.custom.deep;
   const [month, setMonth] = useState<string>(monthOf(today));
   const [selectedDay, setSelectedDay] = useState<string>(today);
+  const [arrangeOpen, setArrangeOpen] = useState(false);
 
   const cells = useMemo(() => monthCells(month), [month]);
   const sourceItems = useMemo(() => activeItems(state, today), [state, today]);
@@ -85,7 +95,28 @@ export function CalendarPage({
   const canGoNext = month < currentMonth;
   const selectedFuture = isFutureDay(selectedDay, today);
   const completed = completedOn(sourceItems, selectedDay);
-  const planned = plannedOn(sourceItems, selectedDay);
+  const planned = useMemo(() => {
+    const map = new Map<string, Item>();
+    for (const item of plannedOn(sourceItems, selectedDay)) {
+      map.set(item.id, item);
+    }
+    for (const item of scheduledOn(sourceItems, selectedDay)) {
+      map.set(item.id, item);
+    }
+    return [...map.values()];
+  }, [sourceItems, selectedDay]);
+  const plannedGroups = useMemo(
+    () =>
+      ITEM_SLOTS.map((slot) => ({
+        slot: slot.key,
+        label: slot.label,
+        items: planned.filter((item) => {
+          const scheduled = item.scheduleDays?.includes(selectedDay) ?? false;
+          return (scheduled ? item.slot ?? 'anytime' : 'anytime') === slot.key;
+        })
+      })).filter((group) => group.items.length > 0),
+    [planned, selectedDay]
+  );
 
   const categoryOf = (item: Item): ItemCategory[] =>
     item.categoryIds.flatMap((id) => {
@@ -116,7 +147,8 @@ export function CalendarPage({
   );
 
   return (
-    <PageScroll>
+    <>
+      <PageScroll>
       <Surface padding={0} radiusValue={radius.xl} style={{ overflow: 'hidden' }}>
         <View style={styles.monthHead}>
           <Pressable
@@ -205,7 +237,7 @@ export function CalendarPage({
                     >
                       {cell.date}
                     </UIText>
-                    {overdueDays.has(cell.day) ? (
+                    {showOverdue && overdueDays.has(cell.day) ? (
                       <View
                         style={[
                           styles.overdueDot,
@@ -261,7 +293,7 @@ export function CalendarPage({
         ) : null}
       </Surface>
 
-      {overdue.length > 0 ? (
+      {showOverdue && overdue.length > 0 ? (
         <Surface tone="soft" style={styles.overdueCard}>
           <View style={styles.overdueHead}>
             <UIText variant="bodyStrong" color={palette.danger}>
@@ -310,7 +342,11 @@ export function CalendarPage({
         caption={
           selectedFuture
             ? '未来日期：可以看计划，完成后回到当天再勾'
-            : `完成 ${completed.length} 条${planned.length > 0 ? ` · 计划 ${planned.length} 条` : ''}`
+            : `${showCompleted ? `完成 ${completed.length} 条` : ''}${
+                planned.length > 0
+                  ? `${showCompleted ? ' · ' : ''}计划 ${planned.length} 条`
+                  : ''
+              }`
         }
         actionLabel={selectedDay === today ? undefined : '回到今天'}
         onAction={
@@ -347,8 +383,9 @@ export function CalendarPage({
           <View style={{ marginBottom: 12 }}>
             <ProgressBar
               ratio={
-                completed.length + planned.length > 0
-                  ? completed.length / (completed.length + planned.length)
+                (showCompleted ? completed.length : 0) + planned.length > 0
+                  ? (showCompleted ? completed.length : 0) /
+                    ((showCompleted ? completed.length : 0) + planned.length)
                   : 0
               }
               color={accent}
@@ -356,7 +393,7 @@ export function CalendarPage({
             />
           </View>
 
-          {completed.length > 0 ? (
+          {showCompleted && completed.length > 0 ? (
             <>
               <UIText variant="caption" color={palette.success} style={styles.groupTitle}>
                 ✓ 这天完成
@@ -367,14 +404,44 @@ export function CalendarPage({
 
           {planned.length > 0 ? (
             <>
-              <UIText variant="caption" color={accent} style={[styles.groupTitle, { marginTop: 16 }]}>
-                计划条目
-              </UIText>
-              {renderItems(planned, !selectedFuture)}
+              <View style={styles.planHead}>
+                <UIText variant="caption" color={accent} style={styles.groupTitle}>
+                  计划条目
+                </UIText>
+                {selectedDay >= today ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setArrangeOpen(true)}
+                    style={({ pressed }) => [pressed && { opacity: 0.6 }]}
+                  >
+                    <UIText variant="caption" color={accent} style={{ fontWeight: '700' }}>
+                      ＋ 安排
+                    </UIText>
+                  </Pressable>
+                ) : null}
+              </View>
+              {plannedGroups.map((group) => (
+                <View key={group.slot} style={{ marginTop: 10 }}>
+                  <UIText variant="caption" tone="muted" style={styles.slotLabel}>
+                    {group.label}
+                  </UIText>
+                  {renderItems(group.items, !selectedFuture)}
+                </View>
+              ))}
             </>
+          ) : selectedDay >= today ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setArrangeOpen(true)}
+              style={({ pressed }) => [styles.arrangeEmpty, pressed && { opacity: 0.7 }]}
+            >
+              <UIText variant="caption" color={accent} style={{ fontWeight: '700' }}>
+                ＋ 安排清单条目到这天
+              </UIText>
+            </Pressable>
           ) : null}
 
-          {completed.length === 0 && planned.length === 0 ? (
+          {(!showCompleted || completed.length === 0) && planned.length === 0 ? (
             <Surface tone="soft" style={styles.emptyDay}>
               <UIText variant="small" tone="muted" align="center">
                 这天没有完成记录，也没有计划条目。
@@ -389,7 +456,16 @@ export function CalendarPage({
           </UIText>
         </>
       )}
-    </PageScroll>
+      </PageScroll>
+
+      <ArrangeSheet
+        visible={arrangeOpen}
+        state={state}
+        day={selectedDay}
+        onClose={() => setArrangeOpen(false)}
+        onSaveItem={onSaveItem}
+      />
+    </>
   );
 }
 
@@ -465,6 +541,14 @@ const styles = StyleSheet.create({
   },
   todayRow: { alignItems: 'center', paddingBottom: 14 },
   groupTitle: { fontWeight: '800', marginBottom: 7 },
+  planHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16
+  },
+  slotLabel: { fontWeight: '700', marginBottom: 5 },
+  arrangeEmpty: { alignItems: 'center', paddingVertical: 12 },
   emptyCard: { alignItems: 'center', paddingVertical: 26 },
   emptyDay: { alignItems: 'center', paddingVertical: 20 },
   footerHint: { marginTop: 18, marginBottom: 4, lineHeight: 17 }

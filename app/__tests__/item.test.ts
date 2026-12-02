@@ -9,13 +9,17 @@ import {
   isSetActive,
   itemsForCategories,
   itemsForCategory,
+  itemsVisibleOn,
   monthCompletedByDay,
   normalizeItemsState,
   overdueItems,
   plannedOn,
   removeCategory,
+  scheduleText,
+  scheduledOn,
   sortItems,
   toggleItemDone,
+  visibleInItemsOn,
   withItemDone,
   DEFAULT_ITEM_CATEGORIES,
   type Item
@@ -259,5 +263,69 @@ describe('多选筛选、清单完成时间与过期', () => {
     expect(state.sets[0]?.deadline).toBe('2026-12-31');
     expect(state.sets[1]?.categoryId).toBeUndefined();
     expect(state.sets[1]?.deadline).toBeUndefined();
+  });
+});
+
+describe('清单安排与日历时段', () => {
+  test('未安排的清单条目不出现在条目页，安排日才出现', () => {
+    const unscheduled = item({ id: 'u', setId: 's1' });
+    const scheduled = item({
+      id: 's',
+      setId: 's1',
+      scheduleDays: ['2026-12-03', '2026-12-05'],
+      slot: 'morning'
+    });
+    const standalone = item({ id: 'n', setId: undefined });
+    expect(visibleInItemsOn(unscheduled, '2026-12-03')).toBe(false);
+    expect(visibleInItemsOn(scheduled, '2026-12-03')).toBe(true);
+    expect(visibleInItemsOn(scheduled, '2026-12-04')).toBe(false);
+    expect(visibleInItemsOn(standalone, '2026-12-04')).toBe(true);
+    expect(
+      itemsVisibleOn([unscheduled, scheduled, standalone], '2026-12-03').map(
+        (entry) => entry.id
+      )
+    ).toEqual(['s', 'n']);
+    expect(scheduleText(scheduled)).toContain('12月3日');
+    expect(scheduleText(scheduled)).toContain('早上');
+  });
+
+  test('安排日完成后不再出现在后续安排日', () => {
+    const scheduled = item({
+      id: 's',
+      setId: 's1',
+      scheduleDays: ['2026-12-03', '2026-12-05'],
+      slot: 'afternoon',
+      doneDay: '2026-12-03'
+    });
+    expect(visibleInItemsOn(scheduled, '2026-12-03')).toBe(true);
+    expect(visibleInItemsOn(scheduled, '2026-12-05')).toBe(false);
+  });
+
+  test('安排日全部过去才算过期', () => {
+    const scheduled = item({
+      id: 's',
+      setId: 's1',
+      scheduleDays: ['2026-12-01', '2026-12-05']
+    });
+    expect(overdueItems([scheduled], '2026-12-03')).toHaveLength(0);
+    expect(overdueItems([scheduled], '2026-12-06')).toHaveLength(1);
+    expect(scheduledOn([scheduled], '2026-12-05')).toHaveLength(1);
+  });
+
+  test('清洗保留安排日期与时段', () => {
+    const state = normalizeItemsState({
+      categories: [{ id: 'c1', name: '学习', icon: '📚' }],
+      sets: [{ id: 's1', name: '清单' }],
+      items: [
+        {
+          title: '安排条目',
+          setId: 's1',
+          scheduleDays: ['2026-12-05', '2026-12-03', 'bad', '2026-12-03'],
+          slot: 'evening'
+        }
+      ]
+    });
+    expect(state.items[0]?.scheduleDays).toEqual(['2026-12-03', '2026-12-05']);
+    expect(state.items[0]?.slot).toBe('evening');
   });
 });

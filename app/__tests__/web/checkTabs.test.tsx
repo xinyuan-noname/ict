@@ -47,6 +47,11 @@ function tabByLabel(root: HTMLElement, label: string): HTMLElement | undefined {
   ) as HTMLElement | undefined;
 }
 
+function closeSheet(): void {
+  const closes = buttons().filter((el) => (el.textContent ?? '').trim() === '✕');
+  closes[closes.length - 1]?.click();
+}
+
 describe('五部分信息架构', () => {
   test('底部是 条目 / 日历 / 清单 / 统计 / 我的', async () => {
     const root = mountShell();
@@ -121,6 +126,45 @@ describe('五部分信息架构', () => {
     expect(text).toContain('学习');
     expect(text).toContain('生活');
     expect(text).toContain('＋ 新建类别');
+  });
+
+  test('齿轮设置随当前页变化', async () => {
+    const root = mountShell();
+    await wait(300);
+
+    (root.querySelector('[aria-label="管理类别"]') as HTMLElement)?.click();
+    await wait(200);
+    expect(document.body.textContent ?? '').toContain('条目可以多选类别');
+    closeSheet();
+    await wait(200);
+
+    tabByLabel(root, '日历')?.click();
+    await wait(200);
+    (root.querySelector('[aria-label="日历设置"]') as HTMLElement)?.click();
+    await wait(200);
+    expect(document.body.textContent ?? '').toContain('显示这天完成');
+    closeSheet();
+    await wait(200);
+
+    tabByLabel(root, '清单')?.click();
+    await wait(200);
+    (root.querySelector('[aria-label="清单设置"]') as HTMLElement)?.click();
+    await wait(200);
+    expect(document.body.textContent ?? '').toContain('显示已结束清单');
+    closeSheet();
+    await wait(200);
+
+    tabByLabel(root, '统计')?.click();
+    await wait(200);
+    (root.querySelector('[aria-label="统计设置"]') as HTMLElement)?.click();
+    await wait(200);
+    expect(document.body.textContent ?? '').toContain('默认统计');
+    closeSheet();
+    await wait(200);
+
+    tabByLabel(root, '我的')?.click();
+    await wait(200);
+    expect(root.querySelector('[aria-label="统计设置"]')).toBeNull();
   });
 
   test('「我的」仍保留身体档案与日历设置', async () => {

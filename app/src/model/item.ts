@@ -24,6 +24,27 @@ export interface ItemSet {
   createdAt?: string;
 }
 
+export type ItemSlot = 'morning' | 'afternoon' | 'evening' | 'anytime';
+
+export const ITEM_SLOTS: readonly {
+  key: ItemSlot;
+  label: string;
+  short: string;
+}[] = [
+  { key: 'morning', label: '早上', short: '早' },
+  { key: 'afternoon', label: '下午', short: '午' },
+  { key: 'evening', label: '晚上', short: '晚' },
+  { key: 'anytime', label: '全天', short: '全' }
+];
+
+export function itemSlot(item: Item): ItemSlot {
+  return item.slot ?? 'anytime';
+}
+
+export function slotLabel(slot: ItemSlot | undefined): string {
+  return ITEM_SLOTS.find((entry) => entry.key === (slot ?? 'anytime'))?.label ?? '全天';
+}
+
 export interface Item {
   id: string;
   title: string;
@@ -34,6 +55,10 @@ export interface Item {
   setId?: string;
   /** Markdown 导入的分组标题路径，例如 ["阅读成就（读）", "每日"] */
   sectionPath?: string[];
+  /** 安排日期：只有这些天出现在条目页；清单条目未安排则不出现 */
+  scheduleDays?: string[];
+  /** 安排时段 */
+  slot?: ItemSlot;
   /** 计划日 YYYY-MM-DD */
   dueDay?: string;
   /** 完成日 YYYY-MM-DD；为空表示未完成 */
@@ -137,6 +162,8 @@ export function createItem(input: {
   categoryIds?: readonly string[];
   setId?: string;
   sectionPath?: readonly string[];
+  scheduleDays?: readonly string[];
+  slot?: ItemSlot;
   dueDay?: string;
   doneDay?: string;
   note?: string;
@@ -146,11 +173,17 @@ export function createItem(input: {
     .map((part) => part.trim().slice(0, 40))
     .filter(Boolean)
     .slice(0, 4);
+  const scheduleDays = [...new Set(input.scheduleDays ?? [])]
+    .filter(Boolean)
+    .sort()
+    .slice(0, 60);
   return {
     id: newItemId(),
     title: input.title.trim().slice(0, ITEM_TITLE_MAX) || '未命名条目',
     categoryIds: [...new Set(input.categoryIds ?? [])],
     ...(sectionPath.length > 0 ? { sectionPath } : {}),
+    ...(scheduleDays.length > 0 ? { scheduleDays } : {}),
+    ...(scheduleDays.length > 0 ? { slot: input.slot ?? 'anytime' } : {}),
     ...(input.setId ? { setId: input.setId } : {}),
     ...(input.dueDay ? { dueDay: input.dueDay } : {}),
     ...(input.doneDay ? { doneDay: input.doneDay } : {}),
@@ -318,9 +351,55 @@ export function activeItems(state: ItemsState, today: string): Item[] {
   return state.items.filter((item) => isItemActive(item, state.sets, today));
 }
 
-/** 未完成且计划日早于今天。 */
+/** 条目是否在指定日出现在条目页：清单条目必须安排到该日。 */
+export function visibleInItemsOn(item: Item, day: string): boolean {
+  if (item.scheduleDays && item.scheduleDays.length > 0) {
+    if (!item.scheduleDays.includes(day)) {
+      return false;
+    }
+    return !item.doneDay || item.doneDay === day;
+  }
+  if (item.setId) {
+    return false;
+  }
+  return true;
+}
+
+export function itemsVisibleOn(items: readonly Item[], day: string): Item[] {
+  return items.filter((item) => visibleInItemsOn(item, day));
+}
+
+/** 日历某天安排到的条目（未完成）。 */
+export function scheduledOn(items: readonly Item[], day: string): Item[] {
+  return items.filter(
+    (item) => !item.doneDay && Boolean(item.scheduleDays?.includes(day))
+  );
+}
+
+export function scheduleText(item: Item): string {
+  const days = item.scheduleDays ?? [];
+  if (days.length === 0) {
+    return '';
+  }
+  const label = (day: string): string =>
+    `${Number(day.slice(5, 7))}月${Number(day.slice(8))}日`;
+  const shown = days.slice(0, 3).map(label).join('、');
+  const suffix = days.length > 3 ? ` 等 ${days.length} 天` : '';
+  return `${shown}${suffix} · ${slotLabel(item.slot)}`;
+}
+
+/** 未完成且计划日 / 安排日已全部过去。 */
 export function overdueItems(items: readonly Item[], today: string): Item[] {
-  return items.filter((item) => !item.doneDay && item.dueDay && item.dueDay < today);
+  return items.filter((item) => {
+    if (item.doneDay) {
+      return false;
+    }
+    if (item.dueDay && item.dueDay < today) {
+      return true;
+    }
+    const days = item.scheduleDays ?? [];
+    return days.length > 0 && days.every((day) => day < today);
+  });
 }
 
 /** 未完成在前；计划日近的在前；已完成按完成日倒序。 */
@@ -520,11 +599,24 @@ export function normalizeItemsState(raw: unknown): ItemsState {
       .map((value) => value.trim().slice(0, 40))
       .filter(Boolean)
       .slice(0, 4);
+    const scheduleDays = [...new Set(
+      (Array.isArray(item.scheduleDays) ? item.scheduleDays : [])
+        .map((value) => validDay(value))
+        .filter((value): value is string => Boolean(value))
+    )]
+      .sort()
+      .slice(0, 60);
+    const slot =
+      typeof item.slot === 'string' && ITEM_SLOTS.some((entry) => entry.key === item.slot)
+        ? (item.slot as ItemSlot)
+        : 'anytime';
     items.push({
       id,
       title,
       categoryIds: categoryList,
       ...(sectionPath.length > 0 ? { sectionPath } : {}),
+      ...(scheduleDays.length > 0 ? { scheduleDays } : {}),
+      ...(scheduleDays.length > 0 ? { slot } : {}),
       ...(setId && setIds.has(setId) ? { setId } : {}),
       ...(dueDay ? { dueDay } : {}),
       ...(doneDay ? { doneDay } : {}),

@@ -15,6 +15,12 @@ import type { Statistic } from '../model/statistic';
 import { loadItemsState, saveItemsState } from '../check/itemStore';
 import { loadStatistics, saveStatistics } from '../check/statisticStore';
 import {
+  DEFAULT_VIEW_PREFS,
+  loadViewPrefs,
+  saveViewPrefs,
+  type ViewPrefs
+} from '../check/viewPrefsStore';
+import {
   loadCalendarSyncState,
   saveCalendarSyncState,
   type CalendarSyncState
@@ -22,6 +28,11 @@ import {
 import { runCalendarSync, type CalendarSyncOutcome } from '../calendar/runCalendarSync';
 import { clearCalendarEvents, isCalendarSyncSupported } from '../native/CalendarModule';
 import { CategoryManager } from '../features/categories/CategoryManager';
+import {
+  CalendarSettingsSheet,
+  SetSettingsSheet,
+  StatsSettingsSheet
+} from '../features/settings/PageSettingsSheets';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { ItemsPage } from '../features/items/ItemsPage';
 import { AiSetPanel } from '../features/sets/AiSetPanel';
@@ -76,6 +87,10 @@ export function CheckShell({
   const [statistics, setStatistics] = useState<Statistic[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [calendarSettingsOpen, setCalendarSettingsOpen] = useState(false);
+  const [setSettingsOpen, setSetSettingsOpen] = useState(false);
+  const [statsSettingsOpen, setStatsSettingsOpen] = useState(false);
+  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>(DEFAULT_VIEW_PREFS);
   const [aiOpen, setAiOpen] = useState(false);
   const [statFocus, setStatFocus] = useState<StatFocus | null>(null);
   const [calendarState, setCalendarState] = useState<CalendarSyncState>({ enabled: false });
@@ -90,12 +105,14 @@ export function CheckShell({
 
   useEffect(() => {
     void (async () => {
-      const [nextItems, nextStatistics] = await Promise.all([
+      const [nextItems, nextStatistics, nextPrefs] = await Promise.all([
         loadItemsState(),
-        loadStatistics()
+        loadStatistics(),
+        loadViewPrefs()
       ]);
       setItemsState(nextItems);
       setStatistics(nextStatistics);
+      setViewPrefs(nextPrefs);
       setLoaded(true);
     })();
     void loadCalendarSyncState().then(setCalendarState);
@@ -112,6 +129,12 @@ export function CheckShell({
       void saveStatistics(statistics);
     }
   }, [statistics, loaded]);
+
+  useEffect(() => {
+    if (loaded) {
+      void saveViewPrefs(viewPrefs);
+    }
+  }, [viewPrefs, loaded]);
 
   const applyCalendarOutcome = (outcome: CalendarSyncOutcome): void => {
     if (outcome.status === 'ok') {
@@ -364,14 +387,21 @@ export function CheckShell({
     setTab('sets');
   };
 
-  const openStatistics = (statisticId: string): void => {
-    setStatFocus({ statisticId, token: Date.now() });
-    setTab('stats');
-  };
-
   const switchTab = (next: Tab): void => {
     setStatFocus(null);
     setTab(next);
+  };
+
+  const updateViewPrefs = (next: Partial<ViewPrefs>): void => {
+    setViewPrefs((prev) => ({ ...prev, ...next }));
+  };
+
+  const toggleStatistic = (statisticId: string, enabled: boolean): void => {
+    setStatistics((prev) =>
+      prev.map((statistic) =>
+        statistic.id === statisticId ? { ...statistic, enabled } : statistic
+      )
+    );
   };
 
   const categoryCounts = (() => {
@@ -387,6 +417,25 @@ export function CheckShell({
   })();
 
   const showChrome = !aiOpen;
+  const settingsLabel =
+    tab === 'items'
+      ? '管理类别'
+      : tab === 'calendar'
+        ? '日历设置'
+        : tab === 'sets'
+          ? '清单设置'
+          : '统计设置';
+  const openPageSettings = (): void => {
+    if (tab === 'items') {
+      setCategoryOpen(true);
+    } else if (tab === 'calendar') {
+      setCalendarSettingsOpen(true);
+    } else if (tab === 'sets') {
+      setSetSettingsOpen(true);
+    } else if (tab === 'stats') {
+      setStatsSettingsOpen(true);
+    }
+  };
 
   return (
     <View style={styles.root}>
@@ -402,8 +451,8 @@ export function CheckShell({
             {tab !== 'profile' ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="管理类别"
-                onPress={() => setCategoryOpen(true)}
+                accessibilityLabel={settingsLabel}
+                onPress={openPageSettings}
                 style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}
               >
                 <UIText variant="bodyStrong" tone="muted">
@@ -476,27 +525,29 @@ export function CheckShell({
             {tab === 'items' ? (
               <ItemsPage
                 state={itemsState}
-                statistics={statistics}
                 today={today}
                 onSaveItem={saveItem}
                 onDeleteItem={deleteItem}
                 onToggleItem={toggleItem}
-                onOpenStatistics={openStatistics}
               />
             ) : null}
             {tab === 'calendar' ? (
               <CalendarPage
                 state={itemsState}
                 today={today}
+                showCompleted={viewPrefs.calendarShowCompleted}
+                showOverdue={viewPrefs.calendarShowOverdue}
                 onToggleItem={toggleItem}
                 onOpenItem={() => switchTab('items')}
                 onCreateItem={() => switchTab('items')}
+                onSaveItem={saveItem}
               />
             ) : null}
             {tab === 'sets' ? (
               <SetsPage
                 state={itemsState}
                 today={today}
+                showEnded={viewPrefs.showEndedSets}
                 onSaveSet={saveSet}
                 onDeleteSet={deleteSet}
                 onSaveItem={saveItem}
@@ -585,6 +636,24 @@ export function CheckShell({
           onClose={() => setCategoryOpen(false)}
         />
       ) : null}
+      <CalendarSettingsSheet
+        visible={calendarSettingsOpen}
+        prefs={viewPrefs}
+        onChange={updateViewPrefs}
+        onClose={() => setCalendarSettingsOpen(false)}
+      />
+      <SetSettingsSheet
+        visible={setSettingsOpen}
+        prefs={viewPrefs}
+        onChange={updateViewPrefs}
+        onClose={() => setSetSettingsOpen(false)}
+      />
+      <StatsSettingsSheet
+        visible={statsSettingsOpen}
+        statistics={statistics}
+        onToggle={toggleStatistic}
+        onClose={() => setStatsSettingsOpen(false)}
+      />
     </View>
   );
 }

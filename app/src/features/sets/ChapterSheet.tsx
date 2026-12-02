@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { AppButton, Sheet, UIText } from '../../ui/primitives';
+import { ITEM_SLOTS, type ItemSlot } from '../../model/item';
+import { DateField } from '../../ui/DateField';
+import { AppButton, Segmented, Sheet, UIText } from '../../ui/primitives';
 import { palette, radius } from '../../ui/theme';
 import { FieldLabel } from '../items/itemUi';
 
@@ -15,19 +17,30 @@ function parseSuffixes(value: string): string[] {
     .slice(0, MAX_SUFFIXES);
 }
 
+function shiftDay(day: string, amount: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+}
+
 export interface ChapterDraft {
   chapters: number;
   suffix: string;
   unit: string;
   titles: string[];
+  /** 与 titles 对齐；空字符串表示不安排 */
+  scheduleDays: string[];
+  slot: ItemSlot;
 }
 
 export function ChapterSheet({
   visible,
+  today,
   onClose,
   onGenerate
 }: {
   visible: boolean;
+  today: string;
   onClose: () => void;
   onGenerate: (draft: ChapterDraft) => void;
 }): React.JSX.Element {
@@ -35,6 +48,8 @@ export function ChapterSheet({
   const [suffix, setSuffix] = useState('笔记 例题 错题');
   const [prefix, setPrefix] = useState('完成第');
   const [unit, setUnit] = useState('章');
+  const [startDay, setStartDay] = useState(today);
+  const [slot, setSlot] = useState<ItemSlot>('anytime');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -45,8 +60,10 @@ export function ChapterSheet({
     setSuffix('笔记 例题 错题');
     setPrefix('完成第');
     setUnit('章');
+    setStartDay(today);
+    setSlot('anytime');
     setError('');
-  }, [visible]);
+  }, [visible, today]);
 
   const chapterCount = useMemo(() => {
     const value = Number.parseInt(chapters, 10);
@@ -69,12 +86,22 @@ export function ChapterSheet({
       return;
     }
     const titles: string[] = [];
+    const scheduleDays: string[] = [];
     for (let chapter = 1; chapter <= chapterCount; chapter += 1) {
+      const day = startDay ? shiftDay(startDay, chapter - 1) : '';
       for (const item of suffixes) {
         titles.push(`${prefix}${chapter}${unit}·${item}`);
+        scheduleDays.push(day);
       }
     }
-    onGenerate({ chapters: chapterCount, suffix: suffixes.join(' / '), unit, titles });
+    onGenerate({
+      chapters: chapterCount,
+      suffix: suffixes.join(' / '),
+      unit,
+      titles,
+      scheduleDays,
+      slot
+    });
   };
 
   return (
@@ -144,9 +171,31 @@ export function ChapterSheet({
           style={styles.input}
         />
       </View>
+      <View style={styles.field}>
+        <FieldLabel label="开始日期" hint="第1章安排到这一天，之后每天一章" />
+        <DateField
+          value={startDay}
+          onChange={setStartDay}
+          accent={palette.brand}
+          placeholder="选择开始日期"
+        />
+      </View>
+      <View style={styles.field}>
+        <FieldLabel label="安排时段" hint="每章条目共用" />
+        <Segmented
+          options={ITEM_SLOTS}
+          value={slot}
+          onChange={setSlot}
+          accent={palette.brand}
+          compact
+        />
+      </View>
       {preview ? (
         <UIText variant="caption" tone="faint" style={{ marginBottom: 8 }}>
           预览：{preview} …… 共 {total} 条
+          {startDay
+            ? `；第1章 ${Number(startDay.slice(5, 7))}月${Number(startDay.slice(8))}日，之后每天一章`
+            : '；未安排日期，生成后需在清单或日历里安排'}
         </UIText>
       ) : null}
       {error ? (

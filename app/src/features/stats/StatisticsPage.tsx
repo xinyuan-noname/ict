@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import {
   STATISTIC_ICON_CHOICES,
   STATISTIC_KIND_LABEL,
@@ -62,6 +62,7 @@ export function StatisticsPage({
 
   const [recordId, setRecordId] = useState('');
   const [chartPeriod, setChartPeriod] = useState<StatChartPeriod>('day');
+  const [selectedStatId, setSelectedStatId] = useState('');
   const [valueText, setValueText] = useState('');
   const [recordError, setRecordError] = useState('');
   const [goalStatId, setGoalStatId] = useState('');
@@ -78,8 +79,16 @@ export function StatisticsPage({
 
   const active = statistics.filter((statistic) => statistic.enabled);
   const disabled = statistics.filter((statistic) => !statistic.enabled);
+  const selectedStat =
+    active.find((statistic) => statistic.id === selectedStatId) ?? active[0] ?? null;
   const recordStat = statistics.find((statistic) => statistic.id === recordId) ?? null;
   const goalStat = statistics.find((statistic) => statistic.id === goalStatId) ?? null;
+
+  useEffect(() => {
+    if (selectedStat && selectedStat.id !== selectedStatId) {
+      setSelectedStatId(selectedStat.id);
+    }
+  }, [selectedStat, selectedStatId]);
 
   useEffect(() => {
     if (!focus) {
@@ -87,6 +96,7 @@ export function StatisticsPage({
     }
     const statistic = statistics.find((item) => item.id === focus.statisticId);
     if (statistic) {
+      setSelectedStatId(statistic.id);
       setRecordId(statistic.id);
       const current = statistic.records[today] ?? 0;
       setValueText(current > 0 ? String(current) : '');
@@ -305,6 +315,39 @@ export function StatisticsPage({
 
   return (
     <PageScroll>
+      {active.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.statNav}
+          style={{ marginTop: 2, marginBottom: 8 }}
+        >
+          {active.map((statistic) => {
+            const activeTab = statistic.id === selectedStat?.id;
+            return (
+              <Pressable
+                key={statistic.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: activeTab }}
+                onPress={() => setSelectedStatId(statistic.id)}
+                style={[
+                  styles.statTab,
+                  activeTab && { backgroundColor: accent, borderColor: accent }
+                ]}
+              >
+                <UIText
+                  variant="caption"
+                  color={activeTab ? palette.white : palette.muted}
+                  style={{ fontWeight: activeTab ? '700' : '500' }}
+                >
+                  {statistic.icon} {statistic.name}
+                </UIText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
       <Segmented
         options={STAT_CHART_PERIODS}
         value={chartPeriod}
@@ -338,6 +381,9 @@ export function StatisticsPage({
         </Surface>
       ) : (
         active.map((statistic) => {
+          if (statistic.id !== selectedStat?.id) {
+            return null;
+          }
           const display = statisticDisplayValue(statistic, today);
           const goals = goalsOf(statistic);
           const chartTarget =
@@ -465,17 +511,8 @@ export function StatisticsPage({
         </>
       ) : null}
 
-      <AppButton
-        label="＋ 自定义统计"
-        variant="secondary"
-        accent={accent}
-        fullWidth
-        onPress={openCustom}
-        style={{ marginTop: 14 }}
-      />
-
       <UIText variant="caption" tone="faint" align="center" style={styles.footerHint}>
-        统计目标只作为条目页的提醒；达标判断在统计页按数值计算。
+        目标只用于统计页的达标判断；条目页不再显示统计提醒。
       </UIText>
 
       <Sheet
@@ -723,6 +760,15 @@ export function StatisticsPage({
 
 const styles = StyleSheet.create({
   card: { marginBottom: 10 },
+  statNav: { gap: 6, paddingRight: 4 },
+  statTab: {
+    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 7
+  },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   valueBox: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
   goalsBlock: { marginTop: 12, gap: 10 },
