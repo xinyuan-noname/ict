@@ -48,7 +48,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-b4c299a feat: 清单 Markdown 导入导出与分组
+72c5e08 feat: 条目多选筛选、清单共享类别与完成时间、统计图表
 ```
 
 ## 2. 首次使用
