@@ -48,7 +48,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-72c5e08 feat: 条目多选筛选、清单共享类别与完成时间、统计图表
+75fc42c feat: 清单按天安排、日历时段、统计子项导航与随页设置
 ```
 
 ## 2. 首次使用
