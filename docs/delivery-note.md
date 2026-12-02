@@ -48,7 +48,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-ee23fd4 feat: 条目视图、清单拆分与统计日周季目标
+e97e6f1 feat: 清单命名统一，删除清单时一并删除条目
 ```
 
 ## 2. 首次使用
