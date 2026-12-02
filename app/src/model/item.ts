@@ -28,6 +28,8 @@ export interface Item {
   categoryIds: string[];
   /** 可选归属清单 */
   setId?: string;
+  /** Markdown 导入的分组标题路径，例如 ["阅读成就（读）", "每日"] */
+  sectionPath?: string[];
   /** 计划日 YYYY-MM-DD */
   dueDay?: string;
   /** 完成日 YYYY-MM-DD；为空表示未完成 */
@@ -130,16 +132,24 @@ export function createItem(input: {
   title: string;
   categoryIds?: readonly string[];
   setId?: string;
+  sectionPath?: readonly string[];
   dueDay?: string;
+  doneDay?: string;
   note?: string;
   icon?: string;
 }): Item {
+  const sectionPath = (input.sectionPath ?? [])
+    .map((part) => part.trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 4);
   return {
     id: newItemId(),
     title: input.title.trim().slice(0, ITEM_TITLE_MAX) || '未命名条目',
     categoryIds: [...new Set(input.categoryIds ?? [])],
+    ...(sectionPath.length > 0 ? { sectionPath } : {}),
     ...(input.setId ? { setId: input.setId } : {}),
     ...(input.dueDay ? { dueDay: input.dueDay } : {}),
+    ...(input.doneDay ? { doneDay: input.doneDay } : {}),
     ...(input.note ? { note: input.note } : {}),
     ...(input.icon ? { icon: input.icon } : {}),
     createdAt: new Date().toISOString()
@@ -217,7 +227,33 @@ export function setById(state: ItemsState, setId: string): ItemSet | undefined {
 }
 
 export function itemsOfSet(state: ItemsState, setId: string): Item[] {
-  return sortItems(state.items.filter((item) => item.setId === setId));
+  return state.items.filter((item) => item.setId === setId);
+}
+
+export interface ItemSectionGroup {
+  key: string;
+  /** 展示用标题，空字符串表示未分组 */
+  title: string;
+  path: string[];
+  items: Item[];
+}
+
+/** 按 Markdown 导入的分组路径聚合，保持第一次出现的顺序。 */
+export function groupItemsBySection(items: readonly Item[]): ItemSectionGroup[] {
+  const groups: ItemSectionGroup[] = [];
+  const index = new Map<string, number>();
+  for (const item of items) {
+    const path = item.sectionPath ?? [];
+    const key = path.join('\u0001');
+    let position = index.get(key);
+    if (position === undefined) {
+      position = groups.length;
+      index.set(key, position);
+      groups.push({ key, title: path.join(' / '), path, items: [] });
+    }
+    groups[position]?.items.push(item);
+  }
+  return groups;
 }
 
 export function countItemsOfSet(state: ItemsState, setId: string): {
@@ -421,10 +457,16 @@ export function normalizeItemsState(raw: unknown): ItemsState {
     const doneDay = validDay(item.doneDay);
     const note = readString(item.note, 120);
     const icon = readString(item.icon, 8);
+    const sectionPath = (Array.isArray(item.sectionPath) ? item.sectionPath : [])
+      .filter((value): value is string => typeof value === 'string')
+      .map((value) => value.trim().slice(0, 40))
+      .filter(Boolean)
+      .slice(0, 4);
     items.push({
       id,
       title,
       categoryIds: categoryList,
+      ...(sectionPath.length > 0 ? { sectionPath } : {}),
       ...(setId && setIds.has(setId) ? { setId } : {}),
       ...(dueDay ? { dueDay } : {}),
       ...(doneDay ? { doneDay } : {}),

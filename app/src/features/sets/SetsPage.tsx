@@ -5,6 +5,7 @@ import {
   countItemsOfSet,
   createItem,
   createItemSet,
+  groupItemsBySection,
   itemsOfSet,
   setById,
   type Item,
@@ -15,6 +16,11 @@ import { showDialog } from '../../components/AppDialog';
 import { ItemSheet, type ItemDraft } from '../items/ItemSheet';
 import { ItemRow } from '../items/itemUi';
 import { ChapterSheet, type ChapterDraft } from './ChapterSheet';
+import { ExportMarkdownSheet } from './ExportMarkdownSheet';
+import {
+  ImportMarkdownSheet,
+  type ImportMarkdownInput
+} from './ImportMarkdownSheet';
 import { SetSheet, type SetDraft } from './SetSheet';
 import {
   AppButton,
@@ -60,6 +66,8 @@ export function SetsPage({
   const [chapterOpen, setChapterOpen] = useState(false);
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const selectedSet = selectedSetId ? setById(state, selectedSetId) ?? null : null;
   const setItems = useMemo(
@@ -176,6 +184,24 @@ export function SetsPage({
     setChapterOpen(false);
   };
 
+  const importMarkdown = (input: ImportMarkdownInput): void => {
+    const set = createItemSet({ name: input.name, icon: '📄' });
+    const created = input.items.map((parsed) =>
+      createItem({
+        title: parsed.title,
+        setId: set.id,
+        sectionPath: parsed.sectionPath,
+        categoryIds: input.categoryIds,
+        ...(parsed.done ? { doneDay: today } : {}),
+        ...(parsed.note ? { note: parsed.note } : {})
+      })
+    );
+    onSaveSet(set);
+    onAddItems(created);
+    setSelectedSetId(set.id);
+    setImportOpen(false);
+  };
+
   const confirmDeleteSet = (): void => {
     if (!selectedSet) {
       return;
@@ -207,16 +233,28 @@ export function SetsPage({
                 ‹ 清单
               </UIText>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => openEditSet(selectedSet)}
-              hitSlop={8}
-              style={({ pressed }) => [pressed && { opacity: 0.6 }]}
-            >
-              <UIText variant="caption" color={deep} style={{ fontWeight: '700' }}>
-                编辑清单
-              </UIText>
-            </Pressable>
+            <View style={styles.topActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setExportOpen(true)}
+                hitSlop={8}
+                style={({ pressed }) => [pressed && { opacity: 0.6 }]}
+              >
+                <UIText variant="caption" color={deep} style={{ fontWeight: '700' }}>
+                  导出 Markdown
+                </UIText>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => openEditSet(selectedSet)}
+                hitSlop={8}
+                style={({ pressed }) => [pressed && { opacity: 0.6 }]}
+              >
+                <UIText variant="caption" color={deep} style={{ fontWeight: '700' }}>
+                  编辑清单
+                </UIText>
+              </Pressable>
+            </View>
           </View>
 
           <Surface>
@@ -288,21 +326,30 @@ export function SetsPage({
               </UIText>
             </Surface>
           ) : (
-            <Surface padding={0} style={{ overflow: 'hidden' }}>
-              {setItems.map((item, index) => (
-                <ItemRow
-                  key={item.id}
-                  item={item}
-                  categories={item.categoryIds.flatMap((id) => {
-                    const category = categoryById(state, id);
-                    return category ? [category] : [];
-                  })}
-                  onToggle={() => onToggleItem(item.id, today)}
-                  onOpen={() => openEditItem(item)}
-                  last={index === setItems.length - 1}
-                />
-              ))}
-            </Surface>
+            groupItemsBySection(setItems).map((group) => (
+              <View key={group.key || 'ungrouped'}>
+                {group.title ? (
+                  <UIText variant="caption" color={accent} style={styles.sectionTitle}>
+                    {group.title}
+                  </UIText>
+                ) : null}
+                <Surface padding={0} style={{ overflow: 'hidden' }}>
+                  {group.items.map((item, index) => (
+                    <ItemRow
+                      key={item.id}
+                      item={item}
+                      categories={item.categoryIds.flatMap((id) => {
+                        const category = categoryById(state, id);
+                        return category ? [category] : [];
+                      })}
+                      onToggle={() => onToggleItem(item.id, today)}
+                      onOpen={() => openEditItem(item)}
+                      last={index === group.items.length - 1}
+                    />
+                  ))}
+                </Surface>
+              </View>
+            ))
           )}
 
           <Pressable
@@ -350,6 +397,12 @@ export function SetsPage({
             setEditingItem(null);
           }}
         />
+        <ExportMarkdownSheet
+          visible={exportOpen}
+          name={selectedSet.name}
+          items={setItems}
+          onClose={() => setExportOpen(false)}
+        />
       </>
     );
   }
@@ -381,6 +434,14 @@ export function SetsPage({
               onPress={openCreateSet}
               fullWidth
               style={{ marginTop: 14 }}
+            />
+            <AppButton
+              label="导入 Markdown"
+              variant="secondary"
+              accent={accent}
+              onPress={() => setImportOpen(true)}
+              fullWidth
+              style={{ marginTop: 6 }}
             />
             <AppButton
               label="✨ AI 帮我拆分"
@@ -430,14 +491,22 @@ export function SetsPage({
                 </Pressable>
               );
             })}
-            <AppButton
-              label="✨ AI 帮我拆分清单"
-              variant="secondary"
-              accent={accent}
-              onPress={onAiCreate}
-              fullWidth
-              style={{ marginTop: 8 }}
-            />
+            <View style={styles.actionRow}>
+              <AppButton
+                label="导入 Markdown"
+                variant="secondary"
+                accent={accent}
+                onPress={() => setImportOpen(true)}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label="✨ AI 帮我拆分"
+                variant="secondary"
+                accent={accent}
+                onPress={onAiCreate}
+                style={{ flex: 1 }}
+              />
+            </View>
           </>
         )}
 
@@ -455,6 +524,16 @@ export function SetsPage({
         }}
         onSubmit={submitSet}
       />
+      <ImportMarkdownSheet
+        visible={importOpen}
+        categories={state.categories}
+        onClose={() => setImportOpen(false)}
+        onImport={importMarkdown}
+        onAiCreate={() => {
+          setImportOpen(false);
+          onAiCreate();
+        }}
+      />
     </>
   );
 }
@@ -468,6 +547,8 @@ const styles = StyleSheet.create({
     paddingBottom: 10
   },
   back: { paddingVertical: 4 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  sectionTitle: { fontWeight: '800', marginTop: 14, marginBottom: 6 },
   setCard: { marginBottom: 10 },
   setHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   progressNum: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },

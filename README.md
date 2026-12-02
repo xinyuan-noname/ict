@@ -20,6 +20,7 @@ Android Release 已指向 `http://119.3.209.2`，当前为临时 HTTP 演示；�
 - **一次性条目**：一条条目就是一件可以一次完成的事（如「完成第一章·笔记」），完成即结束，不再每天重复。
 - **多个类别**：每个条目可以选多个类别；条目页顶部按类别筛选，并支持「未分类」。
 - **清单**：把一个目标拆成若干条目。例如 12 章复习 → 每章「笔记 / 例题 / 错题」；一个项目 → 需求 / 设计 / 开发 / 测试 / 演示。支持按章节批量生成；删除清单会连同其中的条目一起删除。
+- **Markdown 导入 / 导出**：清单可导出 `.md`，保留 H2/H3 分组与 `[x]` 完成状态；也可导入 `.md` 或直接粘贴 Markdown——`#` 是清单名、`##` 是分组、`- [ ]` 是条目、`- [x]` 是已完成。示例：`D:\project\STUDY\english.md` 可直接导入为 44 条、7 个分组的清单。Web 可直接选择/下载文件，手机端用粘贴与系统分享。
 - **日历**：按计划日与完成日回看；点条目可以补记完成或取消，月视图显示完成点阵、活跃天数与连续完成。
 - **统计**：默认身高、体重、饮水、运动，可随时开关；记录数值，并创建日 / 周 / 季目标。目标会作为提醒出现在条目页，数值仍在统计页记录。
 - **自定义统计**：可新增花销、阅读等统计，选择「达到 / 限额」与「累计 / 取最新值」。
@@ -133,13 +134,13 @@ app/src/
   app/          应用外壳（宽屏产品叙事 + 手机预览）、导航守卫
   features/items/      条目页、条目编辑、类别多选、AI 草稿映射
   features/calendar/   日历：计划日 / 完成日回看
-  features/sets/       清单列表与详情、章节批量生成、AI 生成清单
+  features/sets/       清单列表与详情、章节批量生成、Markdown 导入/导出、AI 生成清单
   features/stats/      统计：默认四项、开关、日/周/季目标、数值记录
   features/categories/ 类别管理弹层
   features/custom/     AI 规划展示组件（思路时间线、问答）
   features/profile/    我的（身体档案、华为日历、账号）
   ui/           设计令牌 + 基础组件 + 圆环
-  model/        条目 / 清单 / 类别、统计与目标、日历月视图、迁移
+  model/        条目 / 清单 / 类别、Markdown 解析、统计与目标、日历月视图、迁移
   check/        本地存储：条目、统计、迁移
   screens/      登录 / 主壳 / 签到 / 系统与云端
   api/          接口客户端（超时、错误分流、traceId）
@@ -160,9 +161,10 @@ db/             RDS for MySQL schema 基线
 
 1. 「条目」→「＋ 新建条目」：写标题，选多个类别，可选清单与计划日。
 2. 勾圆圈完成；点标题编辑或删除。
-3. 「清单」→ 新建清单 → 添加条目，或用「按章节批量生成」一次生成 12 章 × 3 条。
-4. 「统计」→ 默认身高 / 体重 / 饮水 / 运动，可开关；点「记录」写数值，点「＋ 目标」设每天 / 每周 / 每季目标。
-5. 统计目标会出现在条目页「统计提醒」里，点提醒跳到统计页记录。
+3. 「清单」→ 新建清单 → 添加条目，或用「按章节批量生成」一次生成 12 章 × 3 条；也可以「导入 Markdown」或让 AI 生成。
+4. 「清单」详情右上角「导出 Markdown」可下载 `.md`，分组和完成状态会保留。
+5. 「统计」→ 默认身高 / 体重 / 饮水 / 运动，可开关；点「记录」写数值，点「＋ 目标」设每天 / 每周 / 每季目标。
+6. 统计目标会出现在条目页「统计提醒」里，点提醒跳到统计页记录。
 
 ### 新增一个云资源探活
 
@@ -189,7 +191,7 @@ cd ..
 npm run check:contracts
 ```
 
-当前基线：前端 173 个单元测试 + 34 个 Web 交互测试通过，Go 全包测试通过，Webpack 生产构建通过。
+当前基线：前端 180 个单元测试 + 35 个 Web 交互测试通过，Go 全包测试通过，Webpack 生产构建通过。
 
 ## 截图
 
@@ -198,6 +200,12 @@ npm run check:contracts
 | ![条目](docs/screenshots/check-items.png) | ![日历](docs/screenshots/check-calendar.png) | ![清单](docs/screenshots/check-sets.png) | ![统计](docs/screenshots/check-stats.png) |
 
 更多：[清单详情（章节拆分）](docs/screenshots/check-set-detail.png) · [日 / 周 / 季目标](docs/screenshots/check-goal-sheet.png) · [类别管理](docs/screenshots/check-categories.png)
+
+Markdown 导入 / 导出：
+
+| 导入 `.md`（示例 english.md） | 导入后的清单 | 导出 Markdown |
+|---|---|---|
+| ![Markdown 导入](docs/screenshots/check-markdown-import.png) | ![导入后的清单](docs/screenshots/check-markdown-imported.png) | ![导出 Markdown](docs/screenshots/check-markdown-export.png) |
 
 Android 实机/模拟器：
 

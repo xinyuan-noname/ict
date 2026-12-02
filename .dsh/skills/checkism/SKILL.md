@@ -32,6 +32,7 @@ checkism 是华为 ICT 参赛项目：React Native 条目 / 清单 / 日历 / �
 
 ```text
 app/src/model/item.ts               Item / ItemSet / ItemCategory / ItemsState + 纯函数
+app/src/model/markdownList.ts       Markdown 清单解析 / 导出 / 文件名
 app/src/model/statistic.ts          Statistic / StatGoal / 周期起点 / 目标进度 / 默认四项
 app/src/model/goalReminder.ts       统计目标 → 条目页提醒行
 app/src/model/calendarMonth.ts      月视图 42 格、月份加减、日期文案（UTC）
@@ -84,13 +85,29 @@ app/src/screens/CheckShell.tsx      五 tab、加载/持久化、类别弹层、
 
 - 列表页：每个清单卡片显示名称、说明、`x/y` 条目与进度条；顶部「＋ 新建」。
 - 详情页（仍在清单 tab 内）：
-  - 返回、编辑清单、进度百分比；
+  - 返回、编辑清单、导出 Markdown、进度百分比；
   - 「＋ 添加条目」：打开条目 Sheet，默认归属当前清单；
   - 「按章节批量生成」：章节数、单位、前缀、每章条目（默认 `笔记 例题 错题`），生成如「完成第1章·笔记」；
-  - 条目列表与完成勾选；
+  - 条目列表按 Markdown 分组（`sectionPath`）分节展示，完成勾选；
   - 删除清单：清单里的条目一并删除；
 - 新建/编辑清单 Sheet：名称、图标、说明；重名不拦截。
-- 文件：`SetsPage.tsx`、`SetSheet.tsx`、`ChapterSheet.tsx`、`AiSetPanel.tsx`。
+- 文件：`SetsPage.tsx`、`SetSheet.tsx`、`ChapterSheet.tsx`、`AiSetPanel.tsx`、`ImportMarkdownSheet.tsx`、`ExportMarkdownSheet.tsx`。
+
+## 5.1 Markdown 导入 / 导出
+
+- 导入入口：清单列表「导入 Markdown」；导出入口：清单详情右上「导出 Markdown」。
+- 约定：
+  - `# 标题` → 清单名（没有则用文件名 / 默认名）；
+  - `##` / `###` … → 条目的 `sectionPath`；清单详情按分组显示；
+  - `- [ ]` / `- [x]`（也支持 `*`、`+`、数字列表）→ 条目；`[x]` 导入为已完成；
+  - 紧跟在条目后的 `> 备注` → 条目 note；标题下的引用忽略；
+  - 代码块内容不导入；最多 500 条。
+- 导入的 `[x]` 会记为**今天完成**（Markdown 没有完成日期）。
+- 导入时可多选类别，应用到整批条目；也可以点「✨ 让 AI 生成清单」跳到 AI 流程。
+- 导出：`# 清单名` + 按 `sectionPath` 逐级输出 `##` / `###` + `- [x]` / `- [ ]` + `  > 备注`；分类、计划日、完成日不写入 Markdown。
+- 平台：Web 支持选择 `.md` 文件与下载 `.md`；Android 用粘贴导入，导出通过系统分享 / 复制（未接原生文件选择器）。
+- 文件：`model/markdownList.ts`（解析 / 导出纯函数）、`features/sets/ImportMarkdownSheet.tsx`、`ExportMarkdownSheet.tsx`。
+- 已用 `D:\project\STUDY\english.md` 验证：44 条条目、7 个分组、完成状态与 `> 日期` 备注都能正确导入。
 
 ## 6. 统计
 
@@ -254,8 +271,8 @@ http://119.3.209.2/
 
 ```text
 TypeScript 通过
-Jest 全绿（当前 30 suites / 173 tests）
-Web 交互测试全绿（13 suites / 34 tests，必须 --runInBand）
+Jest 全绿（当前 31 suites / 180 tests）
+Web 交互测试全绿（13 suites / 35 tests，必须 --runInBand）
 Release APK 构建成功
 真机安装成功
 云上 Web 可访问
@@ -266,6 +283,7 @@ UI 改动后至少验证：
 - 底部只有「条目 / 日历 / 清单 / 统计 / 我的」。
 - 条目可新建、多选类别、按类别筛选、勾选完成、删除。
 - 清单可新建；详情可添加条目、按章节批量生成（12×3=36 条）。
+- 清单可导入 Markdown（`#` 名称 / `##` 分组 / `- [x]` 完成），并导出为 `.md`；导出再导入能还原分组与完成状态。
 - 日历能看计划日与完成日；过去日期可补记，未来日期不可点。
 - 统计默认身高/体重/饮水/运动；可开关；记录数值；可设日/周/季目标。
 - 统计目标出现在条目页「统计提醒」；点击能跳到统计页并打开记录。
@@ -282,6 +300,9 @@ UI 改动后至少验证：
 - 未来日期不允许打卡；`isFutureDay` 用 ISO 字符串比较。
 - 删除清单必须连同其条目一起删除，避免留下无归属条目。
 - 统计目标只做提醒，不要把它写成条目完成记录；否则数值与完成状态会出现两份真相。
+- Markdown 导入的 `[x]` 没有完成日期，统一记为导入当天；导入前要提示用户。
+- Web 的 `navigator.clipboard` 在非安全上下文可能不可用，失败时提示手动选择文本；`Blob` 下载不受影响。
+- Android 没有接系统文件选择器：导入靠粘贴，导出走 `Share.share`；不要把 Web 的 DOM 文件 API 用到原生分支。
 - 统计默认四项不能删除，只能关闭；`normalizeStatistics` 会在缺失时补齐。
 - 不要用固定日期值或硬编码当前业务日；用 `businessToday()`。
 - ADB 坐标点击不稳定，优先用 `uiautomator dump` 的 bounds。
@@ -303,6 +324,7 @@ UI 改动后至少验证：
 
 ## 15. 最近迭代
 
+- 2026-12-02（四）：清单支持 Markdown 导入 / 导出。`# 标题` → 清单名，`##/###` → 条目分组 `sectionPath`，`- [x]` → 已完成，`> 备注` → 条目备注；Web 可选文件 / 下载 `.md`，Android 用粘贴与分享；已用 `D:\project\STUDY\english.md` 验证 44 条 / 7 分组。
 - 2026-12-02（三）：条目 / 清单 / 日历 / 统计五部分。条目改为一次性任务，可多类别与顶部筛选；清单作为项目拆分容器，支持 12 章批量生成；临时项与「今日」移除；统计默认身高/体重/饮水/运动，可开关，支持日/周/季目标并把提醒放进条目页；「每日记录」区块移除。
 - 2026-12-02（二）：最小单位 check；清单改为 check 集 + check 集分类，取消一级/二级与四种类型/周期/截止；底部改为「今日 / 日历 / 统计 / 我的」；洞察改为统计；新增月历回看；AI 改为生成 check 集并先预览后保存。
 - 2026-11-30：类型收敛为完成型/限额型；完成型条目可设进度、详情无快速记录、洞察按条目；清单页去掉新建入口；设置改弹层、AI 优化收进弹层。

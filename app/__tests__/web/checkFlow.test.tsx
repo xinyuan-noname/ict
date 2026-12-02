@@ -52,8 +52,12 @@ function tab(root: HTMLElement, label: string): HTMLElement | undefined {
     : undefined;
 }
 
-function typeInto(input: HTMLInputElement, value: string): void {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  const proto =
+    input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
   setter?.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -192,6 +196,59 @@ describe('条目 / 清单 / 统计 闭环', () => {
     tab(root, '条目')?.click();
     await wait(250);
     expect(root.textContent ?? '').toContain('1500 / 2000 ml');
+  });
+
+  test('导入 Markdown 清单并导出 Markdown', async () => {
+    const root = mountShell();
+    await wait(300);
+    tab(root, '清单')?.click();
+    await wait(250);
+
+    buttonByText('导入 Markdown')?.click();
+    await wait(300);
+    const textarea = document.querySelector(
+      'textarea[placeholder^="# 英语清单"]'
+    ) as HTMLTextAreaElement | null;
+    expect(textarea).toBeTruthy();
+    if (textarea) {
+      typeInto(
+        textarea,
+        [
+          '# 英语清单',
+          '',
+          '## 百词斩',
+          '- [x] 英语新生',
+          '- [ ] 单词大师',
+          '> 10.15',
+          '### VOA',
+          '- [ ] 累计一章',
+          '- [ ] 累计五章'
+        ].join('\n')
+      );
+    }
+    await wait(200);
+    expect(document.body.textContent ?? '').toContain('识别到 4 条条目');
+
+    buttonByText('导入 4 条条目', true)?.click();
+    await wait(400);
+
+    const text = root.textContent ?? '';
+    expect(text).toContain('英语清单');
+    expect(text).toContain('4 条条目');
+    expect(text).toContain('百词斩');
+    expect(text).toContain('英语新生');
+
+    buttonByText('导出 Markdown')?.click();
+    await wait(300);
+    const preview = document.querySelector('textarea') as HTMLTextAreaElement | null;
+    expect(preview).toBeTruthy();
+    const markdown = preview?.value ?? '';
+    expect(markdown).toContain('# 英语清单');
+    expect(markdown).toContain('## 百词斩');
+    expect(markdown).toContain('### VOA');
+    expect(markdown).toContain('- [x] 英语新生');
+    expect(markdown).toContain('- [ ] 单词大师');
+    expect(markdown).toContain('  > 10.15');
   });
 
   test('游客点 AI 生成清单会提示登录', async () => {
