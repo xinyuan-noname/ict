@@ -48,7 +48,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-待本次提交后填入
+ee23fd4 feat: 条目视图、清单集拆分与统计日周季目标
 ```
 
 ## 2. 首次使用
