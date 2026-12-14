@@ -103,7 +103,7 @@ export function StatsSettingsSheet({
   return (
     <Sheet visible={visible} onClose={onClose} title="统计设置">
       <UIText variant="caption" tone="muted" style={styles.intro}>
-        开关统计是否出现在统计页；自定义统计在统计页「＋ 自定义统计」里创建。
+        开关统计是否显示在统计页；关闭后不会再出现在统计页，可在这里重新打开。
       </UIText>
       {statistics.map((statistic) => (
         <View key={statistic.id} style={styles.row}>

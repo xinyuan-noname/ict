@@ -31,6 +31,8 @@ export function ItemSheet({
   sets,
   defaultCategoryId,
   defaultSetId,
+  defaultDueDay,
+  defaultScheduleDays,
   onClose,
   onSubmit,
   onDelete
@@ -41,6 +43,8 @@ export function ItemSheet({
   sets: readonly ItemSet[];
   defaultCategoryId?: string;
   defaultSetId?: string;
+  defaultDueDay?: string;
+  defaultScheduleDays?: readonly string[];
   onClose: () => void;
   onSubmit: (draft: ItemDraft) => void;
   onDelete?: (item: Item) => void;
@@ -68,12 +72,21 @@ export function ItemSheet({
           : []
     );
     setSetId(item?.setId ?? defaultSetId ?? '');
-    setScheduleDays(item?.scheduleDays ?? []);
+    setScheduleDays(
+      item?.scheduleDays ?? [...(defaultScheduleDays ?? [])]
+    );
     setSlot(item?.slot ?? 'anytime');
-    setDueDay(item?.dueDay ?? '');
+    setDueDay(item?.dueDay ?? defaultDueDay ?? '');
     setNote(item?.note ?? '');
     setError('');
-  }, [visible, item, defaultCategoryId, defaultSetId]);
+  }, [
+    visible,
+    item,
+    defaultCategoryId,
+    defaultSetId,
+    defaultDueDay,
+    defaultScheduleDays
+  ]);
 
   const submit = (): void => {
     const nextTitle = title.trim();

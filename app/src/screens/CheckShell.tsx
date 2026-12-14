@@ -539,7 +539,6 @@ export function CheckShell({
                 showOverdue={viewPrefs.calendarShowOverdue}
                 onToggleItem={toggleItem}
                 onOpenItem={() => switchTab('items')}
-                onCreateItem={() => switchTab('items')}
                 onSaveItem={saveItem}
               />
             ) : null}

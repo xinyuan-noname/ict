@@ -6,6 +6,7 @@ import {
   categoryById,
   completedOn,
   completionStreak,
+  createItem,
   monthCompletedByDay,
   overdueItems,
   plannedOn,
@@ -27,6 +28,7 @@ import {
   weekdayLabel
 } from '../../model/calendarMonth';
 import { ItemRow } from '../items/itemUi';
+import { ItemSheet, type ItemDraft } from '../items/ItemSheet';
 import { ArrangeSheet } from './ArrangeSheet';
 import {
   AppButton,
@@ -47,7 +49,6 @@ export interface CalendarPageProps {
   showOverdue: boolean;
   onToggleItem: (itemId: string, day: string) => void;
   onOpenItem: (itemId: string) => void;
-  onCreateItem: () => void;
   onSaveItem: (item: Item) => void;
 }
 
@@ -59,7 +60,6 @@ export function CalendarPage({
   showOverdue,
   onToggleItem,
   onOpenItem,
-  onCreateItem,
   onSaveItem
 }: CalendarPageProps): React.JSX.Element {
   const { feature } = useTheme();
@@ -68,6 +68,8 @@ export function CalendarPage({
   const [month, setMonth] = useState<string>(monthOf(today));
   const [selectedDay, setSelectedDay] = useState<string>(today);
   const [arrangeOpen, setArrangeOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const createScheduleDays = useMemo(() => [selectedDay], [selectedDay]);
 
   const cells = useMemo(() => monthCells(month), [month]);
   const sourceItems = useMemo(() => activeItems(state, today), [state, today]);
@@ -145,6 +147,28 @@ export function CalendarPage({
       ))}
     </Surface>
   );
+
+  const openCreate = (): void => setCreateOpen(true);
+
+  const submitCreate = (draft: ItemDraft): void => {
+    const categoryIcon = draft.categoryIds
+      .map((id) => categoryById(state, id)?.icon)
+      .find(Boolean);
+    onSaveItem(
+      createItem({
+        title: draft.title,
+        categoryIds: draft.categoryIds,
+        ...(draft.scheduleDays.length > 0
+          ? { scheduleDays: draft.scheduleDays, slot: draft.slot }
+          : {}),
+        ...(draft.setId ? { setId: draft.setId } : {}),
+        ...(draft.dueDay ? { dueDay: draft.dueDay } : {}),
+        ...(draft.note ? { note: draft.note } : {}),
+        ...(categoryIcon ? { icon: categoryIcon } : {})
+      })
+    );
+    setCreateOpen(false);
+  };
 
   return (
     <>
@@ -361,6 +385,21 @@ export function CalendarPage({
         style={{ marginTop: 22 }}
       />
 
+      {state.items.length > 0 ? (
+        <View style={styles.dayCreateRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="日历新建条目"
+            onPress={openCreate}
+            style={({ pressed }) => [pressed && { opacity: 0.6 }]}
+          >
+            <UIText variant="caption" color={accent} style={{ fontWeight: '700' }}>
+              ＋ 新建条目
+            </UIText>
+          </Pressable>
+        </View>
+      ) : null}
+
       {state.items.length === 0 ? (
         <Surface tone="soft" style={styles.emptyCard}>
           <IconBadge icon="🗓" accent={accent} size={48} />
@@ -373,7 +412,7 @@ export function CalendarPage({
           <AppButton
             label="＋ 新建条目"
             accent={accent}
-            onPress={onCreateItem}
+            onPress={openCreate}
             fullWidth
             style={{ marginTop: 14 }}
           />
@@ -465,6 +504,16 @@ export function CalendarPage({
         onClose={() => setArrangeOpen(false)}
         onSaveItem={onSaveItem}
       />
+      <ItemSheet
+        visible={createOpen}
+        item={null}
+        categories={state.categories}
+        sets={state.sets}
+        defaultDueDay={selectedDay}
+        defaultScheduleDays={createScheduleDays}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={submitCreate}
+      />
     </>
   );
 }
@@ -549,6 +598,7 @@ const styles = StyleSheet.create({
   },
   slotLabel: { fontWeight: '700', marginBottom: 5 },
   arrangeEmpty: { alignItems: 'center', paddingVertical: 12 },
+  dayCreateRow: { alignItems: 'flex-end', marginBottom: 6 },
   emptyCard: { alignItems: 'center', paddingVertical: 26 },
   emptyDay: { alignItems: 'center', paddingVertical: 20 },
   footerHint: { marginTop: 18, marginBottom: 4, lineHeight: 17 }

@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import {
-  STATISTIC_ICON_CHOICES,
   STATISTIC_KIND_LABEL,
   STATISTIC_PERIODS,
   STAT_CHART_PERIODS,
-  createStatistic,
   goalProgress,
   goalStatusText,
   goalsOf,
@@ -20,19 +18,16 @@ import {
   type StatChartPeriod,
   type StatGoal,
   type Statistic,
-  type StatisticAggregate,
-  type StatisticKind,
   type StatisticPeriod
 } from '../../model/statistic';
 import { showDialog } from '../../components/AppDialog';
-import { FieldLabel, IconChoiceGrid } from '../items/itemUi';
+import { FieldLabel } from '../items/itemUi';
 import { StatChart } from './StatChart';
 import {
   AppButton,
   IconBadge,
   PageScroll,
   ProgressBar,
-  SectionHeader,
   Segmented,
   Sheet,
   Surface,
@@ -69,16 +64,8 @@ export function StatisticsPage({
   const [goalPeriod, setGoalPeriod] = useState<StatisticPeriod>('day');
   const [goalTarget, setGoalTarget] = useState('');
   const [goalError, setGoalError] = useState('');
-  const [customOpen, setCustomOpen] = useState(false);
-  const [customName, setCustomName] = useState('');
-  const [customUnit, setCustomUnit] = useState('次');
-  const [customIcon, setCustomIcon] = useState('📊');
-  const [customKind, setCustomKind] = useState<StatisticKind>('reach');
-  const [customAggregate, setCustomAggregate] = useState<StatisticAggregate>('sum');
-  const [customError, setCustomError] = useState('');
 
   const active = statistics.filter((statistic) => statistic.enabled);
-  const disabled = statistics.filter((statistic) => !statistic.enabled);
   const selectedStat =
     active.find((statistic) => statistic.id === selectedStatId) ?? active[0] ?? null;
   const recordStat = statistics.find((statistic) => statistic.id === recordId) ?? null;
@@ -196,12 +183,6 @@ export function StatisticsPage({
     );
   };
 
-  const toggleEnabled = (statistic: Statistic, enabled: boolean): void => {
-    onChange(
-      statistics.map((item) => (item.id === statistic.id ? { ...item, enabled } : item))
-    );
-  };
-
   const deleteStatistic = (statistic: Statistic): void => {
     showDialog({
       title: '删除统计',
@@ -214,33 +195,6 @@ export function StatisticsPage({
         closeRecord();
       }
     });
-  };
-
-  const openCustom = (): void => {
-    setCustomName('');
-    setCustomUnit('次');
-    setCustomIcon('📊');
-    setCustomKind('reach');
-    setCustomAggregate('sum');
-    setCustomError('');
-    setCustomOpen(true);
-  };
-
-  const submitCustom = (): void => {
-    const name = customName.trim();
-    if (!name) {
-      setCustomError('先给统计起个名字');
-      return;
-    }
-    const created = createStatistic({
-      name,
-      unit: customUnit.trim() || '次',
-      icon: customIcon,
-      kind: customKind,
-      aggregate: customAggregate
-    });
-    onChange([...statistics, created]);
-    setCustomOpen(false);
   };
 
   const availablePeriods = useMemo(() => {
@@ -356,27 +310,15 @@ export function StatisticsPage({
         compact
         style={{ marginTop: 4 }}
       />
-      <UIText variant="caption" tone="muted" style={{ marginTop: 8, marginBottom: 4 }}>
-        按日 / 周 / 月 / 季回看记录趋势；数值仍在每张卡片里记录。
-      </UIText>
-
-      <SectionHeader
-        title="我的统计"
-        caption={`${active.length} 项开启${disabled.length > 0 ? ` · ${disabled.length} 项已关闭` : ''}`}
-        actionLabel="＋ 自定义统计"
-        onAction={openCustom}
-        accent={accent}
-        style={{ marginTop: 8 }}
-      />
 
       {active.length === 0 ? (
         <Surface tone="soft" style={styles.emptyCard}>
           <IconBadge icon="📊" accent={accent} size={48} />
           <UIText variant="h2" style={{ marginTop: 12 }}>
-            统计都已关闭
+            还没有启用的统计
           </UIText>
           <UIText variant="small" tone="muted" align="center" style={{ marginTop: 5 }}>
-            在下面「已关闭」里重新打开需要的统计。
+            在右上角设置里打开需要的统计。
           </UIText>
         </Surface>
       ) : (
@@ -446,17 +388,6 @@ export function StatisticsPage({
               </View>
 
               <View style={styles.cardActions}>
-                <View style={styles.switchRow}>
-                  <Switch
-                    value={statistic.enabled}
-                    onValueChange={(next) => toggleEnabled(statistic, next)}
-                    trackColor={{ false: palette.line, true: `${accent}66` }}
-                    thumbColor={statistic.enabled ? accent : palette.faint}
-                  />
-                  <UIText variant="caption" tone="muted">
-                    开启
-                  </UIText>
-                </View>
                 <AppButton
                   label="记录"
                   size="sm"
@@ -475,45 +406,6 @@ export function StatisticsPage({
           );
         })
       )}
-
-      {disabled.length > 0 ? (
-        <>
-          <SectionHeader
-            title="已关闭"
-            caption="关闭的统计不再显示目标提醒"
-            accent={accent}
-            style={{ marginTop: 20 }}
-          />
-          <Surface padding={0} style={{ overflow: 'hidden' }}>
-            {disabled.map((statistic, index) => (
-              <View
-                key={statistic.id}
-                style={[styles.disabledRow, index < disabled.length - 1 && styles.rowBorder]}
-              >
-                <IconBadge icon={statistic.icon} accent={palette.muted} size={30} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <UIText variant="bodyStrong" numberOfLines={1}>
-                    {statistic.name}
-                  </UIText>
-                  <UIText variant="caption" tone="faint">
-                    {statistic.builtin ? '默认统计' : '自定义统计'} · {statistic.unit}
-                  </UIText>
-                </View>
-                <Switch
-                  value={false}
-                  onValueChange={(next) => toggleEnabled(statistic, next)}
-                  trackColor={{ false: palette.line, true: `${accent}66` }}
-                  thumbColor={palette.faint}
-                />
-              </View>
-            ))}
-          </Surface>
-        </>
-      ) : null}
-
-      <UIText variant="caption" tone="faint" align="center" style={styles.footerHint}>
-        目标只用于统计页的达标判断；条目页不再显示统计提醒。
-      </UIText>
 
       <Sheet
         visible={recordStat !== null}
@@ -686,80 +578,12 @@ export function StatisticsPage({
           </>
         ) : null}
       </Sheet>
-
-      <Sheet
-        visible={customOpen}
-        onClose={() => setCustomOpen(false)}
-        title="自定义统计"
-        footer={<AppButton label="创建统计" accent={accent} fullWidth onPress={submitCustom} />}
-      >
-        <View style={styles.field}>
-          <FieldLabel label="名称" hint="12 字以内" />
-          <TextInput
-            value={customName}
-            onChangeText={(next) => {
-              setCustomName(next);
-              setCustomError('');
-            }}
-            placeholder="如：花销"
-            placeholderTextColor={palette.faint}
-            maxLength={12}
-            style={styles.input}
-          />
-        </View>
-        <View style={styles.field}>
-          <FieldLabel label="单位" hint="ml / 元 / 分钟" />
-          <TextInput
-            value={customUnit}
-            onChangeText={setCustomUnit}
-            placeholder="次"
-            placeholderTextColor={palette.faint}
-            maxLength={4}
-            style={styles.input}
-          />
-        </View>
-        <View style={styles.field}>
-          <FieldLabel label="类型" />
-          <Segmented
-            options={[
-              { key: 'reach', label: '达到型' },
-              { key: 'limit', label: '限额型' }
-            ]}
-            value={customKind}
-            onChange={setCustomKind}
-            accent={accent}
-            compact
-          />
-        </View>
-        <View style={styles.field}>
-          <FieldLabel label="周期汇总" hint="周/季目标按哪种方式计算" />
-          <Segmented
-            options={[
-              { key: 'sum', label: '累计' },
-              { key: 'latest', label: '取最新值' }
-            ]}
-            value={customAggregate}
-            onChange={setCustomAggregate}
-            accent={accent}
-            compact
-          />
-        </View>
-        <View style={styles.field}>
-          <FieldLabel label="图标" />
-          <IconChoiceGrid icons={STATISTIC_ICON_CHOICES} value={customIcon} onChange={setCustomIcon} />
-        </View>
-        {customError ? (
-          <UIText variant="caption" color={palette.danger}>
-            {customError}
-          </UIText>
-        ) : null}
-      </Sheet>
     </PageScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: 10 },
+  card: { marginTop: 10, marginBottom: 10 },
   statNav: { gap: 6, paddingRight: 4 },
   statTab: {
     borderWidth: 1,
@@ -794,18 +618,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 12
   },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 'auto' },
-  disabledRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    backgroundColor: palette.surface
-  },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: palette.line },
-  emptyCard: { alignItems: 'center', paddingVertical: 26 },
-  footerHint: { marginTop: 16, marginBottom: 4, lineHeight: 17 },
+  emptyCard: { alignItems: 'center', paddingVertical: 26, marginTop: 10 },
   recordInputRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -833,7 +646,6 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     backgroundColor: palette.surfaceAlt
   },
-  field: { marginBottom: 16 },
   input: {
     borderWidth: 1,
     borderColor: palette.line,
