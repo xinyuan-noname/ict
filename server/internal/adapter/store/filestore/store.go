@@ -21,13 +21,16 @@ import (
 
 type persisted struct {
 	// 文件头：模式与命名空间，用于 real/mock 隔离校验。
-	Namespace string                      `json:"namespace,omitempty"`
-	Mode      string                      `json:"mode,omitempty"`
+	Namespace string                        `json:"namespace,omitempty"`
+	Mode      string                        `json:"mode,omitempty"`
 	Users     map[string]domain.UserProfile `json:"users"`   // key: userId
 	OpenIDs   map[string]string             `json:"openIds"` // openId -> userId
-	Sessions  map[string]domain.Session    `json:"sessions"`
-	Codes     map[string]int64             `json:"codes"` // codeDigest -> expiresAt unix
-	Events    []domain.AuthEvent           `json:"events"`
+	Sessions  map[string]domain.Session     `json:"sessions"`
+	Codes     map[string]int64              `json:"codes"` // codeDigest -> expiresAt unix
+	Events    []domain.AuthEvent            `json:"events"`
+	// LocalCredentials 保存自托管本地账号凭据，key 为归一化用户名。
+	// 旧文件没有该字段，Open 时补成空 map；omitempty 让未启用本地账号的文件保持不变。
+	LocalCredentials map[string]domain.LocalCredential `json:"localCredentials,omitempty"`
 }
 
 type Store struct {
@@ -88,10 +91,11 @@ func Open(path string) (*Store, error) {
 		}
 	}
 	s := &Store{path: path, data: persisted{
-		Users:    map[string]domain.UserProfile{},
-		OpenIDs:  map[string]string{},
-		Sessions: map[string]domain.Session{},
-		Codes:    map[string]int64{},
+		Users:            map[string]domain.UserProfile{},
+		OpenIDs:          map[string]string{},
+		Sessions:         map[string]domain.Session{},
+		Codes:            map[string]int64{},
+		LocalCredentials: map[string]domain.LocalCredential{},
 	}}
 	raw, err := os.ReadFile(path)
 	if err == nil && len(raw) > 0 {
@@ -112,6 +116,9 @@ func Open(path string) (*Store, error) {
 	}
 	if s.data.Codes == nil {
 		s.data.Codes = map[string]int64{}
+	}
+	if s.data.LocalCredentials == nil {
+		s.data.LocalCredentials = map[string]domain.LocalCredential{}
 	}
 	return s, nil
 }

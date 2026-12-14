@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Platform } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { AuthApi } from './src/api/authApi';
 import { ApiClient } from './src/api/client';
 import { AppRoot } from './src/app/AppRoot';
@@ -24,10 +24,30 @@ import { GuestNetworkGuard } from './src/guest/GuestNetworkGuard';
 import { GuestStore } from './src/guest/GuestStore';
 import { AsyncStorageGuestStorage } from './src/guest/GuestStorage';
 import { KeychainVault } from './src/native/SecureVault';
-import { APP_VERSION, WINDOWS_REDIRECT_URI, clientAllowInsecure, clientBaseUrl } from './src/shared/config';
+import {
+  APP_VERSION,
+  WINDOWS_REDIRECT_URI,
+  clientAllowInsecure,
+  clientBaseUrl,
+  officialClientBaseUrl,
+  setRuntimeBaseUrl
+} from './src/shared/config';
+import {
+  loadStoredServerUrl,
+  normalizeServerUrl,
+  readStoredServerUrlSync,
+  saveStoredServerUrl
+} from './src/shared/serverConfig';
 import { WeChatAuthApi, weChatOrigin } from './src/api/wechatAuthApi';
 import { takePendingWeChatCallback } from './src/web/wechatCallback';
 import { ThemeProvider } from './src/ui/theme';
+import { BrandMark, UIText } from './src/ui/primitives';
+
+// Web 端可同步读取本地服务器设置，避免首屏闪动；原生端在 AppContent 中异步加载。
+const initialWebServerBaseUrl = Platform.OS === 'web' ? readStoredServerUrlSync() : null;
+if (Platform.OS === 'web') {
+  setRuntimeBaseUrl(initialWebServerBaseUrl);
+}
 
 export interface AppDependencies {
   baseUrl?: string;
@@ -105,9 +125,47 @@ export default function App(): React.JSX.Element {
 
 function AppContent(): React.JSX.Element {
   const guard = useMemo(() => new GuestNetworkGuard(), []);
-  // 微信仅在 Web 构造，且使用同源 baseUrl；三端为 undefined。
-  const wechatApi = useMemo(() => createWeChatApi(), []);
-  const provider = useMemo(() => buildAuthProvider({ guard, wechatApi }), [guard, wechatApi]);
+  const [customServer, setCustomServer] = useState<string | null>(initialWebServerBaseUrl);
+  const [serverReady, setServerReady] = useState<boolean>(Platform.OS === 'web');
+
+  // 原生端从安全/本地存储恢复自选服务器；Web 端已在模块加载时同步读取。
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      setRuntimeBaseUrl(initialWebServerBaseUrl);
+      return;
+    }
+    let cancelled = false;
+    void loadStoredServerUrl().then((url) => {
+      if (cancelled) return;
+      setRuntimeBaseUrl(url);
+      setCustomServer(url);
+      setServerReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const changeServer = useCallback(async (rawUrl: string | null): Promise<void> => {
+    let next: string | null = null;
+    if (rawUrl) {
+      const checked = normalizeServerUrl(rawUrl);
+      if (!checked.ok) {
+        throw new Error(checked.message);
+      }
+      next = checked.url;
+    }
+    await saveStoredServerUrl(next);
+    setRuntimeBaseUrl(next);
+    setCustomServer(next);
+  }, []);
+
+  // 微信登录依赖 Web 当前站点同源；切换到自托管服务器时停用，避免把授权请求发错地方。
+  const wechatApi = useMemo(() => (customServer ? undefined : createWeChatApi()), [customServer]);
+  const provider = useMemo(
+    () => buildAuthProvider({ baseUrl: clientBaseUrl(), guard, wechatApi }),
+    [guard, wechatApi, customServer]
+  );
   const initialWeChatCallback = useMemo(
     () => (Platform.OS === 'web' ? takePendingWeChatCallback() : null),
     []
@@ -147,15 +205,15 @@ function AppContent(): React.JSX.Element {
   const rewardsStore = useMemo(() => {
     const client = new ApiClient({ baseUrl: clientBaseUrl(), allowInsecure: clientAllowInsecure(), guard });
     return new RewardsStore({ api: new RewardsApi(client), getToken: () => provider.currentToken() });
-  }, [provider, guard]);
+  }, [provider, guard, customServer]);
   const checkStore = useMemo(() => {
     const client = new ApiClient({ baseUrl: clientBaseUrl(), allowInsecure: clientAllowInsecure(), guard });
     return new CheckStore({ api: new CheckApi(client), getToken: () => provider.currentToken() });
-  }, [provider, guard]);
+  }, [provider, guard, customServer]);
   const sportStore = useMemo(() => {
     const client = new ApiClient({ baseUrl: clientBaseUrl(), allowInsecure: clientAllowInsecure(), guard });
     return new SportStore({ api: new SportApi(client), getToken: () => provider.currentToken() });
-  }, [provider, guard]);
+  }, [provider, guard, customServer]);
   const syncEngine = useMemo(() => {
     const client = new ApiClient({ baseUrl: clientBaseUrl(), allowInsecure: clientAllowInsecure(), guard });
     return new SyncEngine({
@@ -166,9 +224,24 @@ function AppContent(): React.JSX.Element {
         void provider.logout();
       }
     });
-  }, [provider, guard]);
+  }, [provider, guard, customServer]);
+
+  if (!serverReady) {
+    return (
+      <View style={styles.loading}>
+        <BrandMark size={44} />
+        <UIText variant="h2" style={{ marginTop: 14 }}>
+          正在恢复登录态
+        </UIText>
+        <UIText variant="small" tone="muted" style={{ marginTop: 8 }}>
+          读取本机服务器配置…
+        </UIText>
+      </View>
+    );
+  }
   return (
     <AppRoot
+      key={customServer ?? 'official'}
       provider={provider}
       rewardsStore={rewardsStore}
       checkStore={checkStore}
@@ -186,6 +259,20 @@ function AppContent(): React.JSX.Element {
           : undefined
       }
       initialWeChatCallback={initialWeChatCallback}
+      serverBaseUrl={clientBaseUrl()}
+      officialServerBaseUrl={officialClientBaseUrl()}
+      isCustomServer={customServer !== null}
+      onServerChange={changeServer}
     />
   );
 }
+
+const styles = {
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#F6F2EA'
+  } as const
+};

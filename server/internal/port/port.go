@@ -38,6 +38,15 @@ type AuthCodeRepository interface {
 	Exists(ctx context.Context, codeDigest string) (bool, error)
 }
 
+// LocalCredentialRepository 保存自托管本地账号的密码凭据（与 UserProfile 分离）。
+// 记录以归一化用户名（小写 ASCII、已 trim）为唯一键，实现必须原子地保证唯一性。
+type LocalCredentialRepository interface {
+	// CreateLocalCredential 写入一条新凭据；用户名已存在时返回 created=false 且 err=nil。
+	CreateLocalCredential(ctx context.Context, cred domain.LocalCredential) (created bool, err error)
+	// FindLocalCredential 按归一化用户名点查凭据。
+	FindLocalCredential(ctx context.Context, username string) (cred domain.LocalCredential, found bool, err error)
+}
+
 type AuditSink interface {
 	Emit(event domain.AuthEvent)
 }

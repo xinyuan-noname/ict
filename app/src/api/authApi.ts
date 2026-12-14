@@ -24,6 +24,20 @@ export interface LoginResult {
   traceId: string;
 }
 
+/** 自托管服务器上的本机账号（用户名 + 密码；与华为账号相互独立）。 */
+export interface LocalAuthRequest {
+  username: string;
+  password: string;
+  platform: Platform;
+  clientVersion?: string;
+}
+
+export interface LocalAuthAvailability {
+  enabled: boolean;
+  signupEnabled?: boolean;
+  traceId?: string;
+}
+
 export interface ValidateResult {
   valid: boolean;
   user: UserBrief;
@@ -71,5 +85,17 @@ export class AuthApi {
 
   health(): Promise<RawResponse<HealthResult>> {
     return this.client.request<HealthResult>('/v1/health');
+  }
+
+  localAvailability(): Promise<RawResponse<LocalAuthAvailability>> {
+    return this.client.request<LocalAuthAvailability>('/v1/auth/local/availability');
+  }
+
+  localLogin(req: LocalAuthRequest): Promise<RawResponse<LoginResult>> {
+    return this.client.request<LoginResult>('/v1/auth/local/login', { method: 'POST', body: req });
+  }
+
+  localRegister(req: LocalAuthRequest): Promise<RawResponse<LoginResult>> {
+    return this.client.request<LoginResult>('/v1/auth/local/register', { method: 'POST', body: req });
   }
 }

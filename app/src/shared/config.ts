@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import type { Platform as AuthPlatform } from '../api/authApi';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.2.0';
 export const APP_ENV = __DEV__ ? 'development' : 'production';
 
 // 云端演示：当前 ECS 公网地址。正式生产请换成 HTTPS 域名。
@@ -33,13 +33,7 @@ export function defaultBaseUrl(): string {
 // Web 端一律同源请求：开发态由 webpack devServer 的 /v1 代理转发到 authd，
 // 生产态由网关把 /v1 反代到服务端，避免浏览器跨域被 CORS 拦截。
 export function clientBaseUrl(): string {
-  if (Platform.OS === 'web') {
-    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-    if (origin && origin !== 'null' && /^https?:\/\//.test(origin)) {
-      return origin;
-    }
-  }
-  return defaultBaseUrl();
+  return runtimeBaseUrl ?? officialClientBaseUrl();
 }
 
 // 与 clientBaseUrl 配套：生产 Web 仅放行本机回环的 http（本地预览），其余必须 https。
@@ -82,4 +76,26 @@ export function assertOfficialAuthorizeUrl(url: string): void {
   if (url.replace(/\/+$/, '') !== OFFICIAL_HUAWEI_AUTHORIZE_URL) {
     throw new Error('authorizeUrl must be the official Huawei endpoint');
   }
+}
+
+// 自托管 / 自选服务器：运行时覆盖官方地址。空值表示使用官方/同源默认值。
+let runtimeBaseUrl: string | null = null;
+
+export function setRuntimeBaseUrl(baseUrl: string | null): void {
+  runtimeBaseUrl = baseUrl && baseUrl.trim() ? baseUrl.replace(/\/+$/, '') : null;
+}
+
+export function getRuntimeBaseUrl(): string | null {
+  return runtimeBaseUrl;
+}
+
+// 未选择自托管服务器时的官方/同源地址，不读取运行时覆盖。
+export function officialClientBaseUrl(): string {
+  if (Platform.OS === 'web') {
+    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+    if (origin && origin !== 'null' && /^https?:\/\//.test(origin)) {
+      return origin;
+    }
+  }
+  return defaultBaseUrl();
 }

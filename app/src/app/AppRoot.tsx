@@ -28,6 +28,11 @@ export interface AppRootProps {
     | { kind: 'error'; message: string }
     | { kind: 'none' }
     | null;
+  /** 当前连接的后端地址（含自托管覆盖）与官方/同源默认地址 */
+  serverBaseUrl?: string;
+  officialServerBaseUrl?: string;
+  isCustomServer?: boolean;
+  onServerChange?: (url: string | null) => Promise<void>;
 }
 
 // 导航守卫：恢复中 → 登录 → check 清单主页（游客/登录共用外壳）。
@@ -38,7 +43,11 @@ export function AppRoot({
   sportStore,
   syncEngine,
   wechat,
-  initialWeChatCallback
+  initialWeChatCallback,
+  serverBaseUrl,
+  officialServerBaseUrl,
+  isCustomServer,
+  onServerChange
 }: AppRootProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<AuthSnapshot>(provider.getSnapshot());
   const [busy, setBusy] = useState(false);
@@ -93,14 +102,6 @@ export function AppRoot({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const upgrade = (): void => {
-    if (wechat?.available) {
-      wechat.onLogin();
-      return;
-    }
-    void provider.login();
-  };
 
   useEffect(() => {
     const unsubscribe = provider.subscribe((next) => {
@@ -162,12 +163,13 @@ export function AppRoot({
         pointsBalance={pointsBalance}
         onSync={() => void syncEngine?.flush()}
         onUpgrade={() => {
-          upgrade();
+          void provider.returnToLogin();
         }}
         onExit={() => {
           void provider.exitGuest();
         }}
         onOpenSystem={() => setShowSystem(true)}
+        serverBaseUrl={serverBaseUrl}
       />
     );
   }
@@ -189,15 +191,17 @@ export function AppRoot({
       <CheckShell
         store={checkStore}
         isGuest={false}
-        displayName={snapshot.user?.displayName ?? '华为用户'}
+        displayName={snapshot.user?.displayName ?? 'check 用户'}
         avatarUrl={snapshot.user?.avatarUrl}
         avatarFrameUrl={equippedFrameUrl}
+        accountKind={snapshot.method ?? undefined}
         sportStore={sportStore}
         pointsBalance={pointsBalance}
         authToken={provider.currentToken() ?? undefined}
         onSync={() => void syncEngine?.flush()}
         onOpenRewards={() => setShowRewards(true)}
         onOpenSystem={() => setShowSystem(true)}
+        serverBaseUrl={serverBaseUrl}
         onExit={() => {
           void provider.logout();
         }}
@@ -235,10 +239,23 @@ export function AppRoot({
       loginDisabled={Platform.OS === 'web'}
       loginHint={
         wechat
-          ? '网页版暂不支持华为账号登录，请使用微信登录或游客进入'
-          : '网页版暂不支持华为账号登录，请使用「游客进入预览」'
+          ? '网页版暂不支持华为账号登录，请使用微信登录、本机账号或游客进入'
+          : '网页版暂不支持华为账号登录，请使用本机账号或游客进入'
       }
       guestPrimary={Platform.OS === 'web' && !wechat?.available}
+      serverBaseUrl={serverBaseUrl}
+      officialServerBaseUrl={officialServerBaseUrl}
+      isCustomServer={isCustomServer}
+      onServerChange={onServerChange}
+      initialMode={isCustomServer ? 'local' : 'huawei'}
+      localAuth={{
+        onLogin: async (username, password) => {
+          await provider.loginLocal(username, password);
+        },
+        onRegister: async (username, password) => {
+          await provider.registerLocal(username, password);
+        }
+      }}
     />
   );
 }

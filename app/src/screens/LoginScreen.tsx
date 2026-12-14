@@ -1,6 +1,8 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ApiError, NetworkError, ProtocolError } from '../api/client';
 import { userMessageFor } from '../shared/errorCatalog';
+import { normalizeServerUrl } from '../shared/serverConfig';
 import { AppButton, BrandMark, Pill, Surface, UIText } from '../ui/primitives';
 import { palette, radius, shadow, space } from '../ui/theme';
 
@@ -9,6 +11,13 @@ export interface LoginScreenWeChat {
   reason?: string;
   loading?: boolean;
   onLogin: () => void;
+}
+
+export type LoginMode = 'huawei' | 'local';
+
+export interface LoginScreenLocalAuth {
+  onLogin: (username: string, password: string) => Promise<void>;
+  onRegister: (username: string, password: string) => Promise<void>;
 }
 
 export interface LoginScreenProps {
@@ -24,6 +33,16 @@ export interface LoginScreenProps {
   guestPrimary?: boolean;
   /** Web 微信登录能力；三端不传时渲染与现状完全等价 */
   wechat?: LoginScreenWeChat;
+  /** 当前连接的服务器地址；由 AppRoot 注入 */
+  serverBaseUrl?: string;
+  /** 官方 / 同源默认地址，用于「恢复默认」与标识 */
+  officialServerBaseUrl?: string;
+  isCustomServer?: boolean;
+  onServerChange?: (url: string | null) => Promise<void>;
+  /** 自托管服务器上的本机账号（用户名 + 密码）；不依赖华为账号 */
+  localAuth?: LoginScreenLocalAuth;
+  /** 自托管服务器首次进入时默认切到本机账号，其它情况保持华为/游客路径 */
+  initialMode?: LoginMode;
 }
 
 const FEATURES = [
@@ -43,16 +62,126 @@ export function LoginScreen({
   loginDisabled,
   loginHint,
   guestPrimary,
-  wechat
+  wechat,
+  serverBaseUrl,
+  officialServerBaseUrl,
+  isCustomServer,
+  onServerChange,
+  localAuth,
+  initialMode
 }: LoginScreenProps): React.JSX.Element {
+  const [mode, setMode] = useState<LoginMode>(initialMode ?? 'huawei');
+  const [showServerEditor, setShowServerEditor] = useState(false);
+  const [serverInput, setServerInput] = useState(serverBaseUrl ?? officialServerBaseUrl ?? '');
+  const [serverError, setServerError] = useState<string | undefined>(undefined);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [localUsername, setLocalUsername] = useState('');
+  const [localPassword, setLocalPassword] = useState('');
+  const [localBusy, setLocalBusy] = useState(false);
+  const [localError, setLocalError] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    setServerInput(serverBaseUrl ?? officialServerBaseUrl ?? '');
+  }, [serverBaseUrl, officialServerBaseUrl]);
+
+  const hasLocalAuth = Boolean(localAuth);
+  const activeMode: LoginMode = hasLocalAuth ? mode : 'huawei';
   const message = errorMessage ?? (errorCode ? userMessageFor(errorCode) : undefined);
   const showCode = errorCode !== undefined && errorCode !== 'AUTH_002';
   const showWeChat = Boolean(wechat);
   const wechatEnabled = wechat?.available === true;
   const wechatLoading = loading || wechat?.loading === true;
-  const busy = loading || wechatLoading;
+  const busy = loading || wechatLoading || localBusy;
   const huaweiDisabled = loading || loginDisabled || (showWeChat && !wechatEnabled);
-  const guestIsPrimary = Boolean(guestPrimary) && !(showWeChat && wechatEnabled);
+  const guestIsPrimary = Boolean(guestPrimary) && !hasLocalAuth && !(showWeChat && wechatEnabled);
+
+  const applyServer = async (): Promise<void> => {
+    if (!onServerChange) return;
+    const checked = normalizeServerUrl(serverInput);
+    if (!checked.ok) {
+      setServerError(checked.message);
+      return;
+    }
+    setServerBusy(true);
+    setServerError(undefined);
+    try {
+      await onServerChange(checked.url);
+      setShowServerEditor(false);
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : '保存服务器地址失败');
+    } finally {
+      setServerBusy(false);
+    }
+  };
+
+  const resetServer = async (): Promise<void> => {
+    if (!onServerChange) return;
+    setServerBusy(true);
+    setServerError(undefined);
+    try {
+      await onServerChange(null);
+      setShowServerEditor(false);
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : '恢复默认服务器失败');
+    } finally {
+      setServerBusy(false);
+    }
+  };
+
+  const submitLocal = async (kind: 'login' | 'register'): Promise<void> => {
+    if (!localAuth || localBusy) return;
+    const username = localUsername.trim();
+    if (!username || !localPassword) {
+      setLocalError('请输入账号和密码');
+      return;
+    }
+    if (kind === 'register' && (username.length < 2 || localPassword.length < 8)) {
+      setLocalError('账号至少 2 个字符，密码至少 8 个字符');
+      return;
+    }
+    setLocalBusy(true);
+    setLocalError(undefined);
+    try {
+      if (kind === 'register') {
+        await localAuth.onRegister(username, localPassword);
+      } else {
+        await localAuth.onLogin(username, localPassword);
+      }
+    } catch (err) {
+      setLocalError(localAuthMessage(err, kind));
+      setLocalBusy(false);
+    }
+  };
+
+  const guestEntry = onGuest ? (
+    guestIsPrimary ? (
+      <AppButton
+        label="游客进入预览"
+        onPress={onGuest}
+        disabled={busy}
+        fullWidth
+        size="lg"
+        accent={palette.brand}
+        style={{ marginTop: 10 }}
+        testID="guest-entry"
+      />
+    ) : (
+      <Pressable
+        accessibilityRole="button"
+        testID="guest-entry"
+        disabled={busy}
+        onPress={onGuest}
+        style={({ pressed }) => [styles.guestButton, pressed && { opacity: 0.65 }]}
+      >
+        <UIText variant="bodyStrong" color={palette.brand}>
+          游客进入预览
+        </UIText>
+        <UIText variant="caption" tone="muted">
+          无需账号 · 数据保存在本机
+        </UIText>
+      </Pressable>
+    )
+  ) : null;
 
   return (
     <View style={styles.root}>
@@ -76,7 +205,10 @@ export function LoginScreen({
         </View>
 
         <View style={styles.hero}>
-          <Pill label="HUAWEI ID · 安全登录" accent={palette.brand} />
+          <Pill
+            label={activeMode === 'local' ? 'SELF-HOSTED · 本机账号' : 'HUAWEI ID · 安全登录'}
+            accent={activeMode === 'local' ? palette.accent : palette.brand}
+          />
           <UIText variant="display" style={styles.heroTitle}>
             今天，也从{'\n'}一件小事开始。
           </UIText>
@@ -108,7 +240,105 @@ export function LoginScreen({
         </Surface>
 
         <Surface style={styles.loginCard}>
-          {message ? (
+          {hasLocalAuth ? (
+            <View style={styles.modeTabs}>
+              {(
+                [
+                  ['huawei', '华为账号'],
+                  ['local', '本机账号']
+                ] as const
+              ).map(([key, label]) => {
+                const active = activeMode === key;
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    testID={`login-mode-${key}`}
+                    onPress={() => {
+                      setMode(key);
+                      setLocalError(undefined);
+                    }}
+                    style={[styles.modeTab, active && styles.modeTabActive]}
+                  >
+                    <UIText variant="caption" color={active ? palette.brand : palette.muted} style={{ fontWeight: active ? '700' : '500' }}>
+                      {label}
+                    </UIText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {onServerChange ? (
+            <View style={styles.serverBlock}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <UIText variant="caption" tone="muted" style={{ fontWeight: '600' }}>
+                  当前服务器 · {isCustomServer ? '自托管' : '默认'}
+                </UIText>
+                <UIText variant="small" numberOfLines={1} style={{ marginTop: 2 }}>
+                  {serverBaseUrl ?? ''}
+                </UIText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowServerEditor((value) => !value)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.linkButton, pressed && { opacity: 0.6 }]}
+              >
+                <UIText variant="caption" color={palette.accent} style={{ fontWeight: '700' }}>
+                  {showServerEditor ? '收起' : '更换'}
+                </UIText>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {showServerEditor && onServerChange ? (
+            <View style={styles.serverEditor}>
+              <TextInput
+                value={serverInput}
+                onChangeText={setServerInput}
+                placeholder="https://你的服务器地址"
+                placeholderTextColor={palette.faint}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                style={styles.input}
+                testID="server-url-input"
+              />
+              <View style={styles.serverActions}>
+                <AppButton
+                  label="连接服务器"
+                  onPress={() => void applyServer()}
+                  loading={serverBusy}
+                  size="sm"
+                  accent={palette.accent}
+                  testID="server-connect"
+                />
+                {isCustomServer ? (
+                  <AppButton
+                    label="恢复默认"
+                    variant="ghost"
+                    onPress={() => void resetServer()}
+                    disabled={serverBusy}
+                    size="sm"
+                    accent={palette.muted}
+                    testID="server-reset"
+                  />
+                ) : null}
+              </View>
+              {serverError ? (
+                <UIText variant="caption" color={palette.danger} style={{ marginTop: 6 }}>
+                  {serverError}
+                </UIText>
+              ) : null}
+              <UIText variant="caption" tone="muted" style={styles.serverHint}>
+                自托管服务器可用 tunnel-deploy 暴露为 HTTPS 地址；切换服务器会回到登录页，账号仅属于各自服务器。
+              </UIText>
+            </View>
+          ) : null}
+
+          {activeMode === 'huawei' && message ? (
             <View style={styles.banner}>
               <UIText variant="bodyStrong" color={palette.danger} style={{ fontSize: 13 }}>
                 {message}
@@ -123,12 +353,14 @@ export function LoginScreen({
           ) : null}
 
           <UIText variant="h2" style={{ fontSize: 19 }}>
-            {showWeChat ? '登录 check' : '华为账号登录'}
+            {activeMode === 'local' ? '本机账号登录' : showWeChat ? '登录 check' : '华为账号登录'}
           </UIText>
           <UIText variant="small" tone="muted" style={{ marginTop: 3, marginBottom: 16 }}>
-            三端同一账号，数据在云端同步。
+            {activeMode === 'local' ? '账号保存在当前服务器，无需华为账号。' : '三端同一账号，数据在云端同步。'}
           </UIText>
 
+          {activeMode === 'huawei' ? (
+            <>
           {showWeChat && wechatEnabled ? (
             <Pressable
               accessibilityRole="button"
@@ -175,35 +407,7 @@ export function LoginScreen({
             />
           ) : null}
 
-          {onGuest ? (
-            guestIsPrimary ? (
-              <AppButton
-                label="游客进入预览"
-                onPress={onGuest}
-                disabled={busy}
-                fullWidth
-                size="lg"
-                accent={palette.brand}
-                style={{ marginTop: 10 }}
-                testID="guest-entry"
-              />
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                testID="guest-entry"
-                disabled={busy}
-                onPress={onGuest}
-                style={({ pressed }) => [styles.guestButton, pressed && { opacity: 0.65 }]}
-              >
-                <UIText variant="bodyStrong" color={palette.brand}>
-                  游客进入预览
-                </UIText>
-                <UIText variant="caption" tone="muted">
-                  无需账号 · 数据保存在本机
-                </UIText>
-              </Pressable>
-            )
-          ) : null}
+          {guestEntry}
 
           {loginDisabled && loginHint ? (
             <View style={styles.hintBox}>
@@ -212,10 +416,76 @@ export function LoginScreen({
               </UIText>
             </View>
           ) : null}
+            </>
+          ) : (
+            <>
+              {localError ? (
+                <View style={styles.banner}>
+                  <UIText variant="bodyStrong" color={palette.danger} style={{ fontSize: 13 }}>
+                    {localError}
+                  </UIText>
+                </View>
+              ) : null}
+              <UIText variant="caption" tone="muted" style={styles.fieldLabel}>
+                账号
+              </UIText>
+              <TextInput
+                value={localUsername}
+                onChangeText={setLocalUsername}
+                placeholder="2–24 个字符"
+                placeholderTextColor={palette.faint}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+                testID="local-username"
+              />
+              <UIText variant="caption" tone="muted" style={styles.fieldLabel}>
+                密码
+              </UIText>
+              <TextInput
+                value={localPassword}
+                onChangeText={setLocalPassword}
+                placeholder="至少 8 个字符"
+                placeholderTextColor={palette.faint}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.input}
+                testID="local-password"
+              />
+              <AppButton
+                label="本机账号登录"
+                onPress={() => void submitLocal('login')}
+                loading={localBusy}
+                disabled={localBusy}
+                fullWidth
+                accent={palette.brand}
+                size="lg"
+                style={{ marginTop: 14 }}
+                testID="local-login"
+              />
+              <AppButton
+                label="注册并登录"
+                variant="secondary"
+                onPress={() => void submitLocal('register')}
+                disabled={localBusy}
+                fullWidth
+                accent={palette.accent}
+                style={{ marginTop: 8 }}
+                testID="local-register"
+              />
+              {guestEntry}
+              <UIText variant="caption" tone="muted" style={{ marginTop: 12, lineHeight: 18 }}>
+                注册后即为当前服务器上的本机账号；不同服务器的账号互不相通。
+              </UIText>
+            </>
+          )}
 
           <View style={styles.safeRow}>
             <UIText variant="caption" tone="faint">
-              🔒 仅用于健康清单记录 · 不收集密码
+              {activeMode === 'local'
+                ? '账号与密码保存在当前服务器 · 不连接华为账号'
+                : '🔒 仅用于健康清单记录 · 不收集密码'}
             </UIText>
           </View>
         </Surface>
@@ -227,6 +497,22 @@ export function LoginScreen({
       </ScrollView>
     </View>
   );
+}
+
+function localAuthMessage(err: unknown, kind: 'login' | 'register'): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'AUTH_007') return '操作过于频繁，请稍后再试';
+    if (err.code === 'AUTH_010') return '账号不可用，请联系服务器管理员';
+    if (err.code === 'AUTH_006') {
+      return kind === 'register'
+        ? '注册失败：账号已存在，或账号 / 密码格式不符合要求'
+        : '账号或密码不正确';
+    }
+    return '登录失败，请稍后重试';
+  }
+  if (err instanceof NetworkError) return '无法连接该服务器，请检查地址和网络';
+  if (err instanceof ProtocolError) return '服务器响应异常，请确认服务器地址与服务版本';
+  return '操作失败，请稍后重试';
 }
 
 const styles = StyleSheet.create({
@@ -261,6 +547,63 @@ const styles = StyleSheet.create({
   featureItem: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: 9 },
   featureIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   loginCard: { marginTop: 16, ...shadow.card },
+  modeTabs: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    backgroundColor: palette.canvasDeep,
+    borderRadius: radius.controlSmall,
+    borderWidth: 1,
+    borderColor: palette.line,
+    padding: 3,
+    gap: 2,
+    marginBottom: 12
+  },
+  modeTab: {
+    minHeight: 34,
+    minWidth: 82,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12
+  },
+  modeTabActive: { backgroundColor: palette.surface, ...shadow.control },
+  serverBlock: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: palette.lineSoft,
+    paddingTop: 11,
+    marginBottom: 12
+  },
+  serverEditor: {
+    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.surfaceAlt,
+    borderRadius: radius.md,
+    padding: 12,
+    marginBottom: 14
+  },
+  serverActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8
+  },
+  serverHint: { marginTop: 8, lineHeight: 17 },
+  linkButton: { paddingVertical: 6, paddingHorizontal: 2 },
+  input: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderColor: palette.line,
+    borderRadius: radius.controlSmall,
+    backgroundColor: palette.surfaceAlt,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: palette.ink
+  },
+  fieldLabel: { marginTop: 2, marginBottom: 5, fontWeight: '700' },
   banner: {
     backgroundColor: palette.dangerTint,
     borderWidth: 1,

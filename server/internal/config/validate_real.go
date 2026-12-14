@@ -11,10 +11,19 @@ import (
 func (c *Config) SelfCheck() []string {
 	var p []string
 	p = append(p, c.checkMode()...)
-	if c.IsMock() {
+	switch c.AuthMode {
+	case ModeMock:
 		p = append(p, c.checkMock()...)
-	} else {
+	case ModeReal:
 		p = append(p, c.checkReal()...)
+	case ModeLocal:
+		// 自托管本地账号模式：不要求任何华为 OAuth 凭据；Huawei 登录不可用。
+		if c.HwsimBase != "" {
+			p = append(p, "local mode must not set HWSIM_BASE_URL")
+		}
+		if hasRealCredentials(c) {
+			p = append(p, "local mode must not carry Huawei credentials")
+		}
 	}
 	p = append(p, c.checkCommon()...)
 	return p
@@ -22,7 +31,7 @@ func (c *Config) SelfCheck() []string {
 
 func (c *Config) checkMode() []string {
 	var p []string
-	if c.AuthMode != ModeReal && c.AuthMode != ModeMock {
+	if c.AuthMode != ModeReal && c.AuthMode != ModeMock && c.AuthMode != ModeLocal {
 		p = append(p, "invalid AUTH_MODE")
 	}
 	switch c.Env {

@@ -61,6 +61,10 @@ export interface CheckShellProps {
   onSync?: () => void;
   onOpenSystem?: () => void;
   authToken?: string;
+  /** 当前登录方式；local 表示自托管本机账号。 */
+  accountKind?: 'huawei' | 'wechat' | 'local';
+  /** 当前连接的服务器地址，用于「我的」页展示。 */
+  serverBaseUrl?: string;
 }
 
 type StatFocus = { statisticId: string; token: number };
@@ -77,7 +81,9 @@ export function CheckShell({
   pointsBalance,
   onSync,
   onOpenSystem,
-  authToken
+  authToken,
+  accountKind,
+  serverBaseUrl
 }: CheckShellProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<CheckSnapshot>(store.getSnapshot());
   const [tab, setTab] = useState<Tab>('items');
@@ -589,6 +595,8 @@ export function CheckShell({
                 onOpenRewards={onOpenRewards}
                 onSync={onSync}
                 onOpenSystem={onOpenSystem}
+                accountKind={accountKind}
+                serverBaseUrl={serverBaseUrl}
                 calendar={{
                   enabled: calendarState.enabled,
                   supported: calendarSupported,

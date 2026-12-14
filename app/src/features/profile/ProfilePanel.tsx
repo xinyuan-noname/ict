@@ -31,7 +31,9 @@ export function ProfilePanel({
   calendar,
   onToggleCalendar,
   onSyncCalendar,
-  onClearCalendar
+  onClearCalendar,
+  accountKind,
+  serverBaseUrl
 }: {
   snapshot: CheckSnapshot;
   store: CheckStore;
@@ -48,6 +50,9 @@ export function ProfilePanel({
   onToggleCalendar: (next: boolean) => void;
   onSyncCalendar: () => void;
   onClearCalendar: () => void;
+  /** 登录方式：本机账号 / 华为账号 / 微信账号；游客由 isGuest 单独表达。 */
+  accountKind?: 'huawei' | 'wechat' | 'local';
+  serverBaseUrl?: string;
 }): React.JSX.Element {
   const [height, setHeight] = useState(snapshot.profile ? String(snapshot.profile.heightCm) : '');
   const [weight, setWeight] = useState(snapshot.profile ? String(Math.round(snapshot.profile.weightG / 1000)) : '');
@@ -98,7 +103,18 @@ export function ProfilePanel({
                   {displayName}
                 </UIText>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7 }}>
-                  <Pill label={isGuest ? '游客模式' : '华为账号'} accent={isGuest ? palette.muted : palette.brand} />
+                  <Pill
+                    label={
+                      isGuest
+                        ? '游客模式'
+                        : accountKind === 'local'
+                          ? '本机账号'
+                          : accountKind === 'wechat'
+                            ? '微信账号'
+                            : '华为账号'
+                    }
+                    accent={isGuest ? palette.muted : palette.brand}
+                  />
                   <Pill
                     label={isGuest ? '本地保存' : '云端同步'}
                     accent={isGuest ? palette.muted : palette.success}
@@ -301,11 +317,19 @@ export function ProfilePanel({
 
         <SectionHeader title="账号" style={{ marginTop: 22 }} />
         <Surface padding={4}>
+          {serverBaseUrl ? (
+            <ListRow
+              icon="服"
+              title="当前服务器"
+              subtitle={serverBaseUrl}
+              accent={palette.inkSoft}
+            />
+          ) : null}
           {isGuest && onUpgrade ? (
             <ListRow
               icon="登"
-              title="登录华为账号"
-              subtitle="登录后可同步数据并使用云端功能"
+              title="登录 / 切换账号"
+              subtitle="可使用华为账号、本机账号，或继续游客预览"
               accent={palette.brand}
               onPress={onUpgrade}
               right={<UIText variant="bodyStrong" tone="faint">›</UIText>}
@@ -313,8 +337,22 @@ export function ProfilePanel({
           ) : null}
           <ListRow
             icon={isGuest ? '客' : '账'}
-            title={isGuest ? '游客身份' : '华为账号'}
-            subtitle={isGuest ? '退出后本机游客数据仍会保留' : '会话失效后需要重新授权'}
+            title={
+              isGuest
+                ? '游客身份'
+                : accountKind === 'local'
+                  ? '本机账号'
+                  : accountKind === 'wechat'
+                    ? '微信账号'
+                    : '华为账号'
+            }
+            subtitle={
+              isGuest
+                ? '退出后本机游客数据仍会保留'
+                : accountKind === 'local'
+                  ? '账号保存在当前自托管服务器'
+                  : '会话失效后需要重新授权'
+            }
             accent={isGuest ? palette.muted : palette.brand}
           />
           <ListRow

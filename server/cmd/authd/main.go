@@ -225,6 +225,15 @@ func main() {
 		}
 	}
 
+	// 自托管本地账号：用户名 + 密码。与华为/微信共用 user/session 存储与会话签发。
+	// 登录失败限流 10 次/分钟/IP；注册按尝试次数限流 30 次/分钟/IP。
+	localAuthService := &service.LocalAuthService{
+		Users: store, Credentials: store, Sessions: sessions, Audit: sink,
+		Clock: portClock{}, Logger: logger,
+		LoginLimiter:    ratelimit.New(10, time.Minute),
+		RegisterLimiter: ratelimit.New(30, time.Minute),
+	}
+
 	cloudProbes := map[string]interface{ Probe(context.Context) string }{
 		"rds":   cloud.TCPProbe{Name: "rds", Addr: cfg.RDSAddr, Timeout: 900 * time.Millisecond},
 		"redis": cloud.TCPProbe{Name: "redis", Addr: cfg.RedisAddr, Timeout: 900 * time.Millisecond},
@@ -233,7 +242,8 @@ func main() {
 
 	srv := &handler.Server{Deps: handler.Deps{
 		Cfg: cfg, Auth: authService, Reward: rewardService, Check: checkService,
-		Pet: petService, Sport: sportService, Sync: syncService, WeChat: weChatService, CustomPlans: customPlanService,
+		Pet: petService, Sport: sportService, Sync: syncService, WeChat: weChatService,
+		LocalAuth: localAuthService, CustomPlans: customPlanService,
 		Sessions: sessions, Provider: provider, Cloud: cloudProbes,
 		Storage: store, Log: logger, StartedAt: time.Now(),
 	}}
@@ -252,7 +262,8 @@ func main() {
 
 	chain := middleware.Recover(logger)(
 		middleware.TraceID()(
-			middleware.AccessLog(logger)(dispatch)))
+			middleware.AccessLog(logger)(
+				middleware.CORS()(dispatch))))
 	root := http.NewServeMux()
 	root.Handle("/", chain)
 

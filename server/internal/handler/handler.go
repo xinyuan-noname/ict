@@ -25,6 +25,7 @@ type Deps struct {
 	Sport       *service.SportService
 	Sync        *service.SyncService
 	WeChat      *service.WeChatAuthService
+	LocalAuth   *service.LocalAuthService
 	CustomPlans *service.CustomPlanService
 	Sessions    *service.SessionService
 	Provider    interface{ Probe(context.Context) string }
@@ -98,6 +99,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /v1/auth/wechat/authorize", s.wechatAuthorize)
 	mux.HandleFunc("POST /v1/auth/wechat/callback", s.wechatCallback)
 	mux.HandleFunc("GET /v1/auth/wechat/availability", s.wechatAvailability)
+
+	// 自托管本地账号：用户名 + 密码注册/登录；签发的会话与华为/微信会话走同一套校验。
+	mux.HandleFunc("POST /v1/auth/local/register", s.localRegister)
+	mux.HandleFunc("POST /v1/auth/local/login", s.localLogin)
+	mux.HandleFunc("GET /v1/auth/local/availability", s.localAvailability)
 
 	// 宠物 / 道具 / 好友 / PK。
 	mux.HandleFunc("GET /v1/pet", s.petGet)
@@ -286,6 +292,10 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		storage = "fail"
 	}
 	huawei := s.Provider.Probe(r.Context())
+	if s.Cfg.AuthMode == config.ModeLocal {
+		// 自托管本地账号模式不依赖华为 OAuth，不能用 breaker 状态伪装成已配置。
+		huawei = "unknown"
+	}
 	checks := healthChecks{Config: "ok", Storage: storage, Huawei: huawei, RDS: "not_configured", Redis: "not_configured", MaaS: "not_configured"}
 	for key, probe := range s.Cloud {
 		state := probe.Probe(ctx)

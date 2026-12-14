@@ -75,3 +75,5 @@ export class MemoryVault implements SecureVault {
 export const SESSION_KEY = 'huawei.sessionToken';
 export const EXPIRES_KEY = 'huawei.expiresAt';
 export const USER_KEY = 'huawei.user';
+// 本地账号 / 微信 / 华为登录方式；仅用于界面显示和恢复后的身份说明。
+export const AUTH_METHOD_KEY = 'check.authMethod';

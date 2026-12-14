@@ -73,10 +73,19 @@ func BodyLimit(limit int64) func(http.Handler) http.Handler {
 	}
 }
 
-// CORS 仅允许同源，OPTIONS 直接 204。
+// CORS 允许任意来源的 Web 端（含自托管跨域部署）调用 API；OPTIONS 预检直接 204。
+// 认证只使用 Authorization bearer 头，不依赖 cookie，因此通配来源不携带环境凭据；
+// 微信绑定 cookie 仅作用于 /v1/auth/wechat 且保持 SameSite=Lax，不受影响。
 func CORS() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("Access-Control-Allow-Origin", "*")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
+			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			h.Set("Access-Control-Max-Age", "600")
+			// 允许跨域 JS 读取限流倒计时与追踪号（client.ts 会读取 Retry-After / X-Trace-Id）。
+			h.Set("Access-Control-Expose-Headers", "Retry-After, X-Trace-Id")
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return

@@ -12,8 +12,11 @@ import (
 
 // Mode 决定上游是真华为还是本地模拟器（spec 5.4.1）。
 const (
-	ModeReal = "real"
-	ModeMock = "mock"
+	ModeReal  = "real"
+	ModeMock  = "mock"
+	// ModeLocal 用于完全自托管：只启用本地账号与已有会话，不要求华为/微信凭据。
+	// 华为登录入口仍存在但会因缺少凭据失败；客户端可只用本机账号/游客。
+	ModeLocal = "local"
 )
 
 // 官方端点基线（AGC 管理员复核签字前视为基线值，design 2.5.2）。
@@ -329,6 +332,9 @@ func (c *Config) Validate() error {
 
 // IsMock 返回是否处于模拟模式。
 func (c *Config) IsMock() bool { return c.AuthMode == ModeMock }
+
+// IsLocal 返回是否处于自托管本地账号模式（不依赖华为登录）。
+func (c *Config) IsLocal() bool { return c.AuthMode == ModeLocal }
 
 // CredentialFor 返回平台凭据；shared 模式回退到共享凭据。
 func (c *Config) CredentialFor(platform string) (Credential, bool) {
