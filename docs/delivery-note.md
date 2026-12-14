@@ -48,7 +48,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-75fc42c feat: 清单按天安排、日历时段、统计子项导航与随页设置
+8b5e51b refactor: 精简统计页并在日历内直接新建条目
 ```
 
 ## 2. 首次使用
