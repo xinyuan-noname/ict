@@ -27,10 +27,10 @@ export interface LoginScreenProps {
 }
 
 const FEATURES = [
-  { icon: '✅', name: '一次性条目', hint: '完成就结束', color: '#1F9D63' },
-  { icon: '🧩', name: '清单', hint: '拆分大目标', color: '#3B6FD4' },
-  { icon: '🗓', name: '日历回看', hint: '计划与完成', color: '#B7791F' },
-  { icon: '📊', name: '统计目标', hint: '日周季目标', color: '#0F8B8D' }
+  { glyph: '条', name: '一次性条目', hint: '完成就结束', color: palette.accent },
+  { glyph: '清', name: '清单', hint: '拆分大目标', color: palette.accent },
+  { glyph: '历', name: '日历回看', hint: '计划与完成', color: palette.accent },
+  { glyph: '统', name: '统计目标', hint: '日周季目标', color: palette.accent }
 ];
 
 export function LoginScreen({
@@ -90,7 +90,9 @@ export function LoginScreen({
             {FEATURES.map((item) => (
               <View key={item.name} style={styles.featureItem}>
                 <View style={[styles.featureIcon, { backgroundColor: `${item.color}14` }]}>
-                  <UIText variant="bodyStrong">{item.icon}</UIText>
+                <UIText variant="bodyStrong" color={item.color} style={{ fontSize: 16 }}>
+                  {item.glyph}
+                </UIText>
                 </View>
                 <View>
                   <UIText variant="bodyStrong" style={{ fontSize: 13 }}>

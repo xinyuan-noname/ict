@@ -7,7 +7,7 @@ import type {
 import { UIText } from '../../ui/primitives';
 import { palette } from '../../ui/theme';
 
-const CHART_HEIGHT = 74;
+const CHART_HEIGHT = 86;
 
 function formatValue(value: number): string {
   if (Math.abs(value) >= 10000) {
@@ -72,11 +72,9 @@ export function StatChart({
                   {
                     height,
                     backgroundColor: bucket.hasValue
-                      ? bucket.met
-                        ? palette.success
-                        : accent
+                      ? accent
                       : palette.line,
-                    opacity: bucket.hasValue ? (index === buckets.length - 1 ? 1 : 0.72) : 1
+                    opacity: bucket.hasValue ? (index === buckets.length - 1 ? 1 : 0.62) : 1
                   }
                 ]}
               />
@@ -132,7 +130,7 @@ export function StatChart({
 
         {!hasAny ? (
           <View pointerEvents="none" style={styles.emptyOverlay}>
-            <UIText variant="caption" tone="faint">
+            <UIText variant="caption" tone="muted">
               这个周期还没有记录
             </UIText>
           </View>
@@ -147,9 +145,9 @@ export function StatChart({
           >
             <UIText
               variant="caption"
-              tone={index === buckets.length - 1 ? 'ink' : 'faint'}
+              tone={index === buckets.length - 1 ? 'ink' : 'muted'}
               numberOfLines={1}
-              style={{ fontSize: 9 }}
+              style={{ fontSize: 11 }}
             >
               {bucket.label}
             </UIText>
@@ -158,11 +156,11 @@ export function StatChart({
       </View>
 
       <View style={styles.legend}>
-        <UIText variant="caption" tone="faint">
+        <UIText variant="caption" tone="muted">
           {kind === 'reach' ? '柱：周期值 · 线：趋势' : '柱：周期值 · 线：趋势'}
         </UIText>
         {target !== undefined && target > 0 ? (
-          <UIText variant="caption" tone="faint">
+          <UIText variant="caption" color={palette.brand}>
             目标 {formatValue(target)} {unit}
           </UIText>
         ) : null}
@@ -189,14 +187,14 @@ const styles = StyleSheet.create({
     right: 0,
     borderTopWidth: 1,
     borderStyle: 'dashed',
-    borderTopColor: palette.faint
+    borderTopColor: palette.brand
   },
   segment: {
     position: 'absolute',
     height: 2,
     borderRadius: 1,
     backgroundColor: palette.ink,
-    opacity: 0.55
+    opacity: 0.42
   },
   dot: {
     position: 'absolute',
@@ -204,7 +202,7 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 2.5,
     backgroundColor: palette.ink,
-    opacity: 0.6
+    opacity: 0.5
   },
   emptyOverlay: {
     ...StyleSheet.absoluteFillObject,

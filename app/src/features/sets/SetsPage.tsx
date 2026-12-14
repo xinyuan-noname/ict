@@ -97,7 +97,7 @@ export function SetsPage({
     const totals = countItemsOfSet(state, set.id);
     const category = set.categoryId ? categoryById(state, set.categoryId) : undefined;
     const meta = [
-      category ? `${category.icon} ${category.name}` : '',
+      category ? category.name : '',
       set.deadline
         ? `${expired ? '已结束' : '截止'} ${formatDayShort(set.deadline)}`
         : ''
@@ -115,7 +115,7 @@ export function SetsPage({
         <Surface style={[styles.setCard, expired && { opacity: 0.62 }]}>
           <View style={styles.setHead}>
             <IconBadge
-              icon={set.icon}
+              icon={set.name.trim().slice(0, 1)}
               accent={expired ? palette.muted : accent}
               size={40}
             />
@@ -138,7 +138,7 @@ export function SetsPage({
                 </UIText>
               ) : null}
             </View>
-            <UIText variant="bodyStrong" tone="faint">
+            <UIText variant="bodyStrong" tone="muted">
               ›
             </UIText>
           </View>
@@ -377,7 +377,7 @@ export function SetsPage({
 
           <Surface>
             <View style={styles.setHead}>
-              <IconBadge icon={selectedSet.icon} accent={accent} size={44} />
+              <IconBadge icon={selectedSet.name.trim().slice(0, 1)} accent={accent} size={44} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <UIText variant="h2" numberOfLines={2}>
                   {selectedSet.name}
@@ -389,7 +389,7 @@ export function SetsPage({
                   <View style={styles.metaRow}>
                     {selectedCategory ? (
                       <Pill
-                        label={`${selectedCategory.icon} ${selectedCategory.name}`}
+                        label={selectedCategory.name}
                         accent={accent}
                       />
                     ) : null}
@@ -455,7 +455,7 @@ export function SetsPage({
 
           {setItems.length === 0 ? (
             <Surface tone="soft" style={styles.emptyCard}>
-              <IconBadge icon="🧩" accent={accent} size={44} />
+              <IconBadge icon="条" accent={accent} size={44} />
               <UIText variant="small" tone="muted" align="center" style={{ marginTop: 10, lineHeight: 19 }}>
                 把清单拆成一条条可完成的条目；{'\n'}也可以从条目页把已有条目归入这里。
               </UIText>
@@ -559,7 +559,7 @@ export function SetsPage({
 
         {state.sets.length === 0 ? (
           <Surface tone="soft" style={styles.emptyCard}>
-            <IconBadge icon="📚" accent={accent} size={48} />
+            <IconBadge icon="清" accent={accent} size={48} />
             <UIText variant="h2" style={{ marginTop: 12 }}>
               还没有清单
             </UIText>

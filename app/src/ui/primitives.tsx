@@ -18,17 +18,56 @@ import {
 import { palette, radius, shadow, space, type as typography, useTheme, type FeatureKey } from './theme';
 
 /* ------------------------------------------------------------------ */
+/* 工具                                                                */
+/* ------------------------------------------------------------------ */
+
+/** 把 #RGB / #RRGGBB 换成带透明度的 rgba；其它写法（rgb()/rgba()/关键字）原样返回。 */
+function withAlpha(color: string, alpha: number): string {
+  const value = color.trim();
+  const hex = value.startsWith('#') ? value.slice(1) : '';
+  if (hex.length === 6 && /^[0-9a-fA-F]{6}$/.test(hex)) {
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  if (hex.length === 3 && /^[0-9a-fA-F]{3}$/.test(hex)) {
+    const r = parseInt(hex.slice(0, 1).repeat(2), 16);
+    const g = parseInt(hex.slice(1, 2).repeat(2), 16);
+    const b = parseInt(hex.slice(2, 3).repeat(2), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  return value;
+}
+
+/* ------------------------------------------------------------------ */
 /* 文本                                                                */
 /* ------------------------------------------------------------------ */
 
 export type TextVariant = 'display' | 'h1' | 'h2' | 'title' | 'body' | 'bodyStrong' | 'small' | 'caption' | 'label' | 'metric';
-export type TextTone = 'ink' | 'muted' | 'faint' | 'brand' | 'inverse' | 'success' | 'warning' | 'danger';
+export type TextTone =
+  | 'ink'
+  | 'inkSoft'
+  | 'muted'
+  | 'faint'
+  | 'brand'
+  | 'brandDeep'
+  | 'accent'
+  | 'accentDeep'
+  | 'inverse'
+  | 'success'
+  | 'warning'
+  | 'danger';
 
 const toneColor: Record<TextTone, string> = {
   ink: palette.ink,
+  inkSoft: palette.inkSoft,
   muted: palette.muted,
   faint: palette.faint,
   brand: palette.brand,
+  brandDeep: palette.brandDeep,
+  accent: palette.accent,
+  accentDeep: palette.accentDeep,
   inverse: palette.white,
   success: palette.success,
   warning: palette.warning,
@@ -81,18 +120,18 @@ export interface SurfaceProps {
 
 const surfaceStyle: Record<SurfaceTone, ViewStyle> = {
   card: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  soft: { backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.line },
+  soft: { backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.lineSoft },
   outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: palette.line },
   dark: { backgroundColor: palette.night, borderWidth: 1, borderColor: palette.nightLine },
-  brand: { backgroundColor: palette.brand },
+  brand: { backgroundColor: palette.brand, borderWidth: 1, borderColor: palette.brandDeep },
   transparent: { backgroundColor: 'transparent' }
 };
 
 export function Surface({
   children,
   tone = 'card',
-  padding = space.lg,
-  radiusValue = radius.lg,
+  padding = 18,
+  radiusValue = radius.card,
   shadowed = true,
   style,
   testID
@@ -153,6 +192,7 @@ export function BrandMark({
   accent?: string;
   glyph?: string;
 }): React.JSX.Element {
+  const inset = Math.max(2, Math.round(size * 0.09));
   return (
     <View
       style={{
@@ -164,6 +204,19 @@ export function BrandMark({
         justifyContent: 'center'
       }}
     >
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: inset,
+          left: inset,
+          right: inset,
+          bottom: inset,
+          borderRadius: Math.max(0, size * 0.3 - inset),
+          borderWidth: 1,
+          borderColor: 'rgba(255, 255, 255, 0.28)'
+        }}
+      />
       <Text style={{ color: palette.white, fontSize: size * 0.5, fontWeight: '800', marginTop: -1 }}>{glyph}</Text>
     </View>
   );
@@ -182,7 +235,9 @@ export function IconBadge({
   variant?: 'tint' | 'solid' | 'outline';
   rounded?: boolean;
 }): React.JSX.Element {
-  const background = variant === 'solid' ? accent : variant === 'outline' ? 'transparent' : `${accent}18`;
+  const solid = variant === 'solid';
+  const background = solid ? accent : variant === 'outline' ? 'transparent' : withAlpha(accent, 0.12);
+  const border = solid ? accent : variant === 'outline' ? withAlpha(accent, 0.42) : withAlpha(accent, 0.2);
   return (
     <View
       style={{
@@ -190,13 +245,22 @@ export function IconBadge({
         height: size,
         borderRadius: rounded ? size * 0.32 : size / 2,
         backgroundColor: background,
-        borderWidth: variant === 'outline' ? 1 : 0,
-        borderColor: `${accent}45`,
+        borderWidth: 1,
+        borderColor: border,
         alignItems: 'center',
         justifyContent: 'center'
       }}
     >
-      <Text style={{ fontSize: size * 0.44, lineHeight: size * 0.56 }}>{icon}</Text>
+      <Text
+        style={{
+          fontSize: size * 0.44,
+          lineHeight: size * 0.56,
+          color: solid ? palette.white : accent,
+          fontWeight: '700'
+        }}
+      >
+        {icon}
+      </Text>
     </View>
   );
 }
@@ -217,22 +281,24 @@ export function Pill({
   style?: StyleProp<ViewStyle>;
 }): React.JSX.Element {
   const solid = tone === 'solid';
-  const background = solid ? accent : tone === 'outline' ? 'transparent' : `${accent}16`;
+  const background = solid ? accent : tone === 'outline' ? 'transparent' : withAlpha(accent, 0.12);
+  const border = solid ? accent : tone === 'outline' ? withAlpha(accent, 0.4) : withAlpha(accent, 0.2);
   return (
     <View
       style={[
         styles.pill,
         {
           backgroundColor: background,
-          borderWidth: tone === 'outline' ? 1 : 0,
-          borderColor: `${accent}55`
+          borderColor: border
         },
         style
       ]}
     >
       {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: solid ? palette.white : accent }} /> : null}
-      {icon ? <Text style={{ fontSize: 11, color: solid ? palette.white : accent }}>{icon}</Text> : null}
-      <Text style={{ fontSize: 11, fontWeight: '700', color: solid ? palette.white : accent }}>{label}</Text>
+      {icon ? <Text style={{ fontSize: 12, color: solid ? palette.white : accent }}>{icon}</Text> : null}
+      <Text style={{ fontSize: 12, lineHeight: 17, fontWeight: '700', letterSpacing: 0.2, color: solid ? palette.white : accent }}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -240,6 +306,24 @@ export function Pill({
 /* ------------------------------------------------------------------ */
 /* 按钮                                                                */
 /* ------------------------------------------------------------------ */
+
+export type AppButtonVariant = 'primary' | 'secondary' | 'ghost' | 'soft' | 'dark';
+export type AppButtonSize = 'sm' | 'md' | 'lg';
+
+export interface AppButtonProps {
+  label: string;
+  onPress?: () => void;
+  variant?: AppButtonVariant;
+  accent?: string;
+  icon?: string;
+  loading?: boolean;
+  disabled?: boolean;
+  fullWidth?: boolean;
+  size?: AppButtonSize;
+  testID?: string;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}
 
 export function AppButton({
   label,
@@ -252,27 +336,18 @@ export function AppButton({
   fullWidth = false,
   size = 'md',
   testID,
+  accessibilityLabel,
   style
-}: {
-  label: string;
-  onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'soft' | 'dark';
-  accent?: string;
-  icon?: string;
-  loading?: boolean;
-  disabled?: boolean;
-  fullWidth?: boolean;
-  size?: 'sm' | 'md' | 'lg';
-  testID?: string;
-  style?: StyleProp<ViewStyle>;
-}): React.JSX.Element {
+}: AppButtonProps): React.JSX.Element {
   const blocked = disabled || loading;
-  const heights = { sm: 36, md: 46, lg: 54 } as const;
-  const paletteByVariant: Record<typeof variant, { bg: string; fg: string; border: string }> = {
+  const heights = { sm: 36, md: 48, lg: 52 } as const;
+  const labelSizes = { sm: 13, md: 15, lg: 16 } as const;
+  const iconSizes = { sm: 14, md: 16, lg: 18 } as const;
+  const paletteByVariant: Record<AppButtonVariant, { bg: string; fg: string; border: string }> = {
     primary: { bg: accent, fg: palette.white, border: accent },
-    secondary: { bg: palette.surface, fg: accent, border: `${accent}66` },
+    secondary: { bg: palette.surface, fg: accent, border: withAlpha(accent, 0.4) },
     ghost: { bg: 'transparent', fg: accent, border: 'transparent' },
-    soft: { bg: `${accent}14`, fg: accent, border: 'transparent' },
+    soft: { bg: withAlpha(accent, 0.1), fg: accent, border: withAlpha(accent, 0.16) },
     dark: { bg: palette.night, fg: palette.white, border: palette.night }
   };
   const color = paletteByVariant[variant];
@@ -280,6 +355,7 @@ export function AppButton({
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: blocked }}
       disabled={blocked}
       onPress={onPress}
@@ -287,9 +363,12 @@ export function AppButton({
         styles.button,
         {
           minHeight: heights[size],
+          paddingHorizontal: size === 'sm' ? 14 : 18,
+          borderRadius: size === 'sm' ? radius.controlSmall : radius.control,
           backgroundColor: color.bg,
           borderColor: color.border,
-          opacity: blocked ? 0.45 : pressed ? 0.82 : 1,
+          opacity: blocked ? 0.45 : pressed ? 0.88 : 1,
+          transform: [{ scale: pressed && !blocked ? 0.98 : 1 }],
           alignSelf: fullWidth ? 'stretch' : 'center'
         },
         style
@@ -299,8 +378,8 @@ export function AppButton({
         <ActivityIndicator color={color.fg} size="small" />
       ) : (
         <>
-          {icon ? <Text style={{ fontSize: size === 'sm' ? 13 : 15, color: color.fg }}>{icon}</Text> : null}
-          <Text style={{ fontSize: size === 'sm' ? 13 : 15, fontWeight: '700', color: color.fg }}>{label}</Text>
+          {icon ? <Text style={{ fontSize: iconSizes[size], color: color.fg }}>{icon}</Text> : null}
+          <Text style={{ fontSize: labelSizes[size], fontWeight: '700', letterSpacing: 0.2, color: color.fg }}>{label}</Text>
         </>
       )}
     </Pressable>
@@ -342,7 +421,12 @@ export function Segmented<K extends string>({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.key)}
-            style={[styles.segmentItem, active && styles.segmentItemActive, compact && styles.segmentItemCompact]}
+            style={({ pressed }) => [
+              styles.segmentItem,
+              compact && styles.segmentItemCompact,
+              active && styles.segmentItemActive,
+              pressed && styles.pressablePressed
+            ]}
           >
             {option.icon ? (
               <Text style={{ fontSize: compact ? 12 : 13, color: active ? accent : palette.muted }}>{option.icon}</Text>
@@ -374,6 +458,7 @@ export function SectionHeader({
   actionLabel,
   onAction,
   accent = palette.brand,
+  actionTestID,
   style
 }: {
   eyebrow?: string;
@@ -382,27 +467,42 @@ export function SectionHeader({
   actionLabel?: string;
   onAction?: () => void;
   accent?: string;
+  actionTestID?: string;
   style?: StyleProp<ViewStyle>;
 }): React.JSX.Element {
   return (
     <View style={[styles.sectionHeader, style]}>
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={styles.sectionHeaderText}>
         {eyebrow ? (
-          <UIText variant="label" color={accent} style={{ marginBottom: 4 }}>
-            {eyebrow}
-          </UIText>
+          <View style={styles.sectionIndexRow}>
+            <View style={[styles.sectionIndex, { backgroundColor: accent }]} />
+            <UIText variant="label" color={accent}>
+              {eyebrow}
+            </UIText>
+          </View>
         ) : null}
-        <UIText variant="h2">{title}</UIText>
+        <View style={styles.sectionTitleRow}>
+          {!eyebrow ? <View style={[styles.sectionTitleIndex, { backgroundColor: accent }]} /> : null}
+          <UIText variant="h2" style={styles.sectionTitle}>
+            {title}
+          </UIText>
+        </View>
         {caption ? (
-          <UIText variant="small" tone="muted" style={{ marginTop: 3 }}>
+          <UIText variant="small" tone="muted" style={{ marginTop: 4 }}>
             {caption}
           </UIText>
         ) : null}
       </View>
       {actionLabel && onAction ? (
-        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8} style={styles.sectionAction}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: accent }}>{actionLabel}</Text>
-          <Text style={{ fontSize: 14, color: accent, marginTop: -1 }}>›</Text>
+        <Pressable
+          testID={actionTestID}
+          accessibilityRole="button"
+          onPress={onAction}
+          hitSlop={8}
+          style={styles.sectionAction}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '700', color: accent }}>{actionLabel}</Text>
+          <Text style={{ fontSize: 15, color: accent, marginTop: -1 }}>›</Text>
         </Pressable>
       ) : null}
     </View>
@@ -426,14 +526,14 @@ export function StatTile({
 }): React.JSX.Element {
   return (
     <View style={[styles.statTile, style]}>
-      {icon ? <Text style={{ fontSize: 13, marginBottom: 4 }}>{icon}</Text> : null}
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2 }}>
-        <Text style={{ fontSize: 21, lineHeight: 26, fontWeight: '800', color: accent }} numberOfLines={1}>
+      {icon ? <Text style={{ fontSize: 14, marginBottom: 5 }}>{icon}</Text> : null}
+      <View style={styles.statValueRow}>
+        <Text style={{ fontSize: 24, lineHeight: 29, fontWeight: '800', letterSpacing: -0.4, color: accent }} numberOfLines={1}>
           {value}
         </Text>
-        {unit ? <Text style={{ fontSize: 11, color: palette.muted, fontWeight: '600' }}>{unit}</Text> : null}
+        {unit ? <Text style={{ fontSize: 12, color: palette.muted, fontWeight: '600' }}>{unit}</Text> : null}
       </View>
-      <Text style={{ fontSize: 10.5, color: palette.muted, marginTop: 3 }} numberOfLines={1}>
+      <Text style={{ fontSize: 12, lineHeight: 17, color: palette.muted, fontWeight: '500', marginTop: 3 }} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -471,7 +571,8 @@ export function EmptyState({
   message,
   actionLabel,
   onAction,
-  accent = palette.brand
+  accent = palette.brand,
+  style
 }: {
   icon?: string;
   title: string;
@@ -479,20 +580,21 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
   accent?: string;
+  style?: StyleProp<ViewStyle>;
 }): React.JSX.Element {
   return (
-    <View style={styles.empty}>
-      <IconBadge icon={icon} accent={accent} size={52} />
-      <UIText variant="title" align="center" style={{ marginTop: 12 }}>
+    <View style={[styles.empty, style]}>
+      <IconBadge icon={icon} accent={accent} size={56} />
+      <UIText variant="title" align="center" style={{ marginTop: 14 }}>
         {title}
       </UIText>
       {message ? (
-        <UIText variant="small" tone="muted" align="center" style={{ marginTop: 5, lineHeight: 19 }}>
+        <UIText variant="small" tone="muted" align="center" style={{ marginTop: 6 }}>
           {message}
         </UIText>
       ) : null}
       {actionLabel && onAction ? (
-        <AppButton label={actionLabel} onPress={onAction} variant="soft" accent={accent} size="sm" style={{ marginTop: 14 }} />
+        <AppButton label={actionLabel} onPress={onAction} variant="soft" accent={accent} size="sm" style={{ marginTop: 16 }} />
       ) : null}
     </View>
   );
@@ -506,7 +608,9 @@ export function ListRow({
   onPress,
   accent = palette.brand,
   right,
-  last = false
+  last = false,
+  testID,
+  accessibilityLabel
 }: {
   icon?: string;
   title: string;
@@ -516,6 +620,8 @@ export function ListRow({
   accent?: string;
   right?: React.ReactNode;
   last?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
 }): React.JSX.Element {
   const content = (
     <>
@@ -540,14 +646,18 @@ export function ListRow({
   );
   return onPress ? (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={({ pressed }) => [styles.listRow, !last && styles.listRowBorder, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.listRow, !last && styles.listRowBorder, pressed && styles.pressablePressed]}
     >
       {content}
     </Pressable>
   ) : (
-    <View style={[styles.listRow, !last && styles.listRowBorder]}>{content}</View>
+    <View testID={testID} style={[styles.listRow, !last && styles.listRowBorder]}>
+      {content}
+    </View>
   );
 }
 
@@ -567,20 +677,23 @@ export function AppAvatar({
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => setFailed(false), [uri]);
   const initial = (name ?? '').trim().slice(0, 1) || '华';
+  const outer = size + (ring ? 8 : 0);
   const imageStyle: StyleProp<ImageStyle> = {
     width: size,
     height: size,
     borderRadius: size / 2,
-    backgroundColor: `${accent}18`
+    backgroundColor: withAlpha(accent, 0.12)
   };
   return (
     <View
       style={{
-        width: size + (ring ? 6 : 0),
-        height: size + (ring ? 6 : 0),
-        borderRadius: (size + (ring ? 6 : 0)) / 2,
+        width: outer,
+        height: outer,
+        borderRadius: outer / 2,
         borderWidth: ring ? 2 : 0,
-        borderColor: ring ? `${accent}55` : 'transparent',
+        borderColor: ring ? withAlpha(accent, 0.55) : 'transparent',
+        padding: ring ? 2 : 0,
+        backgroundColor: ring ? palette.surface : 'transparent',
         alignItems: 'center',
         justifyContent: 'center'
       }}
@@ -588,7 +701,7 @@ export function AppAvatar({
       {uri && !failed ? (
         <Image source={{ uri }} style={imageStyle} onError={() => setFailed(true)} />
       ) : (
-        <View style={[imageStyle, { alignItems: 'center', justifyContent: 'center', backgroundColor: accent }]}>
+        <View style={[imageStyle, styles.avatarCenter, { backgroundColor: accent }]}>
           <Text style={{ color: palette.white, fontSize: size * 0.38, fontWeight: '800' }}>{initial}</Text>
         </View>
       )}
@@ -633,9 +746,11 @@ export function Sheet({
         <Pressable style={[styles.sheetCard, { maxWidth }]} onPress={(event) => event.stopPropagation()}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHead}>
-            <UIText variant="title">{title}</UIText>
+            <UIText variant="h2" style={styles.sheetTitle}>
+              {title}
+            </UIText>
             <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10} style={styles.sheetClose}>
-              <Text style={{ fontSize: 16, color: palette.muted }}>✕</Text>
+              <Text style={styles.sheetCloseGlyph}>✕</Text>
             </Pressable>
           </View>
           <ScrollView
@@ -646,7 +761,7 @@ export function Sheet({
           >
             {children}
           </ScrollView>
-          {footer ? <View style={{ marginTop: 12 }}>{footer}</View> : null}
+          {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
         </Pressable>
       </Pressable>
     </Modal>
@@ -668,22 +783,22 @@ export function HeaderBar({
 }): React.JSX.Element {
   return (
     <View style={styles.headerBar}>
-      <View style={{ width: 40 }}>
+      <View style={styles.headerSide}>
         {onBack ? (
           <Pressable accessibilityRole="button" onPress={onBack} hitSlop={10} style={styles.backButton}>
-            <Text style={{ fontSize: 22, color: palette.ink, marginTop: -2 }}>‹</Text>
+            <Text style={styles.backGlyph}>‹</Text>
           </Pressable>
         ) : null}
       </View>
-      <View style={{ flex: 1, alignItems: 'center' }}>
+      <View style={styles.headerTitle}>
         <UIText variant="title">{title}</UIText>
         {subtitle ? (
-          <UIText variant="caption" color={accent} style={{ marginTop: 1 }}>
+          <UIText variant="caption" color={accent} style={{ marginTop: 2 }}>
             {subtitle}
           </UIText>
         ) : null}
       </View>
-      <View style={{ width: 40, alignItems: 'flex-end' }}>{right}</View>
+      <View style={[styles.headerSide, styles.headerSideRight]}>{right}</View>
     </View>
   );
 }
@@ -696,30 +811,32 @@ export function FeatureDot({ feature }: { feature: FeatureKey }): React.JSX.Elem
 
 const styles = StyleSheet.create({
   pageScroll: { flex: 1, minHeight: 0 },
-  pageScrollContent: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: 40 },
+  pageScrollContent: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: 48 },
   divider: { height: 1, backgroundColor: palette.line },
+  pressablePressed: { opacity: 0.72 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 5,
     borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 4
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    paddingHorizontal: 18,
-    borderRadius: radius.pill,
     borderWidth: 1
   },
   segmentTrack: {
     flexDirection: 'row',
     backgroundColor: palette.canvasDeep,
-    borderRadius: radius.pill,
+    borderRadius: radius.controlSmall,
+    borderWidth: 1,
+    borderColor: palette.line,
     padding: 4,
     gap: 2
   },
@@ -727,7 +844,9 @@ const styles = StyleSheet.create({
   segmentItem: {
     flex: 1,
     minHeight: 36,
-    borderRadius: radius.pill,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -736,13 +855,10 @@ const styles = StyleSheet.create({
   },
   segmentItemActive: {
     backgroundColor: palette.surface,
-    shadowColor: '#101828',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2
+    borderColor: palette.lineSoft,
+    ...shadow.control
   },
-  segmentItemCompact: { minHeight: 30 },
+  segmentItemCompact: { minHeight: 30, borderRadius: 9 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -750,6 +866,12 @@ const styles = StyleSheet.create({
     marginBottom: space.md,
     gap: 12
   },
+  sectionHeaderText: { flex: 1, minWidth: 0 },
+  sectionIndexRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  sectionIndex: { width: 3, height: 12, borderRadius: 2 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  sectionTitleIndex: { width: 3, height: 20, borderRadius: 2 },
+  sectionTitle: { flexShrink: 1 },
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingBottom: 2 },
   statTile: {
     flex: 1,
@@ -758,27 +880,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.line,
     borderRadius: radius.md,
-    paddingVertical: 10,
-    paddingHorizontal: 10
+    paddingVertical: 12,
+    paddingHorizontal: 12
   },
+  statValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
   empty: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 28,
+    paddingVertical: 32,
     paddingHorizontal: 24
   },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    paddingVertical: 12,
+    gap: 12,
+    paddingVertical: 14,
     paddingHorizontal: 2,
-    minHeight: 58
+    minHeight: 64
   },
   listRowBorder: { borderBottomWidth: 1, borderBottomColor: palette.line },
+  avatarCenter: { alignItems: 'center', justifyContent: 'center' },
   sheetMask: {
     flex: 1,
-    backgroundColor: 'rgba(9, 12, 18, 0.46)',
+    backgroundColor: palette.scrim,
     justifyContent: 'flex-end',
     alignItems: 'center'
   },
@@ -786,51 +910,63 @@ const styles = StyleSheet.create({
     width: '100%',
     maxHeight: '88%',
     backgroundColor: palette.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderTopWidth: 1,
+    borderColor: palette.line,
     paddingHorizontal: space.xl,
-    paddingTop: 8,
-    paddingBottom: 26
+    paddingTop: 10,
+    paddingBottom: 28,
+    ...shadow.float
   },
   sheetHandle: {
-    width: 38,
+    width: 40,
     height: 4,
     borderRadius: 2,
     backgroundColor: palette.line,
     alignSelf: 'center',
-    marginBottom: 10
+    marginBottom: 12
   },
   sheetBody: { flexShrink: 1 },
-  sheetBodyContent: { paddingBottom: 2 },
+  sheetBodyContent: { paddingBottom: 4 },
   sheetHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12
+    marginBottom: 14
   },
+  sheetTitle: { flex: 1, marginRight: 12 },
   sheetClose: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: palette.canvas,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: palette.surfaceAlt,
+    borderWidth: 1,
+    borderColor: palette.line,
     alignItems: 'center',
     justifyContent: 'center'
   },
+  sheetCloseGlyph: { fontSize: 15, color: palette.inkSoft },
+  sheetFooter: { marginTop: 14 },
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: space.xl,
     paddingTop: 10,
-    paddingBottom: 8
+    paddingBottom: 10
   },
+  headerSide: { width: 40 },
+  headerSideRight: { alignItems: 'flex-end' },
+  headerTitle: { flex: 1, alignItems: 'center' },
   backButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.line,
     alignItems: 'center',
     justifyContent: 'center'
-  }
+  },
+  backGlyph: { fontSize: 22, color: palette.ink, marginTop: -2 }
 });

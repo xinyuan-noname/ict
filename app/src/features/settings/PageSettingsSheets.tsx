@@ -107,12 +107,12 @@ export function StatsSettingsSheet({
       </UIText>
       {statistics.map((statistic) => (
         <View key={statistic.id} style={styles.row}>
-          <IconBadge icon={statistic.icon} accent={palette.brand} size={30} />
+          <IconBadge icon={statistic.name.trim().slice(0, 1)} accent={palette.brand} size={30} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <UIText variant="bodyStrong" numberOfLines={1}>
               {statistic.name}
             </UIText>
-            <UIText variant="caption" tone="faint">
+            <UIText variant="caption" tone="muted">
               {statistic.builtin ? '默认统计' : '自定义统计'} · {statistic.unit}
             </UIText>
           </View>

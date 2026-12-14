@@ -296,6 +296,13 @@ export function CalendarPage({
           ))}
         </View>
 
+        <View style={styles.legendRow}>
+          <View style={[styles.legendDot, { backgroundColor: palette.danger }]} />
+          <UIText variant="caption" tone="muted">过期</UIText>
+          <View style={[styles.legendDot, { backgroundColor: accent }]} />
+          <UIText variant="caption" tone="muted">完成</UIText>
+        </View>
+
         <View style={styles.monthStats}>
           <StatTile value={monthTotal} label="本月完成" accent={deep} />
           <StatTile value={activeDays} unit="天" label="活跃天数" accent={deep} />
@@ -402,7 +409,7 @@ export function CalendarPage({
 
       {state.items.length === 0 ? (
         <Surface tone="soft" style={styles.emptyCard}>
-          <IconBadge icon="🗓" accent={accent} size={48} />
+            <IconBadge icon="历" accent={accent} size={48} />
           <UIText variant="h2" style={{ marginTop: 12 }}>
             还没有条目
           </UIText>
@@ -551,6 +558,14 @@ const styles = StyleSheet.create({
   },
   cellDate: { fontSize: 12, lineHeight: 17 },
   dotRow: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 8, marginTop: 2 },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+    marginTop: 12
+  },
+  legendDot: { width: 5, height: 5, borderRadius: 3, marginLeft: 6 },
   overdueDot: {
     position: 'absolute',
     top: 6,

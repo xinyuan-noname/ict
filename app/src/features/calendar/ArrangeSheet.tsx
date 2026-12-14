@@ -141,7 +141,7 @@ export function ArrangeSheet({
           return (
             <View key={set.id} style={styles.group}>
               <UIText variant="caption" color={palette.muted} style={styles.groupTitle}>
-                {set.icon} {set.name}
+                {set.name}
               </UIText>
               <View style={styles.groupCard}>
                 {items.map((item, index) => {

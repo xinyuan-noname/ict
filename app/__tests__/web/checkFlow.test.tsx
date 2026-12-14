@@ -77,7 +77,7 @@ describe('条目 / 清单 / 统计 闭环', () => {
     if (titleInput) {
       typeInto(titleInput, '读完第一章');
     }
-    lastButtonByText('📚 学习')?.click();
+    lastButtonByText('学习')?.click();
     await wait(80);
     buttonByText('添加条目', true)?.click();
     await wait(300);
@@ -118,7 +118,7 @@ describe('条目 / 清单 / 统计 闭环', () => {
     if (firstInput) {
       typeInto(firstInput, '学习条目');
     }
-    lastButtonByText('📚 学习')?.click();
+    lastButtonByText('学习')?.click();
     await wait(100);
     buttonByText('添加条目', true)?.click();
     await wait(300);
@@ -131,19 +131,19 @@ describe('条目 / 清单 / 统计 闭环', () => {
     if (secondInput) {
       typeInto(secondInput, '工作条目');
     }
-    lastButtonByText('💼 工作')?.click();
+    lastButtonByText('工作')?.click();
     await wait(100);
     buttonByText('添加条目', true)?.click();
     await wait(300);
 
-    buttonByText('📚 学习')?.click();
+    buttonByText('学习')?.click();
     await wait(150);
-    buttonByText('💼 工作')?.click();
+    buttonByText('工作')?.click();
     await wait(200);
     expect(root.textContent ?? '').toContain('学习条目');
     expect(root.textContent ?? '').toContain('工作条目');
 
-    buttonByText('📚 学习')?.click();
+    buttonByText('学习')?.click();
     await wait(200);
     expect(root.textContent ?? '').not.toContain('学习条目');
     expect(root.textContent ?? '').toContain('工作条目');
@@ -257,7 +257,7 @@ describe('条目 / 清单 / 统计 闭环', () => {
     tab(root, '统计')?.click();
     await wait(250);
 
-    buttonByText('💧 饮水')?.click();
+    buttonByText('饮水')?.click();
     await wait(250);
     const goalButtons = buttons().filter((el) => (el.textContent ?? '') === '＋ 目标');
     expect(goalButtons.length).toBe(1);

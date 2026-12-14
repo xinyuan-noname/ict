@@ -191,7 +191,7 @@ export function ItemsPage({
         {visibleItems.length === 0 ? (
           active.length === 0 ? (
             <Surface tone="soft" style={styles.emptyCard}>
-              <IconBadge icon="✅" accent={accent} size={48} />
+              <IconBadge icon="条" accent={accent} size={48} />
               <UIText variant="h2" style={{ marginTop: 12 }}>
                 还没有条目
               </UIText>

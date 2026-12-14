@@ -42,10 +42,10 @@ import { ProfilePanel } from '../features/profile/ProfilePanel';
 import { AvatarFrameView } from '../components/AvatarFrameView';
 import type { CheckSnapshot, CheckStore } from '../check/checkStore';
 import type { SportStore } from '../sport/sportStore';
-import { TABS, tabGlyph, tabLabel, type Tab } from '../navigation/shellState';
+import { TABS, tabLabel, type Tab } from '../navigation/shellState';
 import { businessToday } from '../model/waterGoal';
-import { AppAvatar, IconBadge, Surface, UIText } from '../ui/primitives';
-import { palette, radius, shadow, space, useTheme } from '../ui/theme';
+import { AppAvatar, BrandMark, Surface, UIText } from '../ui/primitives';
+import { palette, radius, shadow, space } from '../ui/theme';
 
 export interface CheckShellProps {
   store: CheckStore;
@@ -79,8 +79,6 @@ export function CheckShell({
   onOpenSystem,
   authToken
 }: CheckShellProps): React.JSX.Element {
-  const { feature } = useTheme();
-  const accent = feature.custom.main;
   const [snapshot, setSnapshot] = useState<CheckSnapshot>(store.getSnapshot());
   const [tab, setTab] = useState<Tab>('items');
   const [itemsState, setItemsState] = useState<ItemsState>(() => createDefaultItemsState());
@@ -439,13 +437,22 @@ export function CheckShell({
 
   return (
     <View style={styles.root}>
+      <View pointerEvents="none" style={styles.ambient} accessible={false}>
+        <View style={styles.haloBrand} />
+        {tab === 'items' || tab === 'sets' || tab === 'profile' ? <View style={styles.haloAccent} /> : null}
+      </View>
       {showChrome ? (
         <View style={styles.header}>
           <View style={styles.brandRow}>
-            <IconBadge icon={tabGlyph(tab)} accent={accent} size={28} />
-            <UIText variant="h2" style={{ fontSize: 18, lineHeight: 22 }} numberOfLines={1}>
-              {tabLabel(tab)}
-            </UIText>
+            <BrandMark size={36} />
+            <View style={styles.titleBlock}>
+              <UIText variant="label" tone="muted" style={styles.eyebrow} numberOfLines={1}>
+                CHECK
+              </UIText>
+              <UIText variant="h1" style={styles.pageTitle} numberOfLines={1}>
+                {tabLabel(tab)}
+              </UIText>
+            </View>
           </View>
           <View style={styles.headerRight}>
             {tab !== 'profile' ? (
@@ -453,9 +460,10 @@ export function CheckShell({
                 accessibilityRole="button"
                 accessibilityLabel={settingsLabel}
                 onPress={openPageSettings}
+                hitSlop={6}
                 style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.7 }]}
               >
-                <UIText variant="bodyStrong" tone="muted">
+                <UIText variant="body" tone="muted" style={styles.settingsGlyph}>
                   ⚙
                 </UIText>
               </Pressable>
@@ -464,9 +472,12 @@ export function CheckShell({
               <Pressable
                 accessibilityRole="button"
                 onPress={onOpenRewards}
+                hitSlop={4}
                 style={({ pressed }) => [styles.points, pressed && { opacity: 0.7 }]}
               >
-                <UIText variant="caption">🏅</UIText>
+                <UIText variant="caption" color={palette.brand} style={{ fontSize: 11 }}>
+                  ✦
+                </UIText>
                 <UIText variant="caption" color={palette.brand} style={{ fontWeight: '700' }}>
                   {pointsBalance === undefined ? '签到' : `${pointsBalance} 积分`}
                 </UIText>
@@ -476,7 +487,7 @@ export function CheckShell({
               {avatarFrameUrl ? (
                 <AvatarFrameView avatarUrl={avatarUrl} frameAssetUrl={avatarFrameUrl} size={40} />
               ) : (
-                <AppAvatar uri={avatarUrl} name={displayName} size={36} accent={palette.brand} ring />
+                <AppAvatar uri={avatarUrl} name={displayName} size={36} accent={palette.inkSoft} ring />
               )}
             </Pressable>
           </View>
@@ -594,7 +605,7 @@ export function CheckShell({
 
       {showChrome ? (
         <View style={styles.tabs} testID="bottom-tabs">
-          {TABS.map((item) => {
+          {TABS.map((item, index) => {
             const active = tab === item.key;
             return (
               <Pressable
@@ -602,21 +613,21 @@ export function CheckShell({
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 onPress={() => switchTab(item.key)}
-                style={({ pressed }) => [styles.tab, pressed && { opacity: 0.65 }]}
+                style={({ pressed }) => [styles.tab, active && styles.tabActive, pressed && { opacity: 0.7 }]}
               >
-                <View style={[styles.tabIcon, active && { backgroundColor: palette.brandTint }]}>
+                <View style={styles.tabIcon}>
                   <UIText
-                    variant="bodyStrong"
-                    color={active ? palette.brand : palette.faint}
-                    style={{ fontSize: 15 }}
+                    variant="caption"
+                    color={active ? palette.brand : palette.muted}
+                    style={styles.tabIndex}
                   >
-                    {item.glyph}
+                    {String(index + 1).padStart(2, '0')}
                   </UIText>
                 </View>
                 <UIText
                   variant="caption"
                   color={active ? palette.brand : palette.muted}
-                  style={{ fontWeight: active ? '700' : '500' }}
+                  style={[styles.tabLabel, active && styles.tabLabelActive]}
                 >
                   {item.label}
                 </UIText>
@@ -659,24 +670,50 @@ export function CheckShell({
 
 const styles = StyleSheet.create({
   root: { flex: 1, minHeight: 0, backgroundColor: palette.canvas },
+  ambient: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
+  haloBrand: {
+    position: 'absolute',
+    top: -120,
+    right: -120,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: palette.brandHalo
+  },
+  haloAccent: {
+    position: 'absolute',
+    bottom: -150,
+    left: -180,
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    backgroundColor: palette.accentHalo
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.xl,
-    paddingTop: 12,
-    paddingBottom: 4
+    paddingTop: 14,
+    paddingBottom: 6,
+    gap: 10
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1, minWidth: 0 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1, minWidth: 0 },
+  titleBlock: { flex: 1, minWidth: 0 },
+  eyebrow: { letterSpacing: 1.05, marginBottom: 1 },
+  pageTitle: { letterSpacing: -0.4 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   settingsButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.surfaceAlt
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.line
   },
+  settingsGlyph: { fontSize: 17, lineHeight: 22 },
   points: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -685,32 +722,44 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.line,
     borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6
+    paddingHorizontal: 9,
+    paddingVertical: 7
   },
   bannerWrap: { paddingHorizontal: space.xl, paddingTop: 10 },
   banner: { paddingVertical: 9, paddingHorizontal: 12 },
-  body: { flex: 1, minHeight: 0, marginTop: 6 },
+  body: { flex: 1, minHeight: 0, marginTop: 4 },
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: space.lg,
-    marginTop: 4,
+    marginTop: 2,
     marginBottom: Platform.OS === 'ios' ? 12 : 10,
     backgroundColor: palette.surface,
-    borderRadius: 24,
-    paddingVertical: 6,
+    borderRadius: 26,
+    paddingVertical: 5,
     paddingHorizontal: 4,
     borderWidth: 1,
     borderColor: palette.line,
     ...shadow.float
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 3 },
+  tab: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+    marginHorizontal: 1,
+    paddingVertical: 5,
+    borderRadius: 19
+  },
+  tabActive: { backgroundColor: palette.brandTint },
   tabIcon: {
-    width: 30,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 22,
     alignItems: 'center',
     justifyContent: 'center'
-  }
+  },
+  tabIndex: { fontSize: 10, lineHeight: 16, letterSpacing: 0.8, fontWeight: '700' },
+  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  tabLabelActive: { fontWeight: '700' }
 });

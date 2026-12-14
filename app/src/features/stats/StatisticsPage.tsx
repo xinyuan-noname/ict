@@ -294,7 +294,7 @@ export function StatisticsPage({
                   color={activeTab ? palette.white : palette.muted}
                   style={{ fontWeight: activeTab ? '700' : '500' }}
                 >
-                  {statistic.icon} {statistic.name}
+                  {statistic.name}
                 </UIText>
               </Pressable>
             );
@@ -313,7 +313,7 @@ export function StatisticsPage({
 
       {active.length === 0 ? (
         <Surface tone="soft" style={styles.emptyCard}>
-          <IconBadge icon="📊" accent={accent} size={48} />
+          <IconBadge icon="统" accent={accent} size={48} />
           <UIText variant="h2" style={{ marginTop: 12 }}>
             还没有启用的统计
           </UIText>
@@ -335,7 +335,7 @@ export function StatisticsPage({
           return (
             <Surface key={statistic.id} style={styles.card}>
               <View style={styles.cardHead}>
-                <IconBadge icon={statistic.icon} accent={accent} size={38} />
+                <IconBadge icon={statistic.name.trim().slice(0, 1)} accent={accent} size={38} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <UIText variant="bodyStrong" numberOfLines={1}>
                     {statistic.name}
@@ -354,7 +354,7 @@ export function StatisticsPage({
                   </UIText>
                 </View>
               </View>
-              <UIText variant="caption" tone="faint" style={{ marginTop: 6 }}>
+              <UIText variant="caption" tone="muted" style={{ marginTop: 6 }}>
                 {display.hasValue
                   ? statistic.aggregate === 'latest'
                     ? `最新记录 ${display.day}`
@@ -591,7 +591,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: 999,
     paddingHorizontal: 10,
-    paddingVertical: 7
+    paddingVertical: 7,
+    minHeight: 36,
+    justifyContent: 'center'
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   valueBox: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },

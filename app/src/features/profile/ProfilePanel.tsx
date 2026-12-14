@@ -6,7 +6,7 @@ import type { CheckSnapshot, CheckStore } from '../../check/checkStore';
 import { ageFromBirthDate, businessToday, formatML, type Gender } from '../../model/waterGoal';
 import { AppAvatar, AppButton, Divider, IconBadge, ListRow, PageScroll, Pill, SectionHeader, Surface, UIText } from '../../ui/primitives';
 import { DateField } from '../../ui/DateField';
-import { palette, radius, useTheme } from '../../ui/theme';
+import { palette, radius } from '../../ui/theme';
 
 const GENDERS: { key: Gender; label: string; icon: string }[] = [
   { key: 'male', label: '男', icon: '♂' },
@@ -49,7 +49,6 @@ export function ProfilePanel({
   onSyncCalendar: () => void;
   onClearCalendar: () => void;
 }): React.JSX.Element {
-  const { feature } = useTheme();
   const [height, setHeight] = useState(snapshot.profile ? String(snapshot.profile.heightCm) : '');
   const [weight, setWeight] = useState(snapshot.profile ? String(Math.round(snapshot.profile.weightG / 1000)) : '');
   const [birthDate, setBirthDate] = useState('');
@@ -111,7 +110,7 @@ export function ProfilePanel({
             <View style={styles.heroStats}>
               <View style={{ flex: 1 }}>
                 <UIText variant="caption" tone="muted">每日目标</UIText>
-                <UIText variant="bodyStrong" color={feature.water.deep} style={{ marginTop: 3 }}>
+                <UIText variant="bodyStrong" color={palette.accentDeep} style={{ marginTop: 3 }}>
                   {snapshot.targetMl > 0 ? formatML(snapshot.targetMl) : '待完善档案'}
                 </UIText>
               </View>
@@ -147,7 +146,7 @@ export function ProfilePanel({
               <UIText variant="small" tone="muted">
                 每日建议饮水
               </UIText>
-              <UIText variant="bodyStrong" color={feature.water.deep}>
+              <UIText variant="bodyStrong" color={palette.accentDeep}>
                 {snapshot.targetMl > 0 ? formatML(snapshot.targetMl) : '待计算'}
               </UIText>
             </View>
@@ -232,7 +231,7 @@ export function ProfilePanel({
         />
         <Surface>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <IconBadge icon="📅" accent={palette.brand} size={36} />
+            <IconBadge icon="历" accent={palette.brand} size={36} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <UIText variant="bodyStrong">华为日历</UIText>
@@ -288,7 +287,7 @@ export function ProfilePanel({
             <SectionHeader title="积分与奖励" style={{ marginTop: 22 }} />
             <Surface padding={4}>
               <ListRow
-                icon="🎁"
+                icon="礼"
                 title="签到与积分商城"
                 subtitle="每日签到领积分，兑换头像框与清单奖品"
                 accent={palette.brand}
@@ -304,7 +303,7 @@ export function ProfilePanel({
         <Surface padding={4}>
           {isGuest && onUpgrade ? (
             <ListRow
-              icon="🔐"
+              icon="登"
               title="登录华为账号"
               subtitle="登录后可同步数据并使用云端功能"
               accent={palette.brand}
@@ -313,13 +312,13 @@ export function ProfilePanel({
             />
           ) : null}
           <ListRow
-            icon="👤"
+            icon={isGuest ? '客' : '账'}
             title={isGuest ? '游客身份' : '华为账号'}
             subtitle={isGuest ? '退出后本机游客数据仍会保留' : '会话失效后需要重新授权'}
             accent={isGuest ? palette.muted : palette.brand}
           />
           <ListRow
-            icon="🚪"
+            icon="退"
             title={isGuest ? '退出游客模式' : '退出登录'}
             subtitle="不会删除历史记录"
             accent={palette.danger}

@@ -63,7 +63,7 @@ export function ItemRow({
         <View style={styles.metaRow}>
           {set ? (
             <UIText variant="caption" color={palette.brand} numberOfLines={1} style={styles.setChip}>
-              {set.icon} {set.name}
+              {set.name}
             </UIText>
           ) : null}
           {item.doneDay ? (
@@ -84,15 +84,14 @@ export function ItemRow({
             <UIText
               key={category.id}
               variant="caption"
-              tone="faint"
+              tone="muted"
               numberOfLines={1}
-              style={styles.categoryChip}
             >
-              {category.icon} {category.name}
+              {category.name}
             </UIText>
           ))}
           {extra > 0 ? (
-            <UIText variant="caption" tone="faint">
+            <UIText variant="caption" tone="muted">
               +{extra}
             </UIText>
           ) : null}
@@ -150,15 +149,14 @@ export function CategoryFilterBar({
   onChange: (categoryIds: string[]) => void;
 }): React.JSX.Element {
   const options = [
-    { id: '', label: '全部', icon: '', count: total },
+    { id: '', label: '全部', count: total },
     ...categories.map((category) => ({
       id: category.id,
       label: category.name,
-      icon: category.icon,
       count: counts[category.id] ?? 0
     })),
     ...(hasUncategorized
-      ? [{ id: '__none__', label: '未分类', icon: '·', count: counts.__none__ ?? 0 }]
+      ? [{ id: '__none__', label: '未分类', count: counts.__none__ ?? 0 }]
       : [])
   ];
   const toggle = (id: string): void => {
@@ -195,7 +193,6 @@ export function CategoryFilterBar({
               color={active ? palette.white : palette.muted}
               style={{ fontWeight: active ? '700' : '500' }}
             >
-              {option.icon ? `${option.icon} ` : ''}
               {option.label}
               {option.count > 0 ? ` ${option.count}` : ''}
             </UIText>
@@ -250,7 +247,7 @@ export function CategoryMultiPicker({
               color={active ? palette.brand : palette.muted}
               style={{ fontWeight: active ? '700' : '500' }}
             >
-              {category.icon} {category.name}
+              {category.name}
             </UIText>
           </Pressable>
         );
@@ -292,7 +289,7 @@ export function CategorySinglePicker({
             style={[styles.choice, active && styles.choiceActive]}
           >
             <UIText variant="caption" color={active ? palette.brand : palette.muted}>
-              {category.icon} {category.name}
+              {category.name}
             </UIText>
           </Pressable>
         );
@@ -333,7 +330,7 @@ export function SetPicker({
             style={[styles.choice, active && styles.choiceActive]}
           >
             <UIText variant="caption" color={active ? palette.brand : palette.muted}>
-              {set.icon} {set.name}
+              {set.name}
             </UIText>
           </Pressable>
         );
@@ -414,7 +411,7 @@ const styles = StyleSheet.create({
   },
   tick: { fontWeight: '800', lineHeight: 14 },
   rowMain: { flex: 1, minWidth: 0 },
-  title: { fontSize: 14, lineHeight: 20 },
+  title: { fontSize: 15, lineHeight: 22 },
   titleDone: { color: palette.muted, textDecorationLine: 'line-through' },
   metaRow: {
     flexDirection: 'row',
@@ -424,7 +421,6 @@ const styles = StyleSheet.create({
     marginTop: 3
   },
   setChip: { fontWeight: '700' },
-  categoryChip: { fontSize: 10.5 },
   filterRow: { gap: 8, paddingRight: 4 },
   filterChip: {
     borderWidth: 1,
@@ -432,7 +428,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: radius.pill,
     paddingHorizontal: 11,
-    paddingVertical: 6
+    paddingVertical: 6,
+    minHeight: 36,
+    justifyContent: 'center'
   },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: {
@@ -441,7 +439,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: radius.pill,
     paddingHorizontal: 11,
-    paddingVertical: 6
+    paddingVertical: 6,
+    minHeight: 36,
+    justifyContent: 'center'
   },
   choiceActive: { borderColor: palette.brand, backgroundColor: palette.brandTint },
   iconCell: {
