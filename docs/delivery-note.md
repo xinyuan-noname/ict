@@ -20,6 +20,17 @@ SHA-256：
 3533D5E7AC713AC6D547E6DBC89BF5A2D6160E09EFC07A1FD24F678AFB4512AC
 ```
 
+下载地址：
+
+```text
+GitHub Releases：https://github.com/xinyuan-noname/ict/releases/latest
+华为云 ECS：    http://119.3.209.2/checkism-1.0.0.apk
+```
+
+### 华为应用市场（AppGallery）
+
+**尚未提交**。当前 APK 为 debug 签名演示包，不能直接上架；Android APK 链路可上架，但还需发布签名 / AGC 证书指纹、APP 备案、公网隐私政策 URL、应用素材与人工提审。HarmonyOS 5 / NEXT 不兼容 Android APK。完整评估与办理顺序见 [`docs/huawei-appgallery.md`](huawei-appgallery.md)。
+
 ### Web 演示
 
 ```text
@@ -97,8 +108,10 @@ Web 交互测试：13 个测试文件、40 项通过（--runInBand）
 Go 测试：全包通过
 Webpack 生产构建：通过
 Release APK：构建通过
-真机安装：本次 USB 调试未授权，未安装当前构建（上一版已真机验证）
+真机安装：通过（华为 PPA-AL20 / Android 10；日历直接新建、统计设置开关已验证）
 云上 Web：已更新到本次构建
+华为云 APK：已上传（http://119.3.209.2/checkism-1.0.0.apk）
+华为应用市场：未提交（发布签名 / APP 备案 / 隐私政策待补，见 docs/huawei-appgallery.md）
 ```
 
 UI 已通过 Web 端真实挂载与交互测试验证：五 tab、新建条目、多类别筛选（含多选并集）、勾选完成、日历回看 / 时段分组 / 过期预警 / 日历安排 / 日历直接新建、清单章节批量安排、清单共享类别 / 完成时间、统计子项导航 + 图表与目标、统计设置关闭后隐藏、随页设置。

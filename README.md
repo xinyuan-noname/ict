@@ -99,6 +99,14 @@ adb install -r .\app\build\outputs\apk\release\app-release.apk
 
 已在 Android 15 模拟器验证条目、日历、清单、统计、我的与类别管理；完整说明见 [docs/native-build.md](docs/native-build.md)。
 
+### 下载安装包
+
+- GitHub Releases（推荐）：<https://github.com/xinyuan-noname/ict/releases/latest>
+- 华为云 ECS 镜像：<http://119.3.209.2/checkism-1.0.0.apk>
+- 演示构建 SHA-256：`3533D5E7AC713AC6D547E6DBC89BF5A2D6160E09EFC07A1FD24F678AFB4512AC`
+
+> 当前 APK 使用调试签名，供演示 / 测试安装；华为应用市场上架评估与所需发布签名、APP 备案、隐私政策清单见 [docs/huawei-appgallery.md](docs/huawei-appgallery.md)。
+
 ## 赛题一交付索引
 
 | 交付项 | 位置 |
@@ -241,7 +249,7 @@ Android 实机/模拟器：
 
 ## 当前边界（如实说明）
 
-- 华为 AGC 应用未在仓库内登记，真实华为账号登录需要自行配置 `HUAWEI_CLIENT_ID` / `HUAWEI_CLIENT_SECRET` / 回调地址；本地可用 `hwsim` 模拟器。
+- 华为 AGC Android 应用已登记（包名 `com.checkism.app`、app_id `119717995`），用于华为账号登录；真实登录需配置 `HUAWEI_CLIENT_ID` / `HUAWEI_CLIENT_SECRET` / 回调地址，本地可用 `hwsim` 模拟器。应用市场尚未提交，上架前置项见 [docs/huawei-appgallery.md](docs/huawei-appgallery.md)。
 - Android 已接入真实 Account Kit：包名 `com.checkism.app`，依赖 `com.huawei.hms:hwid:6.12.0.300`（该版本 POM 完整，能解析 base/ui/log/stats 等传递依赖），AGC 配置在 `app/android/app/agconnect-services.json`。已在华为 PPA-AL20 真机完成华为账号授权并登录成功，服务端返回 `login_success`。首次构建需能访问华为 Maven 仓库。详见 [`app/android/hms/README.md`](app/android/hms/README.md)。
 - 为支持无云环境评审，数据面默认使用 `server/data/*.json` 文件存储；RDS schema、连接探活、部署编排已提供，SQL 仓储迁移是下一里程碑。
 - Redis 当前提供地址探活与云端状态展示；会话缓存 / 分布式限流迁移是下一里程碑。
