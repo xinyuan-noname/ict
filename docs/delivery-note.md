@@ -17,17 +17,17 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-BC09BA6C2ED19FF808EC8CAD5A904B17516D08CA9F39E91E4C47E46A0BD95A3B
+7F642B2C21DC6BD077F8F6E8A34DA0B6E93C5212161C36D998D85A1AB0F6562C
 ```
 
 下载地址：
 
 ```text
 GitHub Releases：https://github.com/xinyuan-noname/ict/releases/latest
-华为云 ECS：    http://119.3.209.2/checkism-1.1.0.apk
+华为云 ECS：    http://119.3.209.2/checkism-1.2.0.apk
 ```
 
-版本：v1.1.0（versionCode 2）。视觉方向「朱砂索引 · 青墨刻度」与 MiniMax M4 使用记录见 [`docs/design-refresh.md`](design-refresh.md)。
+版本：v1.2.0（versionCode 3）。视觉方向「朱砂索引 · 青墨刻度」与 MiniMax M4 使用记录见 [`docs/design-refresh.md`](design-refresh.md)；自选服务器、本机账号与自托管说明见 [`docs/self-hosted.md`](self-hosted.md) 与 [`docs/tunnel-deploy-small-scale.md`](tunnel-deploy-small-scale.md)。
 
 ### 华为应用市场（AppGallery）
 
@@ -61,7 +61,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-496d21e feat: 朱砂索引青墨刻度视觉升级（MiniMax M4）
+5bfeca3 feat: 支持自选服务器与本机账号登录（自托管加分项）
 ```
 
 ## 2. 首次使用
@@ -105,14 +105,15 @@ https://github.com/xinyuan-noname/ict
 
 ```text
 TypeScript：通过
-前端单测：31 个测试文件、192 项通过
-Web 交互测试：13 个测试文件、40 项通过（--runInBand）
+前端单测：33 个测试文件、201 项通过
+Web 交互测试：14 个测试文件、43 项通过（--runInBand）
 Go 测试：全包通过
 Webpack 生产构建：通过
 Release APK：构建通过
-真机安装：通过（华为 PPA-AL20 / Android 10；v1.1.0 五个 Tab、新建 / 编辑 / 删除条目已验证）
+真机安装：通过（华为 PPA-AL20 / Android 10；v1.2.0 启动与既有华为登录态验证；此前 v1.1.0 已验五 Tab、新建 / 编辑 / 删除条目）
 云上 Web：已更新到本次构建
-华为云 APK：已上传（http://119.3.209.2/checkism-1.1.0.apk）
+华为云 APK：已上传（http://119.3.209.2/checkism-1.2.0.apk）
+自托管加分项：官方 authd 已升级（本地账号接口 + CORS）；本地 AUTH_MODE=local 实测通过；Web 实测本机账号注册/登录、切换服务器与游客回登录页
 华为应用市场：未提交（发布签名 / APP 备案 / 隐私政策待补，见 docs/huawei-appgallery.md）
 ```
 

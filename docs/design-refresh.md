@@ -1,7 +1,7 @@
 # 前端视觉升级 · 朱砂索引 · 青墨刻度
 
 > 2026-12-15 · 使用 MiniMax M4 参与设计审计、设计系统代码生成与二轮视觉复盘。
-> 交付版本：v1.1.0（versionCode 2）；APK SHA-256：`BC09BA6C2ED19FF808EC8CAD5A904B17516D08CA9F39E91E4C47E46A0BD95A3B`。
+> 交付版本：v1.2.0（versionCode 3）；APK SHA-256：`7F642B2C21DC6BD077F8F6E8A34DA0B6E93C5212161C36D998D85A1AB0F6562C`。
 
 ## 视觉方向
 
@@ -51,8 +51,8 @@
 ## 验证
 
 - TypeScript `tsc --noEmit` 通过。
-- Jest：31 suites / 192 tests 通过。
-- Web 交互：13 suites / 40 tests 通过（因分类/统计筛选去 emoji，测试选择器同步改为名称）。
+- Jest：33 suites / 201 tests 通过（含本机账号与服务器地址校验）。
+- Web 交互：14 suites / 43 tests 通过（因分类/统计筛选去 emoji，测试选择器同步改为名称）。
 - Webpack 生产构建通过。
 - 360px 窄屏 Web 与 496px 预览均无溢出；页面 header、Tab、筛选条、统计 nav 正常。
 - 华为 PPA-AL20（Android 10）真机：安装并打开新版，切换五个 Tab；新建测试条目、编辑、删除并清理；华为账号登录态与积分显示正常。

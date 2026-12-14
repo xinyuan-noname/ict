@@ -30,6 +30,7 @@ Android Release 已指向 `http://119.3.209.2`，当前为临时 HTTP 演示；�
 - **随页设置**：顶部齿轮按当前页变化——条目页管理类别，日历页管理显示项，清单页管理已结束清单，统计页管理统计开关；「我的」不显示齿轮。
 - **AI 生成清单**：输入项目目标后由 Ollama 拆成条目，先展示规划思路与追问，确认后才保存。
 - **类别管理**：顶部齿轮统一管理类别，删除类别只解除关联，不删除条目。
+- **自托管 / 自选服务器（加分项）**：登录页可填自己的 HTTPS 服务器地址；支持「本机账号」注册 / 登录、游客与华为账号，华为登录不再是唯一选择。自托管 authd 支持 `AUTH_MODE=local`，不依赖华为 / 微信凭据，可配合 `tunnel-deploy` 小规模部署；详见 [docs/self-hosted.md](docs/self-hosted.md)。
 - **华为日历**：把有日期且未完成的条目写进系统日历「checkism 待办」；入口在「我的 → 日历」，仅 Android 可用。
 - **积分与头像框**：签到积分、像素头像框兑换与装备。
 - **系统与云端**：实时查看 API / RDS / Redis / 华为账号 / MaaS 健康状态，以及 CodeArts 五步开发闭环。
@@ -104,8 +105,8 @@ adb install -r .\app\build\outputs\apk\release\app-release.apk
 ### 下载安装包
 
 - GitHub Releases（推荐）：<https://github.com/xinyuan-noname/ict/releases/latest>
-- 华为云 ECS 镜像：<http://119.3.209.2/checkism-1.1.0.apk>
-- v1.1.0 APK SHA-256：`BC09BA6C2ED19FF808EC8CAD5A904B17516D08CA9F39E91E4C47E46A0BD95A3B`
+- 华为云 ECS 镜像：<http://119.3.209.2/checkism-1.2.0.apk>
+- v1.2.0 APK SHA-256：`7F642B2C21DC6BD077F8F6E8A34DA0B6E93C5212161C36D998D85A1AB0F6562C`
 
 > 当前 APK 使用调试签名，供演示 / 测试安装；华为应用市场上架评估与所需发布签名、APP 备案、隐私政策清单见 [docs/huawei-appgallery.md](docs/huawei-appgallery.md)。
 
@@ -206,7 +207,7 @@ cd ..
 npm run check:contracts
 ```
 
-当前基线：前端 192 个单元测试 + 40 个 Web 交互测试通过，Go 全包测试通过，Webpack 生产构建通过。
+当前基线：前端 201 个单元测试 + 43 个 Web 交互测试通过，Go 全包测试通过，Webpack 生产构建通过。
 
 ## 截图
 
@@ -219,6 +220,8 @@ npm run check:contracts
 统计子项与图表：[统计导航](docs/screenshots/check-stats-nav.png) · [周](docs/screenshots/check-stats-week.png) · [月](docs/screenshots/check-stats-month.png) · [季](docs/screenshots/check-stats-quarter.png)
 
 2026-12-15 视觉升级后的个人页、登录页与桌面展示：[我的](docs/screenshots/check-profile.png) · [登录](docs/screenshots/check-login.png) · [桌面展示](docs/screenshots/check-desktop-login.png) · [视觉升级说明](docs/design-refresh.md)。
+
+自托管加分项：[自托管登录 · 本机账号](docs/screenshots/check-login-selfhosted.png) · [自托管账号的「我的」页](docs/screenshots/check-profile-selfhosted.png) · [自托管与本机账号说明](docs/self-hosted.md) · [tunnel-deploy 小规模部署方案](docs/tunnel-deploy-small-scale.md)。
 
 Markdown 导入 / 导出：
 
