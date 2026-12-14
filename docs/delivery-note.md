@@ -17,15 +17,17 @@ D:\ict_build\app\android\app\build\outputs\apk\release\app-release.apk
 SHA-256：
 
 ```text
-3533D5E7AC713AC6D547E6DBC89BF5A2D6160E09EFC07A1FD24F678AFB4512AC
+BC09BA6C2ED19FF808EC8CAD5A904B17516D08CA9F39E91E4C47E46A0BD95A3B
 ```
 
 下载地址：
 
 ```text
 GitHub Releases：https://github.com/xinyuan-noname/ict/releases/latest
-华为云 ECS：    http://119.3.209.2/checkism-1.0.0.apk
+华为云 ECS：    http://119.3.209.2/checkism-1.1.0.apk
 ```
+
+版本：v1.1.0（versionCode 2）。视觉方向「朱砂索引 · 青墨刻度」与 MiniMax M4 使用记录见 [`docs/design-refresh.md`](design-refresh.md)。
 
 ### 华为应用市场（AppGallery）
 
@@ -59,7 +61,7 @@ https://github.com/xinyuan-noname/ict
 功能提交：
 
 ```text
-8b5e51b refactor: 精简统计页并在日历内直接新建条目
+496d21e feat: 朱砂索引青墨刻度视觉升级（MiniMax M4）
 ```
 
 ## 2. 首次使用
@@ -108,9 +110,9 @@ Web 交互测试：13 个测试文件、40 项通过（--runInBand）
 Go 测试：全包通过
 Webpack 生产构建：通过
 Release APK：构建通过
-真机安装：通过（华为 PPA-AL20 / Android 10；日历直接新建、统计设置开关已验证）
+真机安装：通过（华为 PPA-AL20 / Android 10；v1.1.0 五个 Tab、新建 / 编辑 / 删除条目已验证）
 云上 Web：已更新到本次构建
-华为云 APK：已上传（http://119.3.209.2/checkism-1.0.0.apk）
+华为云 APK：已上传（http://119.3.209.2/checkism-1.1.0.apk）
 华为应用市场：未提交（发布签名 / APP 备案 / 隐私政策待补，见 docs/huawei-appgallery.md）
 ```
 

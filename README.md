@@ -12,6 +12,8 @@
 Android Release 已指向 `http://119.3.209.2`，当前为临时 HTTP 演示；正式版本应切换 HTTPS 域名。
 >
 > 一条目一件事；清单把大目标拆成条目；日历回看计划与完成；统计把日 / 周 / 季目标放进待办。
+>
+> 2026-12-15 视觉升级：**「朱砂索引 · 青墨刻度」**暖纸编辑风；截图与 MiniMax M4 使用记录见 [docs/design-refresh.md](docs/design-refresh.md)。
 
 ## 这是什么
 
@@ -102,8 +104,8 @@ adb install -r .\app\build\outputs\apk\release\app-release.apk
 ### 下载安装包
 
 - GitHub Releases（推荐）：<https://github.com/xinyuan-noname/ict/releases/latest>
-- 华为云 ECS 镜像：<http://119.3.209.2/checkism-1.0.0.apk>
-- 演示构建 SHA-256：`3533D5E7AC713AC6D547E6DBC89BF5A2D6160E09EFC07A1FD24F678AFB4512AC`
+- 华为云 ECS 镜像：<http://119.3.209.2/checkism-1.1.0.apk>
+- v1.1.0 APK SHA-256：`BC09BA6C2ED19FF808EC8CAD5A904B17516D08CA9F39E91E4C47E46A0BD95A3B`
 
 > 当前 APK 使用调试签名，供演示 / 测试安装；华为应用市场上架评估与所需发布签名、APP 备案、隐私政策清单见 [docs/huawei-appgallery.md](docs/huawei-appgallery.md)。
 
@@ -215,6 +217,8 @@ npm run check:contracts
 更多：[清单详情（共享类别 / 安排日）](docs/screenshots/check-set-detail.png) · [新建清单（共享类别 / 完成时间）](docs/screenshots/check-set-sheet.png) · [条目安排](docs/screenshots/check-item-schedule.png) · [章节批量安排](docs/screenshots/check-chapter-sheet.png) · [日历安排](docs/screenshots/check-arrange.png) · [日历新建条目](docs/screenshots/check-calendar-create.png) · [日历设置](docs/screenshots/check-calendar-settings.png) · [日 / 周 / 季目标](docs/screenshots/check-goal-sheet.png) · [类别管理](docs/screenshots/check-categories.png)
 
 统计子项与图表：[统计导航](docs/screenshots/check-stats-nav.png) · [周](docs/screenshots/check-stats-week.png) · [月](docs/screenshots/check-stats-month.png) · [季](docs/screenshots/check-stats-quarter.png)
+
+2026-12-15 视觉升级后的个人页、登录页与桌面展示：[我的](docs/screenshots/check-profile.png) · [登录](docs/screenshots/check-login.png) · [桌面展示](docs/screenshots/check-desktop-login.png) · [视觉升级说明](docs/design-refresh.md)。
 
 Markdown 导入 / 导出：
 

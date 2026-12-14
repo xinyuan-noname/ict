@@ -6,7 +6,7 @@
 
 | 项目 | 状态 | 说明 |
 |---|---|---|
-| 包名 / 版本 | 已有 | `com.checkism.app`，versionCode 1，versionName 1.0 |
+| 包名 / 版本 | 已有 | `com.checkism.app`，versionCode 2，versionName 1.1.0 |
 | AGC Android 应用 | 已有登录配置 | `agconnect-services.json`：app_id `119717995`，project_id `101653523865616082`；供华为账号登录使用 |
 | 华为账号登录 | 真机验证 | PPA-AL20（Android 10）登录成功 |
 | 发布签名 | **阻塞** | `app/build.gradle` 的 release 仍使用 `debug.keystore`；AppGallery 上架必须用发布证书 / Profile |
@@ -52,7 +52,7 @@
 
 - **Android APK 上架华为应用市场：可行但未就绪。** 当前卡在发布签名、APP 备案、隐私政策 URL 和后台资料；这些不能仅靠改代码自动完成。
 - **HarmonyOS NEXT：当前工程不可直接发布。** 需要鸿蒙原生适配。
-- **华为云下载镜像：已完成。** APK 已放到现有华为云 ECS：`http://119.3.209.2/checkism-1.0.0.apk`（演示构建，debug 签名，不是应用市场包）。
+- **华为云下载镜像：已完成。** APK 已放到现有华为云 ECS：`http://119.3.209.2/checkism-1.1.0.apk`（演示构建，debug 签名，不是应用市场包）。
 - **GitHub Release：已发布。** 见仓库 Releases 页面；APK 作为 Release 资产提供下载。
 
 ## 4. 参考
